@@ -63,7 +63,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private WindowManager windows;
     private DockView dock;
     private final java.util.Map<String, View> edgeGestureOverlays = new java.util.LinkedHashMap<>();
-    private String edgeGestureSignature = "";\n    private String edgeGestureSignature = "";
+    private String edgeGestureSignature = "";
     private DockHandleView dockHandle;
     private DockGeometry.Box dockHandleBox;
     private DockGeometry.ClockHandle dockHandlePositions;
