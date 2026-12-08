@@ -378,7 +378,21 @@ public final class MainActivity extends Activity {
             row.setOnClickListener(v -> { try { save.accept(value); } catch (RuntimeException error) { toast("未保存：" + error.getMessage()); return; } for (int j = 0; j < values.length; j++) { boolean active = values[j].equals(value); indicators.get(j).setText(active ? "●" : "○"); View sibling = (View) indicators.get(j).getParent(); sibling.setSelected(active); sibling.setStateDescription(active ? "已选择" : "未选择"); } }); parent.addView(row);
         }
     }
-    private void backgroundSettings() { begin("面板背景", "background"); toggle(group("background-options"), "背景模糊", "通知、控制中心与多任务使用液态玻璃，应用中心使用背景模糊；关闭后使用基础背景", "panel_blur", BuildConfig.DEFAULTS_CONTROL_CENTER_BLUR); note("通知、控制中心与多任务在打开时取一帧所选外屏背景，仅存内存，关闭即释放；省电或取样不可用时降低效果。"); related("问题诊断", "diagnostics"); }
+    private void backgroundSettings() {
+        begin("桌面与面板背景", "background");
+        LinearLayout options = group("background-options");
+        toggle(options, "背景模糊", "通知、控制中心与多任务使用液态玻璃；关闭后使用基础背景", "panel_blur", BuildConfig.DEFAULTS_CONTROL_CENTER_BLUR);
+        SettingsUi.settingRow(this, 0, "选择外屏桌面壁纸", prefs.launcherWallpaperUri().isEmpty() ? "从手机相册选择图片，授权后会记住这张图片" : "已设置壁纸 · 点击更换", this::chooseLauncherWallpaper);
+        SettingsUi.settingRow(this, 0, "清除桌面壁纸", "恢复默认背景", () -> { prefs.launcherWallpaperUri(""); toast("已清除壁纸，重新打开应用中心后生效"); });
+        note("壁纸会保存在本机授权的图片地址中，不会上传。当前先应用于应用中心背景；系统锁屏和三星时钟外屏不受影响。");
+        note("通知、控制中心与多任务的背景模糊仍按原有取样策略运行。");
+        related("问题诊断", "diagnostics");
+    }
+    private void chooseLauncherWallpaper() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        open(picker, 203);
+    }
     private void gestureSettings() {
         begin("手势与导航避让", "gestures");
         LinearLayout illustration = group("gesture-preview"); SettingsIllustration preview = new SettingsIllustration(this, SettingsIllustration.GESTURES, prefs); illustration.addView(preview);
@@ -765,6 +779,16 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request, result, intent);
         if (result != RESULT_OK || intent == null || intent.getData() == null) return;
+        if (request == 203) {
+            android.net.Uri uri = intent.getData();
+            try {
+                int flags = intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+                getContentResolver().takePersistableUriPermission(uri, flags);
+                prefs.launcherWallpaperUri(uri.toString());
+                toast("壁纸已保存，重新打开应用中心后生效");
+            } catch (SecurityException error) { toast("图片授权失败，请重新选择图片"); }
+            return;
+        }
         if (request != 201 && request != 202) return;
         if (request == 202) { readImport(intent.getData()); return; }
         toast("正在导出配置…");
