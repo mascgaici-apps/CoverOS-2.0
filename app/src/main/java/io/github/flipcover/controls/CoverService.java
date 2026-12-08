@@ -61,7 +61,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     Display display;
     DockGeometry.Placement placement;
     private WindowManager windows;
-    private DockView dock;
+    private DockView dock;\n    private final java.util.Map<String, View> edgeGestureOverlays = new java.util.LinkedHashMap<>();
     private DockHandleView dockHandle;
     private DockGeometry.Box dockHandleBox;
     private DockGeometry.ClockHandle dockHandlePositions;
@@ -612,7 +612,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             screenContext = context.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null);
             windows = screenContext.getSystemService(WindowManager.class);
             DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets);
-            ensurePanelHost(); ensureHubHosts(); addDock(firstDockPresentation);
+            ensurePanelHost(); ensureHubHosts(); addDock(firstDockPresentation); syncEdgeGestureOverlays(selected, size);
             if (prefs.statusEnabled()) { statusBar = new StatusBarView(screenContext, prefs); syncCardStatus(); windows.addView(statusBar, statusParameters()); }
             panelEntry = new PanelEntryView(screenContext, prefs, panelEntryPlacement, chromeListener());
             windows.addView(panelEntry, panelEntryParameters());
@@ -716,6 +716,26 @@ public final class CoverService extends AccessibilityService implements DisplayM
         safeAreaGuide.geometry(safeArea, dockPlacement == null ? placement : dockPlacement, safeAreaCalibration == null ? -1 : safeAreaCalibration.selectedEdge());
     }
     private void removeSafeAreaGuide() { if (safeAreaGuide != null) { try { windows.removeViewImmediate(safeAreaGuide); } catch (RuntimeException ignored) { } safeAreaGuide = null; } }
+    private void removeEdgeGestureOverlays() {
+        for (View view : edgeGestureOverlays.values()) try { if (view.isAttachedToWindow()) windows.removeViewImmediate(view); } catch (RuntimeException ignored) { }
+        edgeGestureOverlays.clear();
+    }
+    private void syncEdgeGestureOverlays(Display target, Point size) {
+        if (windows == null || screenContext == null || target == null || !prefs.edgeGesturesEnabled()) { removeEdgeGestureOverlays(); return; }
+        if (edgeGestureOverlays.size() == 3 && edgeGestureOverlays.values().stream().allMatch(View::isAttachedToWindow)) return;
+        removeEdgeGestureOverlays();
+        int side = Ui.dp(screenContext, 24), bottom = Ui.dp(screenContext, 28);
+        addEdgeGestureOverlay("left", new DockGeometry.Box(0, 0, side, size.y));
+        addEdgeGestureOverlay("right", new DockGeometry.Box(size.x - side, 0, side, size.y));
+        addEdgeGestureOverlay("bottom", new DockGeometry.Box(side, size.y - bottom, Math.max(1, size.x - side * 2), bottom));
+    }
+    private void addEdgeGestureOverlay(String edge, DockGeometry.Box bounds) {
+        EdgeGestureOverlayView view = new EdgeGestureOverlayView(screenContext, edge, prefs.edgeGestureAction(edge), () -> act(prefs.edgeGestureAction(edge)));
+        WindowManager.LayoutParams params = parameters(bounds);
+        params.setTitle("CoverOS 外屏手势 · " + edge);
+        windows.addView(view, params);
+        edgeGestureOverlays.put(edge, view);
+    }
     void suspendRotationForCalibration(Runnable ready) { if (automaticRotation == null) ready.run(); else { automaticRotation.suspend(); automaticRotation.afterCurrent(ready); } }
     void resumeRotationAfterCalibration() { if (automaticRotation != null) automaticRotation.checkActive(); }
     boolean restoreAutomaticRotationAfterCalibration(boolean enabled) {
