@@ -148,3 +148,7 @@ adb -s <TEST_EMULATOR_SERIAL> shell am instrument -w -e scenario app-update io.g
 | `.github/workflows/ci.yml` | main 自动检查/Pages 部署；版本标签检查、正式签名打包及 GitHub 预发布 |
 | `.agents/`、`AGENTS.md` | 项目协作与设置界面设计规则 |
 | `Cache/` | 被 Git 忽略的本机工具、构建产物及临时验证资料 |
+
+## Launcher wallpaper
+
+The app-hub background can use a user-selected image from Android's document picker. The selected document URI and read permission are persisted locally; the image is decoded at a display-sized sample and rendered behind translucent launcher surfaces. This affects the Cover OS app-hub surface only, not Samsung's system cover-screen clock, lock screen, or other system UI. A failed or revoked document grant falls back to the default surface.
