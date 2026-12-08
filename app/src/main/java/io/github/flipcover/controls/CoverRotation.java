@@ -90,7 +90,7 @@ final class CoverRotation {
         java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
         CoverApp.bridge(owner).run("rotation", displayId, angle, "", () -> { boolean active = version == generation && valid(); cancelled.set(!active); return active; }, result -> {
             busy = false;
-            if (version != generation) { Runnable next = afterFlight; afterFlight = null; if (next != null && CoverService.instance == owner) next.run(); else if (valid() && candidate >= 0) owner.main.postDelayed(apply, 280); return; }
+            if (version != generation) { Runnable next = afterFlight; afterFlight = null; if (next != null && CoverService.instance == owner) next.run(); else if (valid() && candidate >= 0) owner.main.postDelayed(apply, APPLY_DEBOUNCE_MS); return; }
             // The worker can observe sleep before the main-thread display event, then deliver after wake.
             if (cancelled.get()) { suspend(); checkActive(); return; }
             if (!valid()) { checkActive(); return; }
@@ -101,7 +101,7 @@ final class CoverRotation {
             if (!result.ok) { stop(); owner.controlStatesChanged(); owner.message("自动旋转已暂停：" + result.message); return; }
             busyRetries = 0;
             owner.rotationConfirmed(result);
-            if (candidate >= 0 && candidate != angle) owner.main.postDelayed(apply, 280);
+            if (candidate >= 0 && candidate != angle) owner.main.postDelayed(apply, APPLY_DEBOUNCE_MS);
         });
     }
 }
