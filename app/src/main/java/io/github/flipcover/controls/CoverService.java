@@ -61,7 +61,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     Display display;
     DockGeometry.Placement placement;
     private WindowManager windows;
-    private DockView dock;\n    private final java.util.Map<String, View> edgeGestureOverlays = new java.util.LinkedHashMap<>();
+    private DockView dock;\n    private final java.util.Map<String, View> edgeGestureOverlays = new java.util.LinkedHashMap<>();\n    private String edgeGestureSignature = "";
     private DockHandleView dockHandle;
     private DockGeometry.Box dockHandleBox;
     private DockGeometry.ClockHandle dockHandlePositions;
@@ -593,7 +593,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             android.graphics.Insets systemInsets = contentInsets(displayInsets, SafeAreaManager.cutout(selected));
             String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + SafeAreaManager.cutout(selected);
             String nextSignature = nextDisplaySignature + ":" + mandatory + ":" + navigation + ":" + navigationBounds + ":" + systemInsets;
-            if (!force && nextSignature.equals(signature) && dock != null && dock.isAttachedToWindow() && panelEntry != null && panelEntry.isAttachedToWindow()) { syncDockVisibility(); resumeNativeCardUpdates(); return; }
+            if (!force && nextSignature.equals(signature) && dock != null && dock.isAttachedToWindow() && panelEntry != null && panelEntry.isAttachedToWindow()) { syncEdgeGestureOverlays(selected, size); syncDockVisibility(); resumeNativeCardUpdates(); return; }
             // IME and foreground changes can alter navigation insets on the same display.
             // Retain the expanded launcher/search or task session until it closes; the
             // existing window still handles IME resizing without losing its input connection.
