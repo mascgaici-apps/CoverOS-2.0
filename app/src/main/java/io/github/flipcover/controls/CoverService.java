@@ -2267,13 +2267,34 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     void openNotification(StatusBarNotification item) {
         if (!notificationDisplayReady()) { message("所选外屏不可用，请解锁并重新打开通知中心"); return; }
-        if (item.getNotification().contentIntent == null) { message("这条通知没有打开入口"); return; }
+        // Prefer the notification's own PendingIntent: messaging apps use it to open the
+        // exact conversation/message, not merely the app's home screen.
         try {
-            ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
-            if (Build.VERSION.SDK_INT >= 34) options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-            item.getNotification().contentIntent.send(this, 0, null, null, null, null, options.toBundle());
-            closePanel();
-        } catch (Exception e) { message("通知入口已失效或被系统限制"); }
+            if (item.getNotification().contentIntent != null) {
+                ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
+                if (Build.VERSION.SDK_INT >= 34) options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                item.getNotification().contentIntent.send(this, 0, null, null, null, null, options.toBundle());
+                closePanel();
+                return;
+            }
+        } catch (Exception ignored) {
+            // Some apps post stale or restricted PendingIntents. Fall back to their app
+            // launcher so a tap still opens the application on the cover display.
+        }
+        openNotificationApplication(item);
+    }
+    private void openNotificationApplication(StatusBarNotification item) {
+        String packageName = item.getPackageName();
+        try {
+            Intent app = getPackageManager().getLaunchIntentForPackage(packageName);
+            if (app == null) {
+                message("此应用没有可直接打开的主界面");
+                return;
+            }
+            launch(app, false);
+        } catch (RuntimeException failure) {
+            message("无法在外屏打开通知所属应用：" + failure.getClass().getSimpleName());
+        }
     }
     private boolean notificationDisplayReady() {
         Display selected = Displays.selected(this, prefs);
