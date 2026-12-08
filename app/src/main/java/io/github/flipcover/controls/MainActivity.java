@@ -383,8 +383,12 @@ public final class MainActivity extends Activity {
         LinearLayout options = group("background-options");
         toggle(options, "背景模糊", "通知、控制中心与多任务使用液态玻璃；关闭后使用基础背景", "panel_blur", BuildConfig.DEFAULTS_CONTROL_CENTER_BLUR);
         SettingsUi.settingRow(this, 0, "选择外屏桌面壁纸", prefs.launcherWallpaperUri().isEmpty() ? "从手机相册选择图片，授权后会记住这张图片" : "已设置壁纸 · 点击更换", this::chooseLauncherWallpaper);
+        SettingsUi.section(body, "壁纸显示区域调整");
+        slider(options, "放大 / 缩小", "launcher-wallpaper-zoom", 100, 250, prefs.data.getInt("launcher_wallpaper_zoom", 100), "%", value -> { }, value -> prefs.data.edit().putInt("launcher_wallpaper_zoom", value).apply());
+        slider(options, "左右取景位置", "launcher-wallpaper-x", 0, 100, prefs.data.getInt("launcher_wallpaper_x", 50), "%（左 → 右）", value -> { }, value -> prefs.data.edit().putInt("launcher_wallpaper_x", value).apply());
+        slider(options, "上下取景位置", "launcher-wallpaper-y", 0, 100, prefs.data.getInt("launcher_wallpaper_y", 50), "%（上 → 下）", value -> { }, value -> prefs.data.edit().putInt("launcher_wallpaper_y", value).apply());
         SettingsUi.settingRow(this, 0, "清除桌面壁纸", "恢复默认背景", () -> { prefs.launcherWallpaperUri(""); toast("已清除壁纸，重新打开应用中心后生效"); });
-        note("壁纸会保存在本机授权的图片地址中，不会上传。当前先应用于应用中心背景；系统锁屏和三星时钟外屏不受影响。");
+        note("图片始终保持原始宽高比，不会被拉宽或压扁。外屏实际显示区域会按比例裁切；可用放大、左右和上下取景滑块调整主体位置。保存后重新打开应用中心查看效果。壁纸只应用于应用中心背景；系统锁屏和三星时钟外屏不受影响。");
         note("通知、控制中心与多任务的背景模糊仍按原有取样策略运行。");
         related("问题诊断", "diagnostics");
     }
