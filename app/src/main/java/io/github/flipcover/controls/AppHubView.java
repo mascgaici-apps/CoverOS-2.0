@@ -370,10 +370,9 @@ final class AppHubView extends PanelSurface {
             Uri uri = Uri.parse(saved);
             BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
             try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(stream, null, bounds); }
-            int targetW = Math.max(1, getResources().getDisplayMetrics().widthPixels);
-            int targetH = Math.max(1, getResources().getDisplayMetrics().heightPixels);
             int sample = 1;
-            while (bounds.outWidth / (sample * 2) >= targetW && bounds.outHeight / (sample * 2) >= targetH) sample *= 2;
+            int largest = Math.max(bounds.outWidth, bounds.outHeight);
+            while (largest / (sample * 2) >= 2048) sample *= 2;
             BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
             try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
             if (bitmap != null) {
