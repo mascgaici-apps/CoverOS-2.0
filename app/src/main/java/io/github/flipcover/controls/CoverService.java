@@ -1503,6 +1503,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             @Override public void editPinned() { openSettings("hub_pin"); }
             @Override public void settings() { openSettings("main"); }
             @Override public void widgets() { if (hub == owner[0]) { dismissHub(); launch(new Intent(CoverService.this, NativeWidgetActivity.class)); } }
+            @Override public void wallpaper() { if (hub == owner[0]) openSettings("background"); }
             @Override public void displaySize(String id) { android.content.ComponentName component = ActionCatalog.component(id); if (component != null) launch(new Intent(CoverService.this, MainActivity.class).putExtra("section", "app_display_size").putExtra("orientation_package", component.getPackageName())); }
             @Override public void applicationSettings(String id, boolean uninstall) {
                 android.content.ComponentName component = ActionCatalog.component(id); if (component == null) return;
