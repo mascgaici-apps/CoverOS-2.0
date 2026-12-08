@@ -61,7 +61,9 @@ public final class CoverService extends AccessibilityService implements DisplayM
     Display display;
     DockGeometry.Placement placement;
     private WindowManager windows;
-    private DockView dock;\n    private final java.util.Map<String, View> edgeGestureOverlays = new java.util.LinkedHashMap<>();\n    private String edgeGestureSignature = "";
+    private DockView dock;
+    private final java.util.Map<String, View> edgeGestureOverlays = new java.util.LinkedHashMap<>();
+    private String edgeGestureSignature = "";\n    private String edgeGestureSignature = "";
     private DockHandleView dockHandle;
     private DockGeometry.Box dockHandleBox;
     private DockGeometry.ClockHandle dockHandlePositions;
@@ -718,16 +720,18 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void removeSafeAreaGuide() { if (safeAreaGuide != null) { try { windows.removeViewImmediate(safeAreaGuide); } catch (RuntimeException ignored) { } safeAreaGuide = null; } }
     private void removeEdgeGestureOverlays() {
         for (View view : edgeGestureOverlays.values()) try { if (view.isAttachedToWindow()) windows.removeViewImmediate(view); } catch (RuntimeException ignored) { }
-        edgeGestureOverlays.clear();
+        edgeGestureOverlays.clear(); edgeGestureSignature = "";
     }
     private void syncEdgeGestureOverlays(Display target, Point size) {
         if (windows == null || screenContext == null || target == null || !prefs.edgeGesturesEnabled()) { removeEdgeGestureOverlays(); return; }
-        if (edgeGestureOverlays.size() == 3 && edgeGestureOverlays.values().stream().allMatch(View::isAttachedToWindow)) return;
+        String requested = "left=" + prefs.edgeGestureAction("left") + ";right=" + prefs.edgeGestureAction("right") + ";bottom=" + prefs.edgeGestureAction("bottom");
+        if (requested.equals(edgeGestureSignature) && edgeGestureOverlays.size() == 3 && edgeGestureOverlays.values().stream().allMatch(View::isAttachedToWindow)) return;
         removeEdgeGestureOverlays();
         int side = Ui.dp(screenContext, 24), bottom = Ui.dp(screenContext, 28);
         addEdgeGestureOverlay("left", new DockGeometry.Box(0, 0, side, size.y));
         addEdgeGestureOverlay("right", new DockGeometry.Box(size.x - side, 0, side, size.y));
         addEdgeGestureOverlay("bottom", new DockGeometry.Box(side, size.y - bottom, Math.max(1, size.x - side * 2), bottom));
+        edgeGestureSignature = requested;
     }
     private void addEdgeGestureOverlay(String edge, DockGeometry.Box bounds) {
         EdgeGestureOverlayView view = new EdgeGestureOverlayView(screenContext, edge, prefs.edgeGestureAction(edge), () -> act(prefs.edgeGestureAction(edge)));
