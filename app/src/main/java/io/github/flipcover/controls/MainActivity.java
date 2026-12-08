@@ -786,8 +786,7 @@ public final class MainActivity extends Activity {
         if (request == 203) {
             android.net.Uri uri = intent.getData();
             try {
-                int flags = intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
-                getContentResolver().takePersistableUriPermission(uri, flags);
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 prefs.launcherWallpaperUri(uri.toString());
                 toast("壁纸已保存，重新打开应用中心后生效");
             } catch (SecurityException error) { toast("图片授权失败，请重新选择图片"); }
