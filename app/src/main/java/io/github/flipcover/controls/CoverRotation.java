@@ -10,8 +10,8 @@ import java.util.function.IntConsumer;
 /** One in-memory rotation owner. Calibrate to the current cover posture when enabled. */
 final class CoverRotation {
     static final int SAMPLE_INTERVAL_MS = 120;
-    private static final int APPLY_DEBOUNCE_MS = 180;
-    private static final int BUSY_RETRY_DELAY_MS = 400;
+    static final int APPLY_DEBOUNCE_MS = 180;
+    static final int BUSY_RETRY_DELAY_MS = 400;
     private static final int MAX_BUSY_RETRIES = 3;
     private final CoverService owner;
     private final Function<IntConsumer, OrientationEventListener> sensorFactory;
