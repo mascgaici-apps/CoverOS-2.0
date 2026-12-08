@@ -363,19 +363,43 @@ final class AppHubView extends PanelSurface {
         }
         return multiplePointers || closing || !expanded && contentAnimation != null && event.getY() < dockHost.getTop() || super.dispatchTouchEvent(event);
     }
+    private Bitmap builtInWallpaper(String preset) {
+        int[] colors = switch (preset) {
+            case "aurora" -> new int[]{0xFF071B36, 0xFF075B70, 0xFF19A68F, 0xFF10233F};
+            case "violet" -> new int[]{0xFF160D35, 0xFF542B78, 0xFF9A4D86, 0xFF24143F};
+            case "sunset" -> new int[]{0xFF35152D, 0xFF9B3E4A, 0xFFE9824A, 0xFF3A203B};
+            default -> throw new IllegalArgumentException("未知的内置壁纸");
+        };
+        Bitmap bitmap = Bitmap.createBitmap(1080, 1440, Bitmap.Config.RGB_565);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setShader(new android.graphics.LinearGradient(0, 0, 1080, 1440, colors, null, android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, 1080, 1440, paint);
+        paint.setShader(null);
+        paint.setColor(0x44FFFFFF);
+        canvas.drawCircle(820, 340, 260, paint);
+        paint.setColor(0x2200D9FF);
+        canvas.drawCircle(180, 1050, 420, paint);
+        paint.setColor(0x18FFFFFF);
+        canvas.drawCircle(540, 760, 300, paint);
+        return bitmap;
+    }
     private void loadLauncherWallpaper() {
         String saved = prefs.launcherWallpaperUri();
         if (saved == null || saved.isEmpty()) return;
         Bitmap bitmap = null;
         try {
-            Uri uri = Uri.parse(saved);
-            BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
-            try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(stream, null, bounds); }
-            int sample = 1;
-            int largest = Math.max(bounds.outWidth, bounds.outHeight);
-            while (largest / sample > 2048) sample *= 2;
-            BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
-            try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
+            if (saved.startsWith("coveros:")) bitmap = builtInWallpaper(saved.substring("coveros:".length()));
+            else {
+                Uri uri = Uri.parse(saved);
+                BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
+                try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(stream, null, bounds); }
+                int sample = 1;
+                int largest = Math.max(bounds.outWidth, bounds.outHeight);
+                while (largest / sample > 2048) sample *= 2;
+                BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
+                try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
+            }
             if (bitmap != null) {
                 float zoom = prefs.data.getInt("launcher_wallpaper_zoom", 100) / 100f;
                 float horizontal = prefs.data.getInt("launcher_wallpaper_x", 50) / 100f;
