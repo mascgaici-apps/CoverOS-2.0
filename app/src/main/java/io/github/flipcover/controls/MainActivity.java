@@ -424,6 +424,15 @@ public final class MainActivity extends Activity {
         SettingsUi.section(body, "为什么各方向的选项不同？");
         note("三星外屏侧边滑入仍可能触发系统返回，底边上滑也可能回到时钟。现在改用顶部或右底部的横向入口，并结合摄像头缺口避让；可按握持习惯分别选择位置。180° 固定左顶部。");
         note("这是调整本应用的入口，不会关闭系统 Home 或返回。不同系统版本、保护壳和起手位置仍可能影响识别；请从预览所示的白条区域起手。");
+        SettingsUi.section(body, "外屏边缘手势 · 自定义动作");
+        LinearLayout edge = group("edge-gesture-options");
+        toggle(edge, "启用边缘手势", "仅在 CoverOS 辅助功能服务运行且外屏亮起时生效；会占用边缘触摸带。", "edge_gestures_enabled", false);
+        String[] actionIds = ActionCatalog.BUILT_INS.stream().map(ActionCatalog.Action::id).toArray(String[]::new);
+        String[] actionLabels = ActionCatalog.BUILT_INS.stream().map(ActionCatalog.Action::label).toArray(String[]::new);
+        choice(edge, "左侧边缘向右滑", "edge-gesture-left", actionLabels, actionIds, () -> prefs.edgeGestureAction("left"), value -> prefs.edgeGestureAction("left", (String) value));
+        choice(edge, "右侧边缘向左滑", "edge-gesture-right", actionLabels, actionIds, () -> prefs.edgeGestureAction("right"), value -> prefs.edgeGestureAction("right", (String) value));
+        choice(edge, "底部向上滑", "edge-gesture-bottom", actionLabels, actionIds, () -> prefs.edgeGestureAction("bottom"), value -> prefs.edgeGestureAction("bottom", (String) value));
+        note("默认映射：左边缘返回、右边缘打开应用中心、底部打开最近任务。自定义动作仅在本服务运行时接管对应边缘；关闭开关即可交还给三星系统手势。");
         note("面板打开时白条淡入并保持显示，关闭后先淡到 50%，等 3 秒再淡出。快捷按钮滑动只翻页；收起按钮后仍保留白条入口。未报告缺口时使用校准估计，需在本机确认。"); related("按钮与布局", "dock");
     }
     private void handSettings() {
