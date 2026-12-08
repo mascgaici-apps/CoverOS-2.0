@@ -34,6 +34,7 @@ final class AppHubView extends PanelSurface {
     interface Listener {
         void action(String id); void editFavorites(); void editPinned(); void expand(boolean expanded); void close();
         default void settings() { }
+        default void widgets() { settings(); }
         default void beginDismissal() { }
         default void applicationSettings(String id, boolean uninstall) { }
         default void displaySize(String id) { }
@@ -458,6 +459,7 @@ final class AppHubView extends PanelSurface {
         menu.add(grid.editing() ? "完成整理" : "编辑布局").setEnabled(!prefs.workspaceLocked()).setOnMenuItemClickListener(item -> { manualMode(); grid.editing(!grid.editing()); return true; });
         menu.add("撤销上次整理").setEnabled(grid.canUndo()).setOnMenuItemClickListener(item -> { grid.undo(); return true; });
         menu.add("页面管理").setOnMenuItemClickListener(item -> { manualMode(); workspaceTools.pages(); return true; });
+        menu.add("管理外屏小组件").setOnMenuItemClickListener(item -> { listener.widgets(); return true; });
         menu.add("锁定布局").setCheckable(true).setChecked(prefs.workspaceLocked()).setOnMenuItemClickListener(item -> { grid.cancelInteraction(); prefs.data.edit().putBoolean("hub_workspace_locked", !prefs.workspaceLocked()).apply(); return true; });
         menu.add("显示应用名称").setCheckable(true).setChecked(prefs.workspaceLabels()).setOnMenuItemClickListener(item -> { prefs.data.edit().putBoolean("hub_workspace_labels", !prefs.workspaceLabels()).apply(); workspaceOptionsChanged(); return true; });
         menu.add("活动通知角标（非系统未读数）").setCheckable(true).setChecked(prefs.workspaceBadges()).setOnMenuItemClickListener(item -> { prefs.data.edit().putBoolean("hub_workspace_badges", !prefs.workspaceBadges()).apply(); notificationsChanged(); if (prefs.workspaceBadges() && !CoverNotifications.ready()) toast("尚未连接通知访问，请在助手设置中授权后显示"); return true; });
