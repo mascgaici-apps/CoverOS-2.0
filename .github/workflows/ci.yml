@@ -78,9 +78,8 @@ jobs:
 
   test-apk:
     name: Build signed test APK
-    # Produce the installable build as soon as repository checks pass;
-    # Android lint/unit-test reporting remains an independent job.
-    needs: [repository]
+    # Build the installable APK independently so slow cross-platform checks do not block testing.
+    needs: []
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
