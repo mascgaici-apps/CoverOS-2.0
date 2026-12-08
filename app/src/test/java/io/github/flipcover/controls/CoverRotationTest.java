@@ -4,6 +4,11 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class CoverRotationTest {
+    @Test public void sensorSamplingAndDebounceStayResponsiveWithoutRetryStorms() {
+        assertTrue("orientation samples should not wait multiple seconds", CoverRotation.SAMPLE_INTERVAL_MS <= 200);
+        assertTrue("rotation should debounce noisy sensor changes", CoverRotation.APPLY_DEBOUNCE_MS >= 120 && CoverRotation.APPLY_DEBOUNCE_MS <= 250);
+        assertTrue("busy retries must be slower than normal debounce", CoverRotation.BUSY_RETRY_DELAY_MS > CoverRotation.APPLY_DEBOUNCE_MS);
+    }
     @Test public void systemOwnershipIsNotReportedAsALock() {
         assertEquals(0, CoverRotation.systemMode(true, "free\n"));
         for (int angle = 0; angle < 4; angle++) assertEquals(1, CoverRotation.systemMode(true, "lock " + angle));
