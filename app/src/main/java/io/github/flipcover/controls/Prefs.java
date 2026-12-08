@@ -305,6 +305,8 @@ public final class Prefs {
         if (panelColumns() == 3 && panelDensity() == 2 && panelLabelSize() == 2) return "easy";
         return "custom";
     }
+    String launcherWallpaperUri() { return data.getString("launcher_wallpaper_uri", ""); }
+    void launcherWallpaperUri(String uri) { data.edit().putString("launcher_wallpaper_uri", uri == null ? "" : uri).apply(); }
     public boolean panelBlur() { return data.getBoolean("panel_blur", BuildConfig.DEFAULTS_CONTROL_CENTER_BLUR); }
     public List<String> actions(String kind) {
         String[] defaults = kind.equals("favorites") ? BuildConfig.DEFAULTS_DOCK_FAVORITES : kind.equals("dock") ? BuildConfig.DEFAULTS_DOCK_ACTIONS : BuildConfig.DEFAULTS_CONTROL_CENTER_ACTIONS;
