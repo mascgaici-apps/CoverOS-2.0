@@ -9,7 +9,9 @@ import java.util.function.IntConsumer;
 
 /** One in-memory rotation owner. Calibrate to the current cover posture when enabled. */
 final class CoverRotation {
-    static final int SAMPLE_INTERVAL_MS = 2000;
+    static final int SAMPLE_INTERVAL_MS = 120;
+    private static final int APPLY_DEBOUNCE_MS = 180;
+    private static final int BUSY_RETRY_DELAY_MS = 400;
     private static final int MAX_BUSY_RETRIES = 3;
     private final CoverService owner;
     private final Function<IntConsumer, OrientationEventListener> sensorFactory;
@@ -79,7 +81,7 @@ final class CoverRotation {
         int next = target(reference, angle, referenceRotation);
         if (next == candidate) return;
         owner.main.removeCallbacks(apply); candidate = next; busyRetries = 0;
-        if (next >= 0 && !busy && SafeAreaManager.rotation(owner.display) != next) owner.main.postDelayed(apply, 280);
+        if (next >= 0 && !busy && SafeAreaManager.rotation(owner.display) != next) owner.main.postDelayed(apply, APPLY_DEBOUNCE_MS);
     }
     private void applyCandidate() {
         if (!valid()) { if (!suspended) checkActive(); return; }
@@ -93,7 +95,7 @@ final class CoverRotation {
             if (cancelled.get()) { suspend(); checkActive(); return; }
             if (!valid()) { checkActive(); return; }
             if (result.retryable) {
-                if (candidate >= 0 && busyRetries < MAX_BUSY_RETRIES) { busyRetries++; owner.main.postDelayed(apply, SAMPLE_INTERVAL_MS); }
+                if (candidate >= 0 && busyRetries < MAX_BUSY_RETRIES) { busyRetries++; owner.main.postDelayed(apply, BUSY_RETRY_DELAY_MS); }
                 return;
             }
             if (!result.ok) { stop(); owner.controlStatesChanged(); owner.message("自动旋转已暂停：" + result.message); return; }
