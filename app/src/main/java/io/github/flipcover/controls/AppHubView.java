@@ -377,7 +377,7 @@ final class AppHubView extends PanelSurface {
             BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
             try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
             if (bitmap != null) {
-                setBackground(new LauncherWallpaperDrawable(bitmap)); launcherWallpaper = true;
+                float zoom = prefs.data.getInt("launcher_wallpaper_zoom", 100) / 100f;\n                float horizontal = prefs.data.getInt("launcher_wallpaper_x", 50) / 100f;\n                float vertical = prefs.data.getInt("launcher_wallpaper_y", 50) / 100f;\n                setBackground(new LauncherWallpaperDrawable(bitmap, zoom, horizontal, vertical)); launcherWallpaper = true;
                 int surface = 0xD916181C;
                 rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
                 catalog.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
