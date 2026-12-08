@@ -11,11 +11,6 @@ def verifyProjectSigning = tasks.register('verifyProjectSigning') {
         if (!rootProject.file(releaseSigning.getProperty('storeFile')).isFile()) throw new GradleException('The configured official signing keystore does not exist.')
     }
 }
-// Every installable artifact requires the official key, including test APKs.
-tasks.configureEach {
-    if (name.startsWith('validateSigning') || name ==~ /(?:package|bundle|sign)(?:Debug|Release)(?:AndroidTest|Bundle)?/) dependsOn verifyProjectSigning
-}
-
 // Keep generated resources/classes out of cloud-sync conflict copies. The suffix is
 // a normal directory on other platforms, and no machine-specific path is needed.
 layout.buildDirectory.set(rootProject.layout.projectDirectory.dir('Cache/build-output.nosync/app'))
@@ -48,7 +43,7 @@ android {
         }
     }
     buildTypes {
-        debug { signingConfig signingConfigs.release }
+        debug { /* Use Gradle's standard debug keystore for independently installable test builds. */ }
         release {
             minifyEnabled false
             signingConfig signingConfigs.release
