@@ -6,6 +6,10 @@ import android.animation.ValueAnimator;
 import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import android.net.Uri;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -60,6 +64,7 @@ final class AppHubView extends PanelSurface {
     private RecentTasks.Task pendingSelection;
     private final View dismissBackdrop;
     private Boolean backdropBlur;
+    private boolean launcherWallpaper;
     private boolean cardHosted;
     private final TextView information, sort, recentStatus;
     private final EditText search;
@@ -185,6 +190,7 @@ final class AppHubView extends PanelSurface {
             public void menu() { AppWorkspaceTools.Actions actions = workspaceTools.actions("Dock", null); actions.add("编辑固定应用（最多" + AppDockPlacement.LIMIT + "个）", listener::editPinned); actions.add("刷新最近任务", !recentBusy, listener::refreshRecents); }
             public void close() { listener.close(); }
         }); dockHost.launcherForce(launcherForce); addView(dockHost, new LayoutParams(-1, -2)); dockHost.expanded(true); renderDock();
+        loadLauncherWallpaper();
         filter(); requestFocus();
     }
     void prepareEntrance() { sceneKnown = false; if (ValueAnimator.areAnimatorsEnabled()) revealProgress(0); }
@@ -356,6 +362,29 @@ final class AppHubView extends PanelSurface {
         }
         return multiplePointers || closing || !expanded && contentAnimation != null && event.getY() < dockHost.getTop() || super.dispatchTouchEvent(event);
     }
+    private void loadLauncherWallpaper() {
+        String saved = prefs.launcherWallpaperUri();
+        if (saved == null || saved.isEmpty()) return;
+        Bitmap bitmap = null;
+        try {
+            Uri uri = Uri.parse(saved);
+            BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
+            try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(stream, null, bounds); }
+            int targetW = Math.max(1, getResources().getDisplayMetrics().widthPixels);
+            int targetH = Math.max(1, getResources().getDisplayMetrics().heightPixels);
+            int sample = 1;
+            while (bounds.outWidth / (sample * 2) >= targetW && bounds.outHeight / (sample * 2) >= targetH) sample *= 2;
+            BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
+            try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
+            if (bitmap != null) {
+                BitmapDrawable wallpaper = new BitmapDrawable(getResources(), bitmap); wallpaper.setGravity(Gravity.FILL);
+                setBackground(wallpaper); launcherWallpaper = true;
+                int surface = 0xD916181C;
+                rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
+                catalog.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
+            }
+        } catch (Exception error) { prefs.launcherWallpaperUri(""); }
+    }
     void setBackdropBlur(boolean enabled) {
         if (cardHosted) {
             if (Boolean.FALSE.equals(backdropBlur)) return;
@@ -365,7 +394,9 @@ final class AppHubView extends PanelSurface {
             dockHost.glassHosted(); return;
         }
         if (backdropBlur != null && backdropBlur == enabled) return; backdropBlur = enabled;
-        rail.setBackground(Ui.background(getContext(), enabled ? 0xD916181C : Ui.SURFACE, AppLauncherStyle.panelRadius(getContext()))); catalog.setBackground(Ui.background(getContext(), enabled ? 0xD916181C : Ui.SURFACE, AppLauncherStyle.panelRadius(getContext())));
+        int surface = launcherWallpaper ? 0xD916181C : (enabled ? 0xD916181C : Ui.SURFACE);
+        rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
+        catalog.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
         dockHost.backdrop(enabled);
     }
     void cardHosted() { cardHosted = true; backdropBlur = null; setBackdropBlur(false); if (taskPage != null) taskPage.glass(null, false); removeCallbacks(enter); cancelReveal(); setTranslationY(0); setAlpha(1); revealProgress = 1; }
