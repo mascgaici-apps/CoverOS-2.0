@@ -188,6 +188,16 @@ public final class Prefs {
     public boolean avoidKeyboard() { return data.getBoolean("avoid_keyboard", BuildConfig.DEFAULTS_DOCK_AVOID_KEYBOARD); }
     public boolean haptics() { return data.getBoolean("haptics", BuildConfig.DEFAULTS_DOCK_HAPTICS); }
     boolean gesturesEnabled() { return data.getBoolean("gestures_enabled", BuildConfig.DEFAULTS_DOCK_GESTURES); }
+    boolean edgeGesturesEnabled() { return data.getBoolean("edge_gestures_enabled", false); }
+    String edgeGestureAction(String edge) {
+        String fallback = switch (edge) { case "left" -> "back"; case "right" -> "app_hub"; case "bottom" -> "recents"; default -> "back"; };
+        String value = data.getString("edge_gesture_" + edge, fallback);
+        return ActionCatalog.valid(value) ? value : fallback;
+    }
+    void edgeGestureAction(String edge, String action) {
+        if (!java.util.Set.of("left", "right", "bottom").contains(edge) || !ActionCatalog.valid(action)) throw new IllegalArgumentException("无效的手势动作");
+        data.edit().putString("edge_gesture_" + edge, action).apply();
+    }
     public String handSide() { String value = data.getString("hand_side", "auto"); return validHand(value) ? value : "auto"; }
     static boolean validHand(String value) { return value.equals("auto") || value.equals("left") || value.equals("right"); }
     public boolean leftHand() { return handSide().equals("left"); }
