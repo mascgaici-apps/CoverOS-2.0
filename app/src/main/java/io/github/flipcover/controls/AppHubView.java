@@ -8,7 +8,6 @@ import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -376,8 +375,7 @@ final class AppHubView extends PanelSurface {
             BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
             try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
             if (bitmap != null) {
-                BitmapDrawable wallpaper = new BitmapDrawable(getResources(), bitmap); wallpaper.setGravity(Gravity.FILL);
-                setBackground(wallpaper); launcherWallpaper = true;
+                setBackground(new LauncherWallpaperDrawable(bitmap)); launcherWallpaper = true;
                 int surface = 0xD916181C;
                 rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
                 catalog.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
