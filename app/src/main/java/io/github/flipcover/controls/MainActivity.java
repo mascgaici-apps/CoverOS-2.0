@@ -239,7 +239,7 @@ public final class MainActivity extends Activity {
             new Setting("状态栏与外观", "settings_scale", R.drawable.ic_ms_accessibility_new, "设置界面缩放", "大小 字号 缩放", () -> prefs.settingsScale() + "%"),
             new Setting("状态栏与外观", "status", R.drawable.ic_ms_wifi, "状态栏", "电量 电池 百分比 大小 时间 通知 网速 左右留白 安全区", () -> prefs.statusScale() + "% · " + (prefs.statusEnabled() ? "常驻已开启" : "常驻已关闭")),
             new Setting("状态栏与外观", "appearance", R.drawable.ic_ms_brightness_6, "悬浮栏风格", "透明 阴影 描边 黑底 黑白 图标", this::appearanceLabel),
-            new Setting("状态栏与外观", "background", R.drawable.ic_ms_view_carousel, "面板背景", "模糊 毛玻璃 应用中心", () -> prefs.panelBlur() ? "背景模糊已开启" : "纯黑背景"),
+            new Setting("状态栏与外观", "background", R.drawable.ic_ms_view_carousel, "桌面壁纸与面板背景", "桌面壁纸 壁纸 图片 背景 模糊 毛玻璃 应用中心", () -> prefs.launcherWallpaperUri().isEmpty() ? "未设置桌面壁纸" : "已设置桌面壁纸"),
             new Setting("控制中心", "panel", R.drawable.ic_ms_tune, "控制中心", "列数 密度 名称 字号 亮度 音量 媒体 预设 工具 按钮 撤销", () -> prefs.panelColumns() + " 列 · " + new String[]{"紧凑", "标准", "宽松"}[prefs.panelDensity()]),
             new Setting("应用与小组件", "hub", R.drawable.ic_ms_apps, "应用 Dock 与中心", "固定应用 底部 清理 九宫格", () -> "固定应用 " + prefs.hubPins().size() + "/" + AppDockPlacement.LIMIT),
             new Setting("应用 Dock 与中心", "launch_compatibility", R.drawable.ic_ms_info, "兼容性说明", "阿田 阿田自用 阿田辅助 手势后台 快捷手势 打开手机以继续 内屏 外屏 应用启动失败 原生卡片编辑 文件夹 系统最近任务 外屏多任务 预览", () -> "应用启动、原生卡片与多任务"),
@@ -382,12 +382,12 @@ public final class MainActivity extends Activity {
         begin("桌面与面板背景", "background");
         LinearLayout options = group("background-options");
         toggle(options, "背景模糊", "通知、控制中心与多任务使用液态玻璃；关闭后使用基础背景", "panel_blur", BuildConfig.DEFAULTS_CONTROL_CENTER_BLUR);
-        SettingsUi.settingRow(this, 0, "选择外屏桌面壁纸", prefs.launcherWallpaperUri().isEmpty() ? "从手机相册选择图片，授权后会记住这张图片" : "已设置壁纸 · 点击更换", this::chooseLauncherWallpaper);
+        options.addView(SettingsUi.settingRow(this, R.drawable.ic_ms_view_carousel, "选择外屏桌面壁纸", prefs.launcherWallpaperUri().isEmpty() ? "从手机相册选择图片，授权后会记住这张图片" : "已设置壁纸 · 点击更换", this::chooseLauncherWallpaper));
         SettingsUi.section(options, "壁纸显示区域调整");
         slider(options, "放大 / 缩小", "launcher-wallpaper-zoom", 100, 250, prefs.data.getInt("launcher_wallpaper_zoom", 100), "%", value -> { }, value -> prefs.data.edit().putInt("launcher_wallpaper_zoom", value).apply());
         slider(options, "左右取景位置", "launcher-wallpaper-x", 0, 100, prefs.data.getInt("launcher_wallpaper_x", 50), "%（左 → 右）", value -> { }, value -> prefs.data.edit().putInt("launcher_wallpaper_x", value).apply());
         slider(options, "上下取景位置", "launcher-wallpaper-y", 0, 100, prefs.data.getInt("launcher_wallpaper_y", 50), "%（上 → 下）", value -> { }, value -> prefs.data.edit().putInt("launcher_wallpaper_y", value).apply());
-        SettingsUi.settingRow(this, 0, "清除桌面壁纸", "恢复默认背景", () -> { prefs.launcherWallpaperUri(""); toast("已清除壁纸，重新打开应用中心后生效"); });
+        options.addView(SettingsUi.settingRow(this, 0, "清除桌面壁纸", "恢复默认背景", () -> { prefs.launcherWallpaperUri(""); toast("已清除壁纸，重新打开应用中心后生效"); }));
         note("图片始终保持原始宽高比，不会被拉宽或压扁。外屏实际显示区域会按比例裁切；可用放大、左右和上下取景滑块调整主体位置。保存后重新打开应用中心查看效果。壁纸只应用于应用中心背景；系统锁屏和三星时钟外屏不受影响。");
         note("通知、控制中心与多任务的背景模糊仍按原有取样策略运行。");
         related("问题诊断", "diagnostics");
