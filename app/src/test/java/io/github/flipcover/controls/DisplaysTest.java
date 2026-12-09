@@ -10,6 +10,12 @@ public class DisplaysTest {
         assertFalse(Displays.coverSize(1496, 1440));
         assertFalse(Displays.coverSize(1440, 1496));
     }
+    @Test public void autoSelectionAcceptsAValidCoverWithoutNameOrCutoutHints() {
+        assertEquals(0, Displays.selectionScore("Display 2", false));
+        assertEquals(1, Displays.selectionScore("Built-in display", false));
+        assertEquals(2, Displays.selectionScore("Display 2", true));
+        assertEquals(3, Displays.selectionScore("Cover display", true));
+    }
     @Test public void identifyingPhysicalModesRetainsPhoneAndLargeScreenExclusion() {
         assertFalse(Displays.coverSize(1080, 1920));
         assertFalse(Displays.coverSize(1080, 2640));
