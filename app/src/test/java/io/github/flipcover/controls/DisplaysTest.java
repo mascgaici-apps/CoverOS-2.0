@@ -29,14 +29,7 @@ public class DisplaysTest {
         assertEquals(-1, Displays.uniqueBestIndex(new int[]{2, 2}));
         assertEquals(-1, Displays.uniqueBestIndex(new int[]{0, 1, 1, 0}));
         assertEquals(2, Displays.uniqueBestIndex(new int[]{1, 2, 3, 2}));
+        assertEquals(-1, Displays.uniqueBestIndex(new int[]{}));
+        assertEquals(-1, Displays.uniqueBestIndex(null));
     }
-
 }
-
-    @Test public void automaticSelectionRejectsAmbiguousTopCandidates() {
-        assertEquals(0, Displays.uniqueBestIndex(new int[]{0}));
-        assertEquals(1, Displays.uniqueBestIndex(new int[]{0, 3, 1}));
-        assertEquals(-1, Displays.uniqueBestIndex(new int[]{2, 2}));
-        assertEquals(-1, Displays.uniqueBestIndex(new int[]{0, 1, 1, 0}));
-        assertEquals(2, Displays.uniqueBestIndex(new int[]{1, 2, 3, 2}));
-    }
