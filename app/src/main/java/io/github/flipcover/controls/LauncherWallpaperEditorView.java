@@ -15,15 +15,29 @@ final class LauncherWallpaperEditorView extends View {
     private boolean pinching;
     LauncherWallpaperEditorView(Context context, Prefs prefs) {
         super(context); this.prefs = prefs;
-        zoom = prefs.data.getInt("launcher_wallpaper_zoom", 100) / 100f;
-        horizontal = prefs.data.getInt("launcher_wallpaper_x", 50) / 100f;
-        vertical = prefs.data.getInt("launcher_wallpaper_y", 50) / 100f;
+        zoom = Math.max(1f, Math.min(2.5f, prefs.data.getInt("launcher_wallpaper_zoom", 100) / 100f));
+        horizontal = Math.max(0f, Math.min(1f, prefs.data.getInt("launcher_wallpaper_x", 50) / 100f));
+        vertical = Math.max(0f, Math.min(1f, prefs.data.getInt("launcher_wallpaper_y", 50) / 100f));
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         String value = prefs.launcherWallpaperUri();
         if (!value.isEmpty() && !value.startsWith("coveros:")) try {
-            try (java.io.InputStream stream = context.getContentResolver().openInputStream(Uri.parse(value))) {
-                bitmap = BitmapFactory.decodeStream(stream);
+            Uri uri = Uri.parse(value);
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (java.io.InputStream stream = context.getContentResolver().openInputStream(uri)) {
+                BitmapFactory.decodeStream(stream, null, bounds);
             }
+            int largest = Math.max(bounds.outWidth, bounds.outHeight);
+            if (largest <= 0) throw new java.io.IOException("无法读取图片尺寸");
+            int sample = 1;
+            while (largest / sample > 2048) sample *= 2;
+            BitmapFactory.Options decode = new BitmapFactory.Options();
+            decode.inSampleSize = sample;
+            decode.inPreferredConfig = Bitmap.Config.RGB_565;
+            try (java.io.InputStream stream = context.getContentResolver().openInputStream(uri)) {
+                bitmap = BitmapFactory.decodeStream(stream, null, decode);
+            }
+            if (bitmap == null) throw new java.io.IOException("无法解码壁纸图片");
         } catch (Exception ignored) { bitmap = null; }
         setContentDescription("壁纸预览；单指拖动图片，双指捏合缩放");
     }
