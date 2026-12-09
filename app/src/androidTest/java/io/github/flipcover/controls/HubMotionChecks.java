@@ -135,6 +135,14 @@ final class HubMotionChecks {
         hub.reopen(); if (motion() != null) motion().end(); hub.setExpanded(false);
         ValueAnimator collapse = (ValueAnimator) field(hub, "contentAnimation"); if (collapse != null) collapse.end();
         root.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(root.getHeight(), View.MeasureSpec.EXACTLY)); root.layout(root.getLeft(), root.getTop(), root.getRight(), root.getBottom());
+        View backdrop = (View) field(hub, "dismissBackdrop"); backdrop.getLocationOnScreen(location);
+        float swipeX = location[0] + backdrop.getWidth() / 2f, swipeY = location[1] + backdrop.getHeight() / 2f;
+        int swipeCloses = closes; touch(time, 5000, MotionEvent.ACTION_DOWN, swipeX, swipeY); touch(time, 5050, MotionEvent.ACTION_MOVE, swipeX, swipeY - Ui.dp(activity, 72));
+        require(hub.expanded() && closes == swipeCloses, "upward swipe on the collapsed backdrop opens the app drawer without dismissing the hub");
+        ValueAnimator drawerOpening = (ValueAnimator) field(hub, "contentAnimation"); if (drawerOpening != null) drawerOpening.end();
+        require(content.getVisibility() == View.VISIBLE && content.getAlpha() == 1, "swipe-opened app drawer reaches its visible settled state");
+        hub.setExpanded(false); ValueAnimator drawerClosing = (ValueAnimator) field(hub, "contentAnimation"); if (drawerClosing != null) drawerClosing.end();
+        root.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(root.getHeight(), View.MeasureSpec.EXACTLY)); root.layout(root.getLeft(), root.getTop(), root.getRight(), root.getBottom());
         dock.getLocationOnScreen(location); x = location[0] + dock.getWidth() / 2f; y = location[1] + dock.getHeight() / 2f;
         float below = dock.getHeight() * .39f, above = dock.getHeight() * .41f; int dockBefore = closes;
         touch(time, 2400, MotionEvent.ACTION_DOWN, x, y); touch(time, 2600, MotionEvent.ACTION_MOVE, x, y + below); touch(time, 3000, MotionEvent.ACTION_UP, x, y + below);
