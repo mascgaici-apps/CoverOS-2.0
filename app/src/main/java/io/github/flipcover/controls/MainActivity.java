@@ -805,7 +805,8 @@ public final class MainActivity extends Activity {
             try {
                 getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 prefs.launcherWallpaperUri(uri.toString());
-                toast("壁纸已保存，重新打开应用中心后生效");
+                showRoute("background");
+                toast("壁纸已保存，预览已更新；重新打开应用中心后生效");
             } catch (SecurityException error) { toast("图片授权失败，请重新选择图片"); }
             return;
         }
