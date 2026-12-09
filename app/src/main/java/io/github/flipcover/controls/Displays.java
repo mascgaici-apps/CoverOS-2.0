@@ -28,7 +28,7 @@ public final class Displays {
             return display != null && display.isValid() ? display : null;
         }
         Display best = null;
-        int bestScore = 0;
+        int bestScore = -1;
         for (Display display : all(context)) {
             if (display.getDisplayId() == 0 || !display.isValid() || (display.getFlags() & Display.FLAG_PRIVATE) != 0) continue;
             // Samsung may double getRealSize() inside a compatibility-scaled Activity.
@@ -36,11 +36,16 @@ public final class Displays {
             Point mode = SafeAreaManager.physicalSize(display);
             if (!coverSize(mode.x, mode.y)) continue;
             String name = display.getName().toLowerCase(java.util.Locale.ROOT);
-            int score = SafeAreaManager.cutout(display) != null ? 2 : 0;
-            if (name.contains("built-in") || name.contains("内置") || name.contains("cover")) score++;
+            int score = selectionScore(name, SafeAreaManager.cutout(display) != null);
             if (score > bestScore) { best = display; bestScore = score; }
         }
         return best;
+    }
+    static int selectionScore(String displayName, boolean hasCutout) {
+        String name = displayName == null ? "" : displayName.toLowerCase(java.util.Locale.ROOT);
+        int score = hasCutout ? 2 : 0;
+        if (name.contains("built-in") || name.contains("内置") || name.contains("cover")) score++;
+        return score;
     }
     static boolean coverSize(int width, int height) {
         if (width <= 0 || height <= 0) return false;
