@@ -29,6 +29,7 @@ public final class Displays {
         }
         Display best = null;
         int bestScore = -1;
+        boolean ambiguousBest = false;
         for (Display display : all(context)) {
             if (display.getDisplayId() == 0 || !display.isValid() || (display.getFlags() & Display.FLAG_PRIVATE) != 0) continue;
             // Samsung may double getRealSize() inside a compatibility-scaled Activity.
@@ -37,9 +38,17 @@ public final class Displays {
             if (!coverSize(mode.x, mode.y)) continue;
             String name = display.getName().toLowerCase(java.util.Locale.ROOT);
             int score = selectionScore(name, SafeAreaManager.cutout(display) != null);
-            if (score > bestScore) { best = display; bestScore = score; }
+            if (score > bestScore) {
+                best = display;
+                bestScore = score;
+                ambiguousBest = false;
+            } else if (score == bestScore) {
+                // A same-score external panel may be HDMI/DeX rather than the cover.
+                // Never silently launch the cover UI on an arbitrary display.
+                ambiguousBest = true;
+            }
         }
-        return best;
+        return ambiguousBest ? null : best;
     }
     static int selectionScore(String displayName, boolean hasCutout) {
         String name = displayName == null ? "" : displayName.toLowerCase(java.util.Locale.ROOT);
@@ -51,6 +60,22 @@ public final class Displays {
         if (width <= 0 || height <= 0) return false;
         float ratio = width / (float) height;
         return ratio >= .7 && ratio <= 1.4 && (long) width * height <= 1_500_000;
+    }
+    static int uniqueBestIndex(int[] scores) {
+        if (scores == null || scores.length == 0) return -1;
+        int best = Integer.MIN_VALUE;
+        int bestIndex = -1;
+        boolean tied = false;
+        for (int i = 0; i < scores.length; i++) {
+            if (scores[i] > best) {
+                best = scores[i];
+                bestIndex = i;
+                tied = false;
+            } else if (scores[i] == best) {
+                tied = true;
+            }
+        }
+        return tied ? -1 : bestIndex;
     }
     public static String describe(Display display) {
         Point size = SafeAreaManager.rawDisplaySize(display);
