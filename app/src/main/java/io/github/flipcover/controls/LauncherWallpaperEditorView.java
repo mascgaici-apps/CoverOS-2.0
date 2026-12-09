@@ -73,7 +73,12 @@ final class LauncherWallpaperEditorView extends View {
                 }
                 lastX=e.getX();lastY=e.getY();invalidate();return true;
             }
-            case MotionEvent.ACTION_POINTER_UP -> { pinching=false;pinchDistance=0;return true; }
+            case MotionEvent.ACTION_POINTER_UP -> {
+                pinching=false; pinchDistance=0;
+                int remaining = e.getActionIndex()==0 ? 1 : 0;
+                if (e.getPointerCount()>1) { lastX=e.getX(remaining); lastY=e.getY(remaining); }
+                return true;
+            }
             case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { save();pinching=false;performClick();return true; }
         }
         return true;
