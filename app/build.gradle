@@ -43,7 +43,12 @@ android {
         }
     }
     buildTypes {
-        debug { /* Use Gradle's standard debug keystore for independently installable test builds. */ }
+        debug {
+            // When the shared organization keystore is available, make test APKs
+            // update-compatible with release installs. Fall back to the standard
+            // debug key only for local builds without signing credentials.
+            if (hasSigningConfiguration) signingConfig signingConfigs.release
+        }
         release {
             minifyEnabled false
             signingConfig signingConfigs.release
