@@ -36,15 +36,14 @@ public final class Displays {
             Point mode = SafeAreaManager.physicalSize(display);
             if (!coverSize(mode.x, mode.y)) continue;
             String name = display.getName().toLowerCase(java.util.Locale.ROOT);
-            int score = selectionScore(name, SafeAreaManager.cutout(display) != null, display.getType());
+            int score = selectionScore(name, SafeAreaManager.cutout(display) != null);
             if (score > bestScore) { best = display; bestScore = score; }
         }
         return best;
     }
-    static int selectionScore(String displayName, boolean hasCutout, int displayType) {
+    static int selectionScore(String displayName, boolean hasCutout) {
         String name = displayName == null ? "" : displayName.toLowerCase(java.util.Locale.ROOT);
         int score = hasCutout ? 2 : 0;
-        if (displayType == Display.TYPE_BUILT_IN) score += 4;
         if (name.contains("built-in") || name.contains("内置") || name.contains("cover")) score++;
         return score;
     }
