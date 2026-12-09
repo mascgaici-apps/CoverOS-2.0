@@ -87,8 +87,15 @@ jobs:
             node tools/project/signing.mjs create
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Check Android without signing credentials
+      - name: Compile, test, lint and build update-compatible debug APK
         run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
+      - name: Verify shared-signature debug APK
+        if: steps.signing.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          APK="Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
       - name: Remove temporary signing files
         if: always()
         run: node tools/project/signing.mjs remove
