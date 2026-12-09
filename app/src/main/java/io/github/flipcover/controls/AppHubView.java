@@ -97,6 +97,8 @@ final class AppHubView extends PanelSurface {
     private String dockHeld;
     private boolean dockMoving;
     private float pointerX, pointerY, dockDownX, dockDownY;
+    private boolean drawerSwipeTracking, drawerSwipeTriggered;
+    private float drawerSwipeDownX, drawerSwipeDownY;
     private final Runnable enter = () -> animateReveal(true, null);
     private final Runnable refreshPins = this::refreshDockPins;
     private long refreshDelay = 3000;
@@ -349,8 +351,27 @@ final class AppHubView extends PanelSurface {
         if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || event.getPointerCount() > 1) { stopLauncherForce(); sidebar.stopEntrance(); }
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) multiplePointers = false;
         if (!multiplePointers && (event.getPointerCount() > 1 || event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)) {
-            multiplePointers = true; MotionEvent cancel = MotionEvent.obtain(event); cancel.setAction(MotionEvent.ACTION_CANCEL); super.dispatchTouchEvent(cancel); cancel.recycle();
+            multiplePointers = true; drawerSwipeTracking = false; MotionEvent cancel = MotionEvent.obtain(event); cancel.setAction(MotionEvent.ACTION_CANCEL); super.dispatchTouchEvent(cancel); cancel.recycle();
         }
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            drawerSwipeTriggered = false;
+            drawerSwipeTracking = !expanded && !showingTasks() && !closing && forceHit(dismissBackdrop, event) && !forceHit(dockHost, event);
+            drawerSwipeDownX = event.getRawX(); drawerSwipeDownY = event.getRawY();
+        } else if (drawerSwipeTracking && action == MotionEvent.ACTION_MOVE) {
+            float dx = event.getRawX() - drawerSwipeDownX, dy = event.getRawY() - drawerSwipeDownY;
+            float slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            if (-dy > slop && -dy > Math.abs(dx) * 1.15f) {
+                MotionEvent cancel = MotionEvent.obtain(event); cancel.setAction(MotionEvent.ACTION_CANCEL); super.dispatchTouchEvent(cancel); cancel.recycle();
+                drawerSwipeTracking = false; drawerSwipeTriggered = true; setExpanded(true); return true;
+            }
+            if (Math.abs(dx) > slop && Math.abs(dx) > -dy) drawerSwipeTracking = false;
+        }
+        if (drawerSwipeTriggered) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) drawerSwipeTriggered = false;
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) drawerSwipeTracking = false;
         if (dockHeld != null) {
             if (multiplePointers || closing || event.getActionMasked() == MotionEvent.ACTION_CANCEL) { grid.cancelInteraction(); dockHeld = null; dockMoving = false; return true; }
             int[] origin = new int[2], source = new int[2]; SafeAreaManager.screenLocation(this, origin); SafeAreaManager.screenLocation(grid, source); float x = pointerX + origin[0] - source[0], y = pointerY + origin[1] - source[1];
