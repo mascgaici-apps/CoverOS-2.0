@@ -54,6 +54,10 @@ final class LauncherWidgetGridChecks {
         require(android.os.Build.VERSION.SDK_INT >= 31, "RemoteCollectionItems requires Android 12 or newer");
         Context context = test.getTargetContext();
         Prefs prefs = new Prefs(context);
+        // Start the target process before reading Application-owned caches; an instrumentation
+        // target context alone does not guarantee CoverApp.onCreate() has run yet.
+        final Activity activity = test.startActivitySync(
+                new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AppCatalogCache catalog = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> entries = catalog.entriesBlocking();
         List<String> appIds = new ArrayList<>();
@@ -74,8 +78,6 @@ final class LauncherWidgetGridChecks {
                         | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | (1 << 10));
         require(display != null, "secondary display created");
 
-        final Activity activity = test.startActivitySync(
-                new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         final AppWidgetHost[] host = {new AppWidgetHost(context, 0x4c475249)};
         LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
         int widgetId = -1;
