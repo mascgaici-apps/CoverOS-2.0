@@ -174,6 +174,7 @@ final class AppHubView extends PanelSurface {
             public boolean outsideDragVisual() { return true; }
             public void dragVisualChanged() { invalidate(); }
         });
+        grid.hidePager(true);
         workspaceTools = new AppWorkspaceTools(this, grid, prefs);
         grid.launcherForce(launcherForce, this::wakeLauncherForce); sidebar.launcherForce(launcherForce, this::wakeLauncherForce);
         catalog.addView(grid, new LayoutParams(-1, 0, 1));
