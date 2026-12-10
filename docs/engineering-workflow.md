@@ -18,7 +18,7 @@
 
 - Windows、macOS、Linux：仓库规则、当前文档链接、网页自包含资源、脚本语法和工程工具测试。
 - Linux：按 Gradle 配置安装 SDK；无签名密钥执行 debug/release 单元测试、Lint 和相关编译，不产生安装包。
-- 全部检查通过且分支为 main：部署本次检查上传的同一网站 artifact。部署权限只授予 Pages 作业，普通检查只有读取权限。
+- 全部检查通过且分支为 main：仅当仓库变量 `ENABLE_PAGES_DEPLOYMENT=true` 时部署本次检查上传的同一网站 artifact；未启用时跳过 Pages，不影响 Android 编译、测试、Lint 和 APK 验证。部署权限只授予 Pages 作业，普通检查只有读取权限。
 
 自动化使用固定 Action commit SHA、超时和有限报告保留期限；工具升级单独审查。普通 main 检查不使用私钥，不上传 APK。版本标签的专用作业从 `android-release` 环境 Secrets 取正式签名，发布经过检查的 APK；密钥、本机配置和签名缓存不上传。
 
