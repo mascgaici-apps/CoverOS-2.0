@@ -180,7 +180,7 @@ final class AppHubView extends PanelSurface {
         workspaceTools = new AppWorkspaceTools(this, grid, prefs);
         grid.launcherForce(launcherForce, this::wakeLauncherForce); sidebar.launcherForce(launcherForce, this::wakeLauncherForce);
         catalog.addView(grid, new LayoutParams(-1, 0, 1));
-        catalog.addView(recentAppsRow, new LayoutParams(-1, dp(58)));
+        catalog.addView(recentAppsRow, new LayoutParams(-1, dp(56)));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { filter(); }
