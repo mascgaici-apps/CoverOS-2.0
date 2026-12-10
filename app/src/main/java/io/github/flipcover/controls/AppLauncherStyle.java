@@ -3,7 +3,7 @@ package io.github.flipcover.controls;
 /** Shared dp parameters and pixel geometry; both hosts consume these values with fixed fonts. */
 final class AppLauncherStyle {
     static final int LABEL_SP = BuildConfig.APPEARANCE_LAUNCHER_LABEL_DP;
-    static final int GRID_COLUMNS = 5, GRID_ROWS = 3;
+    static final int GRID_COLUMNS = 6, GRID_ROWS = 6;
     static final int RAIL_WIDTH = BuildConfig.APPEARANCE_LAUNCHER_RAIL_WIDTH_DP, RAIL_GAP = BuildConfig.APPEARANCE_LAUNCHER_RAIL_GAP_DP, RAIL_ICON = BuildConfig.APPEARANCE_LAUNCHER_RAIL_ICON_DP, RAIL_CELL = RAIL_WIDTH;
     static final int PANEL_PADDING_X = BuildConfig.APPEARANCE_LAUNCHER_PANEL_PADDING_X_DP, PANEL_PADDING_Y = BuildConfig.APPEARANCE_LAUNCHER_PANEL_PADDING_Y_DP, RAIL_FRAME_PADDING = BuildConfig.APPEARANCE_LAUNCHER_RAIL_FRAME_PADDING_DP;
     static final int SURFACE_INSET = BuildConfig.APPEARANCE_LAUNCHER_SURFACE_INSET_DP, FOLDER_SHEET_WIDTH = 168, FOLDER_ACTION_WIDTH = 208, FOLDER_ACTION_HEIGHT = 34;
