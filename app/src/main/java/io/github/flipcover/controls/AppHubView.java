@@ -525,7 +525,16 @@ final class AppHubView extends PanelSurface {
         menu.show();
     }
     private void appMenu(View anchor, String id) {
-        if (id.isEmpty()) { manualMode(); grid.editing(!grid.editing()); toast(grid.editing() ? "已进入整理模式：长按应用拖动排序，再长按空白处完成。" : "已完成应用整理。"); return; }
+        if (id.isEmpty()) {
+            AppWorkspaceTools.Actions menu = workspaceTools.actions("应用中心布局", null);
+            menu.add("每行 3 个 · 3 行", () -> { grid.gridSize(3, 3); toast("已调整为 3 × 3"); });
+            menu.add("每行 4 个 · 3 行", () -> { grid.gridSize(4, 3); toast("已调整为 4 × 3"); });
+            menu.add("每行 4 个 · 4 行（推荐）", () -> { grid.gridSize(4, 4); toast("已调整为 4 × 4"); });
+            menu.add("每行 5 个 · 4 行", () -> { grid.gridSize(5, 4); toast("已调整为 5 × 4"); });
+            menu.add("每行 6 个 · 4 行", () -> { grid.gridSize(6, 4); toast("已调整为 6 × 4"); });
+            menu.add(grid.editing() ? "完成应用整理" : "整理应用（拖动排序）", () -> { manualMode(); grid.editing(!grid.editing()); toast(grid.editing() ? "已进入整理模式" : "已完成应用整理"); });
+            return;
+        }
         if (grid.layoutSnapshot().folder(id) != null) { workspaceTools.menu(anchor, id); return; }
         AppWorkspaceTools.Actions menu = workspaceTools.actions(label(id), null);
         String owner = grid.layoutSnapshot().parent(id);
@@ -723,7 +732,7 @@ final class AppHubView extends PanelSurface {
             if (reusable instanceof LinearLayout) cell = (LinearLayout) reusable;
             else { cell = new RuntimeVisuals.Cell(getContext()); RuntimeVisuals.surface(cell, android.graphics.Color.TRANSPARENT, 12); cell.setGravity(Gravity.CENTER); cell.setPadding(dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING)); cell.addView(new ImageView(getContext()), new LayoutParams(dp(30), dp(30))); TextView title = Ui.text(getContext(), "", AppLauncherStyle.LABEL_SP, Ui.TEXT); title.setGravity(Gravity.CENTER); title.setSingleLine(); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(0, dp(AppLauncherStyle.APP_LABEL_GAP), 0, 0); cell.addView(title, new LayoutParams(-1, -2)); }
             RuntimeVisuals.launcher(cell, launcherForce, LauncherForce.GRID); int count = badge(entry.id()); String name = label(entry.id()); String parentId = grid.layoutSnapshot().parent(entry.id());
-            TextView title = (TextView) cell.getChildAt(1); title.setText(name + (count > 0 ? " · " + count : "")); title.setVisibility(prefs.workspaceLabels() ? VISIBLE : GONE); int size = dp(iconSize(parent.getMeasuredWidth() / AppLauncherStyle.GRID_COLUMNS)); cell.getChildAt(0).setLayoutParams(new LayoutParams(size, size));
+            TextView title = (TextView) cell.getChildAt(1); title.setText(name + (count > 0 ? " · " + count : "")); title.setVisibility(prefs.workspaceLabels() ? VISIBLE : GONE); int size = dp(iconSize(parent.getMeasuredWidth() / Math.max(1, grid.getNumColumns()))); cell.getChildAt(0).setLayoutParams(new LayoutParams(size, size));
             cell.setContentDescription(name + (parentId == null ? "" : "，位于：" + grid.layoutSnapshot().folder(parentId).name()) + (count > 0 ? "，" + count + "条活动通知" : "")); cell.setTooltipText(parentId == null ? name : "位于：" + grid.layoutSnapshot().folder(parentId).name()); cell.setForeground(count > 0 ? new AppNotificationBadge(getContext(), count) : null); bindIcon((ImageView) cell.getChildAt(0), entry.id()); return cell;
         }
         @Override View folder(AppWorkspaceLayout.Folder folder, View reusable, ViewGroup parent) { AppFolderTile tile = reusable instanceof AppFolderTile ? (AppFolderTile) reusable : new AppFolderTile(getContext()); int count = 0; Set<String> packages = new java.util.HashSet<>(); for (String id : folder.members()) { ComponentName component = ActionCatalog.component(id); if (component != null && packages.add(component.getPackageName())) count += badge(id); } tile.launcherForce(launcherForce); tile.bind(folder, AppHubView.this::bindIcon, count, grid.capacity() / grid.getNumColumns() < 2); return tile; }
