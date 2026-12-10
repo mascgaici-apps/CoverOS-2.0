@@ -2087,7 +2087,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             case "external_devices" -> { if (panel == null || !panelPage.equals("controls")) showPanel("controls"); showDetails("external_devices", null); }
             case "home" -> returnHome();
             case "back" -> { if (controlEditor != null) controlEditor.back(); else if (details != null) details.back(); else if (hub != null && !hub.closing()) hub.back(); else if (panel != null) closePanel(); else if (hub == null) global(GLOBAL_ACTION_BACK); }
-            case "recents" -> { if (hub != null && hub.showingTasks() && !hub.closing()) dismissHub(); else { if (hub == null) showHub(true, true); if (hub != null) { if (hub.closing()) { closePanel(); hub.reopen(); } hub.showTasks(true); } } }
+            case "recents" -> { if (hub == null) showHub(true, true); if (hub != null) { if (hub.closing()) { closePanel(); hub.reopen(); } hub.showTasks(true); } }
             case "system_recents" -> systemRecents();
             case "lock" -> global(GLOBAL_ACTION_LOCK_SCREEN);
             case "screenshot" -> screenshot();
@@ -2239,7 +2239,12 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // The global accessibility action can target the sleeping inner display on One UI.
         CoverApp.bridge(this).run("system_recents", target, 0, "", () -> owner == screenContext && currentTaskDisplay(target), result -> {
             if (owner != screenContext || !currentTaskDisplay(target)) return;
-            if (!result.ok) message(result.message);
+            if (!result.ok) {
+                message(result.message + "；已切换到 CoverOS 外屏多任务");
+                // Samsung may reject the private RecentsActivity component on some One UI builds.
+                // Keep the user in a useful, task-aware fallback instead of leaving no page open.
+                if (hub == null && windows != null && dock != null && currentTaskDisplay(target)) showHub(true, true);
+            }
         });
     }
     private void global(int action) { if (action == GLOBAL_ACTION_LOCK_SCREEN) removeHubImmediately(); else dismissHub(); closePanel(); main.postDelayed(() -> { if (!performGlobalAction(action)) message("系统未接受此操作"); }, 80); }
