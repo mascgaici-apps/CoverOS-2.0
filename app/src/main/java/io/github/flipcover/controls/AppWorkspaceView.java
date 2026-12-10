@@ -72,6 +72,8 @@ final class AppWorkspaceView extends ViewGroup {
     int capacity() { return columns * rows; }
     int page() { return page; }
     int pageCount() { return displayed.pages(capacity()); }
+    /** Scrollable extent includes empty workspace pages, bounded by the layout's slot safety limit. */
+    private int scrollPageCount() { return Math.max(pageCount(), (AppWorkspaceLayout.MAX_SLOTS + capacity() - 1) / capacity()); }
     List<InputNavigation.Target> inputTargets() {
         List<InputNavigation.Target> result = new ArrayList<>();
         for (Map.Entry<String, View> entry : cells.entrySet()) {
@@ -133,7 +135,7 @@ final class AppWorkspaceView extends ViewGroup {
         if (browsing && restoringPage && catalog.ready() && !catalog.failed()) {
             page = Math.min(prefs.launcherPage(), pageCount() - 1); pendingSlot = page * capacity(); manualSlot = pendingSlot; restoringPage = false;
         }
-        page = Math.min(page, pageCount() - 1); dirty = true; requestLayout(); invalidate();
+        page = Math.max(0, Math.min(page, scrollPageCount() - 1)); dirty = true; requestLayout(); invalidate();
         rememberPage();
     }
     private AppCatalogCache.Entry entry(int index) { return (AppCatalogCache.Entry) adapter.getItem(index); }
@@ -169,7 +171,7 @@ final class AppWorkspaceView extends ViewGroup {
             if (manual) displayed = projected();
         }
         if (pendingSlot >= 0) { page = pendingSlot / capacity(); pendingSlot = -1; dirty = true; }
-        page = Math.max(0, Math.min(page, (dragging() ? dragPageCount() : pageCount()) - 1));
+        page = Math.max(0, Math.min(page, (dragging() ? dragPageCount() : scrollPageCount()) - 1));
         if (page != previousPage) rememberPage();
         if (dirty) bindPages();
         for (Map.Entry<String, View> item : cells.entrySet()) { int span = visibleLayout().span(item.getKey()); item.getValue().measure(MeasureSpec.makeMeasureSpec(columnWidth() * span, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rowHeight() * span, MeasureSpec.EXACTLY)); }
@@ -321,14 +323,14 @@ final class AppWorkspaceView extends ViewGroup {
         if (landing != null) { landing.removeAllListeners(); landing.removeAllUpdateListeners(); landing.cancel(); landing = null; }
         if (settling != null) { settling = null; releaseShadow(); dirty = true; requestLayout(); invalidate(); }
     }
-    private int dragPageCount() { return Math.min((AppWorkspaceLayout.MAX_SLOTS + capacity() - 1) / capacity(), pageCount() + (compact ? 0 : 1)); }
+    private int dragPageCount() { return scrollPageCount(); }
     boolean canTurn(int direction, boolean drag) { return page + direction >= 0 && page + direction < (drag ? dragPageCount() : pageCount()); }
     void turnPage(int direction) { settlePage(page + direction, true); }
     void pageOffset(float origin, float distance) { pageOffset(page, origin, distance); }
     void pageOffset(int originPage, float origin, float distance) {
         int height = Math.max(1, gridHeight());
         float previous = offset - (page - originPage) * height;
-        float minimum = -(pageCount() - 1 - originPage) * height, maximum = originPage * height;
+        float minimum = -(scrollPageCount() - 1 - originPage) * height, maximum = originPage * height;
         // Unwind existing edge resistance before adding a new finger delta.
         // Hard bounds prevent a released finger from leaving content displaced past either end.
         float raw = Math.max(minimum, Math.min(maximum, origin)) + distance;
@@ -338,7 +340,7 @@ final class AppWorkspaceView extends ViewGroup {
         // Rebase only after crossing a whole page, retaining the same visible position
         // while keeping the existing current/previous/next three-page mount limit.
         int shift = offset > height ? (int) Math.floor(offset / height) : offset < -height ? (int) Math.ceil(offset / height) : 0;
-        int next = Math.max(0, Math.min(pageCount() - 1, page - shift));
+        int next = Math.max(0, Math.min(scrollPageCount() - 1, page - shift));
         if (next != page) { offset += (next - page) * height; page = next; dirty = true; requestLayout(); }
         invalidate();
     }
@@ -352,7 +354,7 @@ final class AppWorkspaceView extends ViewGroup {
     View folderSource(String id) { return cells.get(id); }
     void stopPaging() { if (pager != null) { pager.cancel(); pager = null; } offset = 0; }
     void settlePage(int requested, boolean animate) {
-        int next = Math.max(0, Math.min(requested, (dragging() ? dragPageCount() : pageCount()) - 1));
+        int next = Math.max(0, Math.min(requested, (dragging() ? dragPageCount() : scrollPageCount()) - 1));
         float from = offset + (next - page) * gridHeight(); stopPaging(); page = next; dirty = true; requestLayout();
         rememberPage();
         if (animate && ValueAnimator.areAnimatorsEnabled() && Math.abs(from) > 1) {
