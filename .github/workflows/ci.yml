@@ -65,6 +65,7 @@ jobs:
           mkdir -p Cache/build-output.nosync/project
           node tools/project/check.mjs sdk-packages > Cache/build-output.nosync/project/sdk-packages.txt
           mapfile -t packages < Cache/build-output.nosync/project/sdk-packages.txt
+          packages+=("emulator" "system-images;android-35;google_apis;x86_64")
           sdkmanager "${packages[@]}"
       - name: Restore shared signing key for update-compatible debug APK
         id: signing
@@ -117,7 +118,7 @@ jobs:
           set -euo pipefail
           IMAGE="system-images;android-35;google_apis;x86_64"
           echo "no" | avdmanager create avd --force --name coveros-ci --package "$IMAGE" --device pixel_2
-          emulator -avd coveros-ci -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/coveros-emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd coveros-ci -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/coveros-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           cleanup() {
             adb emu kill >/dev/null 2>&1 || true
