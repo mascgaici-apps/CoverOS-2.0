@@ -1459,8 +1459,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
         showHub(true);
     }
     private WindowManager.LayoutParams hubParameters(boolean expanded) {
-        // Keep one safe-area window: the transparent region dismisses a temporary Dock,
-        // and expanding the catalog does not move or replace its application row.
+        // Keep one safe-area window. Expanding the catalog hides the compact Dock
+        // and lets the six-column app grid occupy the released bottom area.
         WindowManager.LayoutParams layout = parameters(hubWindowFrame());
         layout.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         layout.softInputMode = (expanded ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING) | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;
