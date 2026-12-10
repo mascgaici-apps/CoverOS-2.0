@@ -50,6 +50,33 @@ final class LauncherWidgetGridChecks {
         require(ready, message);
     }
 
+    private void swipe(float x, float fromY, float toY, long durationMs) {
+        long start = SystemClock.uptimeMillis();
+        test.getUiAutomation().injectInputEvent(android.view.MotionEvent.obtain(
+                start, start, android.view.MotionEvent.ACTION_DOWN, x, fromY, 0), true);
+        int steps = 8;
+        for (int i = 1; i <= steps; i++) {
+            long at = start + durationMs * i / steps;
+            float y = fromY + (toY - fromY) * i / steps;
+            android.view.MotionEvent move = android.view.MotionEvent.obtain(
+                    start, at, android.view.MotionEvent.ACTION_MOVE, x, y, 0);
+            test.getUiAutomation().injectInputEvent(move, true);
+            move.recycle();
+            SystemClock.sleep(Math.max(1, durationMs / steps));
+        }
+        long end = SystemClock.uptimeMillis();
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(
+                start, end, android.view.MotionEvent.ACTION_UP, x, toY, 0);
+        test.getUiAutomation().injectInputEvent(up, true);
+        up.recycle();
+    }
+
+    private int scrollOffset(GridView grid) {
+        if (grid.getChildCount() == 0) return 0;
+        return grid.getFirstVisiblePosition() * grid.getChildAt(0).getHeight()
+                - grid.getChildAt(0).getTop();
+    }
+
     String run() throws Exception {
         require(android.os.Build.VERSION.SDK_INT >= 31, "RemoteCollectionItems requires Android 12 or newer");
         Context context = test.getTargetContext();
@@ -159,17 +186,39 @@ final class LauncherWidgetGridChecks {
                 if (appIds.size() > 30) grid.smoothScrollBy(Math.max(1, grid.getHeight() / 2), 280);
             });
             if (appIds.size() > 30) {
-                until(() -> ((GridView) card[0].findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
-                        "one vertical scroll advances continuously to later app rows");
+                final int[] beforeSwipe = {0};
+                final int[] gridLocation = {0, 0};
                 main(() -> {
                     GridView grid = card[0].findViewById(R.id.launcher_grid);
+                    grid.smoothScrollToPosition(0);
+                    beforeSwipe[0] = scrollOffset(grid);
+                    grid.getLocationOnScreen(gridLocation);
+                });
+                SystemClock.sleep(250);
+                float density = context.getResources().getDisplayMetrics().density;
+                float x = gridLocation[0] + Ui.dp(context, 155);
+                float bottom = gridLocation[1] + Ui.dp(context, 245);
+                swipe(x, bottom, bottom - Ui.dp(context, 88), 260);
+                SystemClock.sleep(350);
+                final int[] afterSwipe = {0};
+                main(() -> {
+                    GridView grid = card[0].findViewById(R.id.launcher_grid);
+                    afterSwipe[0] = scrollOffset(grid);
                     require(grid.canScrollVertically(-1) && grid.canScrollVertically(1),
                             "scrolled catalog supports vertical movement in both directions");
                     require(!grid.canScrollHorizontally(-1) && !grid.canScrollHorizontally(1),
                             "vertical scrolling remains locked to the Y axis");
                 });
+                int moved = afterSwipe[0] - beforeSwipe[0];
+                require(moved > Ui.dp(context, 20),
+                        "finger swipe moves the app grid by a corresponding partial scroll distance");
+                require(moved < Ui.dp(context, 210),
+                        "a short swipe does not snap the catalog by a full screen/page");
+                main(() -> ((GridView) card[0].findViewById(R.id.launcher_grid)).smoothScrollToPosition(0));
+                until(() -> ((GridView) card[0].findViewById(R.id.launcher_grid)).getFirstVisiblePosition() == 0,
+                        "the app catalog can scroll back toward its beginning");
             }
-            return "PASS: Samsung six-column app grid, five-row viewport when fixture permits, vertical scrolling when overflow exists, no Dock or recents; "
+            return "PASS: Samsung six-column app grid, five-row viewport when fixture permits, finger-distance continuous vertical scrolling without page snapping, no Dock or recents; "
                     + assertions + " assertions";
         } finally {
             int cleanupId = widgetId;
