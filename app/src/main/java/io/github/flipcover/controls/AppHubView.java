@@ -70,6 +70,7 @@ final class AppHubView extends PanelSurface {
     private final TextView information, sort, recentStatus;
     private final EditText search;
     private final AppWorkspaceView grid;
+    private final LinearLayout recentAppsRow;
     private final LauncherForce launcherForce = new LauncherForce();
     private final Runnable launcherFrame = this::advanceLauncherForce;
     private final android.graphics.Rect launcherHit = new android.graphics.Rect();
@@ -175,9 +176,11 @@ final class AppHubView extends PanelSurface {
             public void dragVisualChanged() { invalidate(); }
         });
         grid.hidePager(true);
+        recentAppsRow = Ui.row(uiContext); recentAppsRow.setTag("hub-recent-apps-row"); recentAppsRow.setGravity(Gravity.CENTER_VERTICAL); recentAppsRow.setPadding(dp(4), dp(2), dp(4), dp(2)); recentAppsRow.setBackgroundColor(android.graphics.Color.TRANSPARENT); recentAppsRow.setVisibility(GONE);
         workspaceTools = new AppWorkspaceTools(this, grid, prefs);
         grid.launcherForce(launcherForce, this::wakeLauncherForce); sidebar.launcherForce(launcherForce, this::wakeLauncherForce);
         catalog.addView(grid, new LayoutParams(-1, 0, 1));
+        catalog.addView(recentAppsRow, new LayoutParams(-1, dp(58)));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { filter(); }
@@ -201,6 +204,8 @@ final class AppHubView extends PanelSurface {
         dockHost.setVisibility(GONE);
         catalog.setPadding(0, 0, 0, 0);
         catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        appContent.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        setBackgroundColor(android.graphics.Color.TRANSPARENT);
         loadLauncherWallpaper();
         filter(); requestFocus();
     }
@@ -587,6 +592,20 @@ final class AppHubView extends PanelSurface {
     }
     private Set<String> pinnedPackages() { Set<String> result = new java.util.HashSet<>(); for (String id : prefs.hubPins()) { ComponentName name = ActionCatalog.component(id); if (name != null) result.add(name.getPackageName()); } return result; }
     private String taskAction(RecentTasks.Task task) { String launcher = cache.launcher(task.packageName()); return launcher == null ? "app:" + task.component() : launcher; }
+    private void renderRecentApps(List<RecentTasks.Task> recent) {
+        recentAppsRow.removeAllViews();
+        if (recent == null || recent.isEmpty()) { recentAppsRow.setVisibility(GONE); return; }
+        recentAppsRow.setVisibility(VISIBLE);
+        for (RecentTasks.Task task : recent) {
+            LinearLayout item = new LinearLayout(getContext()); item.setOrientation(VERTICAL); item.setGravity(Gravity.CENTER); item.setPadding(dp(5), 0, dp(5), 0);
+            ImageView icon = new ImageView(getContext()); icon.setScaleType(ImageView.ScaleType.FIT_CENTER); bindIcon(icon, taskAction(task));
+            item.addView(icon, new LayoutParams(dp(30), dp(30)));
+            TextView title = Ui.text(getContext(), label(taskAction(task)), 9, Ui.TEXT); title.setGravity(Gravity.CENTER); title.setSingleLine(); title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            item.addView(title, new LayoutParams(dp(52), dp(16)));
+            item.setContentDescription("最近使用：" + label(taskAction(task)) + "，点击恢复窗口"); item.setBackground(Ui.ripple(getContext(), android.graphics.Color.TRANSPARENT, 10));
+            item.setOnClickListener(v -> listener.openTask(task)); recentAppsRow.addView(item, new LayoutParams(0, -1, 1));
+        }
+    }
     private void renderDock() {
         if (disposed || taskPage != null) return; shownPins = List.copyOf(prefs.hubPins()); dockHost.data(tasks, recentKnown, recentBusy, canOpen, canClear, recentFailed);
     }
@@ -604,6 +623,7 @@ final class AppHubView extends PanelSurface {
         recentComplete = complete;
         List<RecentTasks.Task> dockTasks = coverTasks(result);
         CoverApp.launcherWidgets(getContext()).recent(dockTasks, canOpen, canClear);
+        renderRecentApps(dockTasks);
         recentBusy = false; recentFailed = false; refreshDelay = 3000; boolean changed = !tasks.equals(result) || !shownPins.equals(prefs.hubPins()); recentKnown = true; tasks = List.copyOf(result); String status = message == null ? AppLauncherModel.recentStatus(prefs.hubPins().size(), RecentTasks.apps(tasks, pinnedPackages()).size()) : message; if (!status.contentEquals(recentStatus.getText())) recentStatus.setText(status);
         taskMessage = message != null ? message : !canOpen ? "系统不支持返回原任务" : !canClear ? "可切换，系统未开放关闭权限" : canSnapshot ? "左右切换 · 点击返回原窗口" : "图标模式 · 点击返回原窗口";
         recentStatus.setContentDescription(recentStatus.getText());
@@ -733,7 +753,7 @@ final class AppHubView extends PanelSurface {
         @Override View bind(AppCatalogCache.Entry entry, View reusable, ViewGroup parent) {
             LinearLayout cell;
             if (reusable instanceof LinearLayout) cell = (LinearLayout) reusable;
-            else { cell = new RuntimeVisuals.Cell(getContext()); RuntimeVisuals.surface(cell, android.graphics.Color.TRANSPARENT, 12); cell.setGravity(Gravity.CENTER); cell.setPadding(dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING)); cell.addView(new ImageView(getContext()), new LayoutParams(dp(30), dp(30))); TextView title = Ui.text(getContext(), "", AppLauncherStyle.LABEL_SP, Ui.TEXT); title.setGravity(Gravity.CENTER); title.setSingleLine(); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(0, dp(AppLauncherStyle.APP_LABEL_GAP), 0, 0); cell.addView(title, new LayoutParams(-1, -2)); }
+            else { cell = new RuntimeVisuals.Cell(getContext()); cell.setBackgroundColor(android.graphics.Color.TRANSPARENT); cell.setForeground(null); cell.setGravity(Gravity.CENTER); cell.setPadding(dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING)); cell.addView(new ImageView(getContext()), new LayoutParams(dp(30), dp(30))); TextView title = Ui.text(getContext(), "", AppLauncherStyle.LABEL_SP, Ui.TEXT); title.setGravity(Gravity.CENTER); title.setSingleLine(); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(0, dp(AppLauncherStyle.APP_LABEL_GAP), 0, 0); cell.addView(title, new LayoutParams(-1, -2)); }
             RuntimeVisuals.launcher(cell, launcherForce, LauncherForce.GRID); int count = badge(entry.id()); String name = label(entry.id()); String parentId = grid.layoutSnapshot().parent(entry.id());
             TextView title = (TextView) cell.getChildAt(1); title.setText(name + (count > 0 ? " · " + count : "")); title.setVisibility(prefs.workspaceLabels() ? VISIBLE : GONE); int size = dp(iconSize(parent.getMeasuredWidth() / Math.max(1, grid.getNumColumns()))); cell.getChildAt(0).setLayoutParams(new LayoutParams(size, size));
             cell.setContentDescription(name + (parentId == null ? "" : "，位于：" + grid.layoutSnapshot().folder(parentId).name()) + (count > 0 ? "，" + count + "条活动通知" : "")); cell.setTooltipText(parentId == null ? name : "位于：" + grid.layoutSnapshot().folder(parentId).name()); cell.setForeground(count > 0 ? new AppNotificationBadge(getContext(), count) : null); bindIcon((ImageView) cell.getChildAt(0), entry.id()); return cell;
