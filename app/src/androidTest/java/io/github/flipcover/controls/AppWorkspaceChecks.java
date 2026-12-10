@@ -72,7 +72,7 @@ final class AppWorkspaceChecks {
             require(workspace.getNumColumns() == 6 && workspace.capacity() == 30, "cover app drawer fits six columns and five complete rows");
             require(workspace.gridHeight() / 5 >= ((AppWorkspaceView.CellAdapter) workspace.getAdapter()).minimumHeight(workspace.getWidth() / 6), "five rows preserve full icon and measured label height");
             View dock = compact.findViewWithTag("hub-dock");
-            require(dock != null && dock.getParent().getParent().getVisibility() == View.GONE, "expanded app drawer hides the Dock without removing its retained view");
+            require(dock != null && ((View) dock.getParent().getParent()).getVisibility() == View.GONE, "expanded app drawer hides the Dock without removing its retained view");
             compact.dispose();
         });
     }
