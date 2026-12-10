@@ -139,8 +139,9 @@ final class AppWorkspaceView extends ViewGroup {
     private AppCatalogCache.Entry entry(int index) { return (AppCatalogCache.Entry) adapter.getItem(index); }
     void preferencesChanged() {
         AppWorkspaceLayout next = prefs.workspace(); boolean nextCompact = prefs.workspaceCompact();
-        if (next.equals(saved) && nextCompact == compact) return;
-        cancelInteraction(); undo = null; saved = next; compact = nextCompact; refresh(); listener.changed();
+        int nextColumns = prefs.launcherGridColumns(), nextRows = prefs.launcherGridRows();
+        if (next.equals(saved) && nextCompact == compact && nextColumns == columns && nextRows == rows) return;
+        cancelInteraction(); undo = null; saved = next; compact = nextCompact; columns = nextColumns; rows = nextRows; page = 0; dirty = true; refresh(); listener.changed();
     }
     void compact(boolean value) {
         if (prefs.workspaceLocked()) return; cancelInteraction(); AppWorkspaceLayout next = value ? projected().compact() : saved; if (value != compact || !next.equals(saved)) { undo = saved; undoCompact = compact; saved = next; compact = value; prefs.saveWorkspace(saved, compact); } refresh();
@@ -160,10 +161,11 @@ final class AppWorkspaceView extends ViewGroup {
     private void layoutGeometry(int width, int height) {
         int previousPage = page;
         // Stable page/row/column identity takes priority over fitting extra rows into free space.
-        int nextColumns = AppLauncherStyle.GRID_COLUMNS, nextRows = AppLauncherStyle.GRID_ROWS;
-        if (width != measuredWidth || height - dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT) != measuredGridHeight || nextColumns != columns || nextRows != rows) {
+        int nextColumns = prefs.launcherGridColumns(), nextRows = prefs.launcherGridRows();
+        int effectiveHeight = hidePager ? height : height - dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
+        if (width != measuredWidth || effectiveHeight != measuredGridHeight || nextColumns != columns || nextRows != rows) {
             cancelInteraction(); int anchor = page * capacity(); columns = nextColumns; rows = nextRows;
-            measuredWidth = width; measuredGridHeight = height - dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT); page = anchor / capacity(); dirty = true;
+            measuredWidth = width; measuredGridHeight = effectiveHeight; page = anchor / capacity(); dirty = true;
             if (manual) displayed = projected();
         }
         if (pendingSlot >= 0) { page = pendingSlot / capacity(); pendingSlot = -1; dirty = true; }
