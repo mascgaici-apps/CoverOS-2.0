@@ -113,6 +113,8 @@ final class LauncherWidgetGridChecks {
             });
 
             until(() -> {
+                String failure = bridge.lastRenderFailure();
+                if (!failure.isEmpty()) throw new AssertionError("native card render failed: " + failure);
                 View candidate = card[0].findViewById(R.id.launcher_grid);
                 return candidate instanceof GridView
                         && ((GridView) candidate).getAdapter() != null
