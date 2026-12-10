@@ -114,6 +114,7 @@ final class LauncherWidgetViews {
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.page, state.pages - 1));
         RemoteViews view = base(context, hubLayout);
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
+        view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
         view.setViewLayoutHeight(R.id.launcher_pager, pageHeight, TypedValue.COMPLEX_UNIT_DIP);
