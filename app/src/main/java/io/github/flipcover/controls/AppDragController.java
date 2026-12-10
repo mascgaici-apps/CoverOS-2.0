@@ -52,22 +52,22 @@ final class AppDragController {
                 if (Math.hypot(dx, dy) > slop) moved = true;
                 if (host.dragging() && moved) {
                     host.dragTo(x, y);
-                    int next = y >= 0 && y < host.gridHeight() ? x < host.edgeWidth() ? -1 : x > host.getWidth() - host.edgeWidth() ? 1 : 0 : 0;
+                    int next = y >= 0 && y < host.gridHeight() ? y < host.edgeWidth() ? -1 : y > host.gridHeight() - host.edgeWidth() ? 1 : 0 : 0;
                     if (next != edge) { host.removeCallbacks(turn); edge = next; if (edge != 0) host.postDelayed(turn, 450); }
                 }
-            } else if (paging) host.pageOffset(originPage, startOffset, dx);
+            } else if (paging) host.pageOffset(originPage, startOffset, dy);
             else if (Math.hypot(dx, dy) > slop) {
                 host.removeCallbacks(lift); host.pressed(pressed, false);
-                if (Math.abs(dx) > Math.abs(dy) * 1.15f) { paging = true; host.pageOffset(originPage, startOffset, dx); }
+                if (Math.abs(dy) > Math.abs(dx) * 1.15f) { paging = true; host.pageOffset(originPage, startOffset, dy); }
                 else { blocked = true; if (Math.abs(startOffset) > 1) host.settlePage(originPage, true); startOffset = 0; recycle(); host.interactionEnded(); }
             }
         } else if (action == MotionEvent.ACTION_UP) {
             host.pressed(pressed, false);
             host.removeCallbacks(lift); host.removeCallbacks(turn); edge = 0;
             if (paging) {
-                velocity.computeCurrentVelocity(1000); float speed = velocity.getXVelocity();
-                boolean fling = Math.abs(dx) > slop && Math.abs(speed) > Math.max(minimumVelocity, host.dp(350));
-                int direction = Math.abs(dx) > host.getWidth() * .22f || fling ? dx < 0 ? 1 : -1 : 0;
+                velocity.computeCurrentVelocity(1000); float speed = velocity.getYVelocity();
+                boolean fling = Math.abs(dy) > slop && Math.abs(speed) > Math.max(minimumVelocity, host.dp(350));
+                int direction = Math.abs(dy) > host.gridHeight() * .22f || fling ? dy < 0 ? 1 : -1 : 0;
                 host.settlePage(Math.abs(startOffset) > 1 ? host.interruptedRelease(speed, fling) : originPage + direction, true);
             } else if (held) {
                 String id = pressed;
