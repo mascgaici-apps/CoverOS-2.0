@@ -95,7 +95,7 @@ final class LauncherWidgetViews {
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
-        int columns = AppLauncherStyle.GRID_COLUMNS, rows = 24;
+        int columns = AppLauncherStyle.GRID_COLUMNS, rows = (AppWorkspaceLayout.MAX_APPS + AppLauncherStyle.GRID_COLUMNS - 1) / AppLauncherStyle.GRID_COLUMNS;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
         if (cache.ready() && !cache.failed()) saved = AppLauncherModel.reconcile(saved, cache.snapshot(), pins, prefs.workspaceCompact());
@@ -176,30 +176,33 @@ final class LauncherWidgetViews {
         view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_refresh, action("refresh", "")); view.setBoolean(R.id.launcher_refresh, "setEnabled", !recents.busy());
         view.setOnClickPendingIntent(R.id.launcher_previous, action("previous", "")); view.setOnClickPendingIntent(R.id.launcher_next, action("next", ""));
-        view.removeAllViews(R.id.launcher_grid); view.removeAllViews(R.id.launcher_dock_row);
-        view.setOnClickPendingIntent(R.id.launcher_grid, opened == null ? null : action("back", ""));
-        view.setContentDescription(R.id.launcher_grid, opened == null ? null : "文件夹，点击空白处返回全部应用");
+        view.removeAllViews(R.id.launcher_dock_row);
+        view.setContentDescription(R.id.launcher_grid, opened == null ? "应用列表，六列，向上或向下滑动查看更多" : "文件夹，向上或向下滑动查看更多");
         view.setOnClickPendingIntent(R.id.launcher_pager, opened == null ? null : action("back", ""));
-        for (int id : new int[]{R.id.launcher_previous, R.id.launcher_page, R.id.launcher_next}) view.setViewVisibility(id, opened == null ? View.VISIBLE : View.INVISIBLE);
-        int contentRows = 3;
-        for (String id : layout.ordered()) contentRows = Math.max(contentRows, layout.slot(id) / columns + layout.span(id));
+        view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
         float cellHeight = Math.max(44f, gridHeight / 4f);
-        float contentHeight = Math.max(gridHeight, contentRows * cellHeight);
-        if (opened != null) {
-            android.graphics.Rect surface = AppLauncherStyle.folderMemberSurface(Ui.dp(context, width), Ui.dp(context, contentHeight), density);
-            RemoteViews backplate = new RemoteViews(context.getPackageName(), R.layout.launcher_widget_folder_backplate);
-            geometry(backplate, R.id.launcher_folder_backplate, surface.left / density, surface.top / density, surface.width() / density, surface.height() / density);
-            backplate.setColorStateList(R.id.launcher_folder_backplate, "setBackgroundTintList", ColorStateList.valueOf(AppLauncherStyle.FOLDER_COLORS[opened.color()]));
-            view.addView(R.id.launcher_grid, backplate);
-        }
+        float cellWidth = width / columns;
+        view.setInt(R.id.launcher_grid, "setNumColumns", columns);
+        view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
+        view.setInt(R.id.launcher_grid, "setVerticalSpacing", 0);
+        view.setInt(R.id.launcher_grid, "setHorizontalSpacing", 0);
+        view.setViewPadding(R.id.launcher_grid, 0, 0, 0, 0);
+        RemoteViews.RemoteCollectionItems.Builder gridItems = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2);
         for (String id : layout.ordered()) {
-            int slot = layout.slot(id);
-            android.graphics.Rect box = opened == null ? AppLauncherStyle.gridCell(Ui.dp(context, width), Ui.dp(context, contentHeight), columns, contentRows, slot, layout.span(id), 0) : AppLauncherStyle.folderMemberCell(Ui.dp(context, width), Ui.dp(context, contentHeight), opened.members().size(), slot, density);
-            RemoteViews cell = cell(id, layout.folder(id), box.width() / density, box.height() / density, false, false);
-            geometry(cell, R.id.launcher_cell, box.left / density, box.top / density, box.width() / density, box.height() / density); view.addView(R.id.launcher_grid, cell);
+            AppWorkspaceLayout.Folder folder = layout.folder(id);
+            RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
+            view.setViewLayoutWidth(R.id.launcher_grid, width, TypedValue.COMPLEX_UNIT_DIP);
+            item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
+            item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
+            item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
+            gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
-        geometry(view, R.id.launcher_grid, contentLeft, 0, width, contentHeight);
-        view.setViewLayoutHeight(R.id.launcher_grid, contentHeight, TypedValue.COMPLEX_UNIT_DIP);
+        Intent gridClick = intent("launch", null);
+        PendingIntent gridTemplate = directApps
+                ? PendingIntent.getBroadcast(context, 0, gridClick.setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE)
+                : PendingIntent.getActivity(context, 0, gridClick.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE, ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId()).toBundle());
+        view.setPendingIntentTemplate(R.id.launcher_grid, gridTemplate);
+        view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
         view.setViewVisibility(R.id.launcher_previous, View.GONE);
