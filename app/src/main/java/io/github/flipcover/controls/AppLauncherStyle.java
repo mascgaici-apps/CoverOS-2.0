@@ -61,9 +61,19 @@ final class AppLauncherStyle {
     static HubGeometry hubGeometry(int width, int height, float density, boolean rightRail, boolean buttonPaging, int topSpace) {
         return geometry(width, height, density, rightRail, buttonPaging, topSpace, true, true, true);
     }
-    /** Expanded app drawer: no Dock, hidden search/status header, and no pager strip. */
+    /** Expanded app drawer: the grid owns every pixel below the top safe-area offset. */
     static HubGeometry appDrawerGeometry(int width, int height, float density, boolean rightRail, int topSpace) {
-        return geometry(width, height, density, rightRail, false, topSpace, false, false, false);
+        int rail = Math.round(RAIL_WIDTH * density), gap = Math.round(RAIL_GAP * density);
+        int safeTop = Math.max(0, Math.min(topSpace, Math.max(0, height - 1)));
+        int body = Math.max(1, height - safeTop);
+        int catalog = Math.max(0, width - rail - gap);
+        int left = rightRail ? 0 : rail + gap;
+        int railLeft = rightRail ? width - rail : 0;
+        return new HubGeometry(body, left, catalog,
+                railLeft + railOffset(density, rightRail), rail,
+                0, 0, 0, catalog, body,
+                Math.max(0, body - Math.round((RAIL_TOOLS_HEIGHT + RAIL_GAP + 2 * RAIL_FRAME_PADDING) * density)),
+                0, safeTop);
     }
     private static HubGeometry geometry(int width, int height, float density, boolean rightRail, boolean buttonPaging, int topSpace, boolean reserveDock, boolean showHeader, boolean showPager) {
         int inset = Math.round(SURFACE_INSET * density); width = Math.max(1, width - 2 * inset); height = Math.max(1, height - 2 * inset);
