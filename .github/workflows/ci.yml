@@ -117,7 +117,12 @@ jobs:
         run: |
           set -euo pipefail
           IMAGE="system-images;android-35;google_apis;x86_64"
+          # Keep avdmanager and emulator pointed at the same explicit AVD directory.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo "no" | avdmanager create avd --force --name coveros-ci --package "$IMAGE" --device pixel_2
+          test -s "$ANDROID_AVD_HOME/coveros-ci.ini"
+          avdmanager list avd
           "$ANDROID_HOME/emulator/emulator" -avd coveros-ci -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/coveros-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           cleanup() {
