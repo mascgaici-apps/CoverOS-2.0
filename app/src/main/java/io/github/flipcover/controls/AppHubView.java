@@ -601,13 +601,13 @@ final class AppHubView extends PanelSurface {
         if (recent == null || recent.isEmpty()) { recentAppsScroll.setVisibility(GONE); return; }
         recentAppsScroll.setVisibility(VISIBLE);
         recentAppsRow.setVisibility(VISIBLE);
-        // Keep a dozen distinct recent applications in a compact, horizontally scrollable strip.
-        for (RecentTasks.Task task : RecentTasks.apps(recent, java.util.Set.of(), 12)) {
+        // Show only genuinely recent, distinct apps; keep this secondary row compact.
+        for (RecentTasks.Task task : RecentTasks.apps(recent, java.util.Set.of(), 10)) {
             FrameLayout item = new FrameLayout(getContext()); item.setContentDescription("最近使用：" + label(taskAction(task)) + "，点击恢复窗口");
             ImageView icon = new ImageView(getContext()); icon.setScaleType(ImageView.ScaleType.FIT_CENTER); bindIcon(icon, taskAction(task));
-            FrameLayout.LayoutParams iconSize = new FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER); item.addView(icon, iconSize);
+            FrameLayout.LayoutParams iconSize = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER); item.addView(icon, iconSize);
             item.setBackground(Ui.ripple(getContext(), android.graphics.Color.TRANSPARENT, 8));
-            item.setOnClickListener(v -> listener.openTask(task)); recentAppsRow.addView(item, new LayoutParams(dp(32), -1));
+            item.setOnClickListener(v -> listener.openTask(task)); recentAppsRow.addView(item, new LayoutParams(dp(28), -1));
         }
     }
     private void renderDock() {
