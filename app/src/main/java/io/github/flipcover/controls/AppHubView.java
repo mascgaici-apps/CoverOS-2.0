@@ -527,11 +527,14 @@ final class AppHubView extends PanelSurface {
     private void appMenu(View anchor, String id) {
         if (id.isEmpty()) {
             AppWorkspaceTools.Actions menu = workspaceTools.actions("应用中心布局", null);
-            menu.add("每行 3 个 · 3 行", () -> { grid.gridSize(3, 3); toast("已调整为 3 × 3"); });
-            menu.add("每行 4 个 · 3 行", () -> { grid.gridSize(4, 3); toast("已调整为 4 × 3"); });
-            menu.add("每行 4 个 · 4 行（推荐）", () -> { grid.gridSize(4, 4); toast("已调整为 4 × 4"); });
-            menu.add("每行 5 个 · 4 行", () -> { grid.gridSize(5, 4); toast("已调整为 5 × 4"); });
-            menu.add("每行 6 个 · 4 行", () -> { grid.gridSize(6, 4); toast("已调整为 6 × 4"); });
+            menu.add("每行图标数量（当前 " + prefs.launcherGridColumns() + " 个）", () -> {
+                AppWorkspaceTools.Actions columns = workspaceTools.actions("每行显示几个图标", null);
+                for (int value = 3; value <= 6; value++) { final int count = value; columns.add((count == prefs.launcherGridColumns() ? "✓ " : "") + count + " 个", () -> { grid.gridSize(count, prefs.launcherGridRows()); toast("每行显示 " + count + " 个图标"); }); }
+            });
+            menu.add("屏幕显示行数（当前 " + prefs.launcherGridRows() + " 行）", () -> {
+                AppWorkspaceTools.Actions rows = workspaceTools.actions("每屏显示几行", null);
+                for (int value = 3; value <= 6; value++) { final int count = value; rows.add((count == prefs.launcherGridRows() ? "✓ " : "") + count + " 行", () -> { grid.gridSize(prefs.launcherGridColumns(), count); toast("每屏显示 " + count + " 行"); }); }
+            });
             menu.add(grid.editing() ? "完成应用整理" : "整理应用（拖动排序）", () -> { manualMode(); grid.editing(!grid.editing()); toast(grid.editing() ? "已进入整理模式" : "已完成应用整理"); });
             return;
         }
