@@ -85,6 +85,13 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             node tools/project/signing.mjs create
+            KEYSTORE="Cache/build-output.nosync/project/cloud-signing/release.keystore"
+            keytool -list -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" >/dev/null 2>&1 || {
+              echo "::error::The shared keystore could not be opened with SIGNING_STORE_PASSWORD"; exit 1;
+            }
+            keytool -list -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" -keypass "$SIGNING_KEY_PASSWORD" >/dev/null 2>&1 || {
+              echo "::error::SIGNING_KEY_ALIAS or SIGNING_KEY_PASSWORD did not match a usable key"; exit 1;
+            }
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Compile, test, lint and build update-compatible debug APK
