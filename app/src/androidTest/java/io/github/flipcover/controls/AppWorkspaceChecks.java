@@ -69,8 +69,8 @@ final class AppWorkspaceChecks {
             int width = Ui.dp(context, 352), height = Ui.dp(context, 268);
             for (int i = 0; i < 2; i++) { compact.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)); compact.layout(0, 0, width, height); }
             AppWorkspaceView workspace = compact.findViewWithTag("hub-grid");
-            require(workspace.getNumColumns() == 5 && workspace.capacity() == 15, "reference cover viewport fits five columns and three complete rows");
-            require(workspace.gridHeight() / 3 >= ((AppWorkspaceView.CellAdapter) workspace.getAdapter()).minimumHeight(workspace.getWidth() / 5), "three rows preserve full icon and measured label height");
+            require(workspace.getNumColumns() == 6 && workspace.capacity() == 30, "cover app drawer fits six columns and five complete rows");
+            require(workspace.gridHeight() / 5 >= ((AppWorkspaceView.CellAdapter) workspace.getAdapter()).minimumHeight(workspace.getWidth() / 6), "five rows preserve full icon and measured label height");
             android.graphics.Rect dock = new android.graphics.Rect(); compact.findViewWithTag("hub-dock").getDrawingRect(dock); compact.offsetDescendantRectToMyCoords(compact.findViewWithTag("hub-dock"), dock);
             require(dock.bottom == height - Ui.dp(context, AppLauncherStyle.SURFACE_INSET), "Dock background preserves the reserved safe bottom gutter");
             compact.dispose();
@@ -110,7 +110,7 @@ final class AppWorkspaceChecks {
     String run() throws Exception {
         activity = test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         require(expectedRotation < 0 || activity.getDisplay().getRotation() == expectedRotation, "workspace uses the requested physical display rotation");
-        prefs = new Prefs(activity); prefs.data.edit().clear().putString("hub_sort", "manual").commit();
+        prefs = new Prefs(activity); prefs.data.edit().clear().putString("hub_sort", "manual").commit(); prefs.launcherGrid(6, 5);
         List<AppCatalogCache.Entry> apps = CoverApp.catalog(activity).entriesBlocking(); require(apps.size() >= 5, "installed catalog provides real application fixtures");
         int fixtureCapacity = prefs.launcherGridColumns() * prefs.launcherGridRows();
         java.util.Map<String, Integer> fixtureSlots = new java.util.LinkedHashMap<>();
