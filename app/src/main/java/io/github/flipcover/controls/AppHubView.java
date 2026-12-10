@@ -179,7 +179,7 @@ final class AppHubView extends PanelSurface {
         });
         grid.hidePager(true);
         recentAppsRow = Ui.row(uiContext); recentAppsRow.setTag("hub-recent-apps-row"); recentAppsRow.setGravity(Gravity.CENTER_VERTICAL); recentAppsRow.setPadding(dp(2), 0, dp(2), 0); recentAppsRow.setBackgroundColor(android.graphics.Color.TRANSPARENT); recentAppsRow.setVisibility(GONE);
-        recentAppsScroll = new HorizontalScrollView(uiContext); recentAppsScroll.setTag("hub-recent-apps-scroll"); recentAppsScroll.setHorizontalScrollBarEnabled(false); recentAppsScroll.setVerticalScrollBarEnabled(false); recentAppsScroll.setFillViewport(false); recentAppsScroll.setClipToPadding(false); recentAppsScroll.setPadding(0, 0, 0, 0); recentAppsScroll.addView(recentAppsRow, new ViewGroup.LayoutParams(-2, -1));
+        recentAppsScroll = new HorizontalScrollView(uiContext); recentAppsScroll.setTag("hub-recent-apps-scroll"); recentAppsScroll.setHorizontalScrollBarEnabled(false); recentAppsScroll.setVerticalScrollBarEnabled(false); recentAppsScroll.setFillViewport(false); recentAppsScroll.setClipToPadding(false); recentAppsScroll.setPadding(0, 0, 0, 0); recentAppsScroll.setVisibility(GONE); recentAppsScroll.addView(recentAppsRow, new ViewGroup.LayoutParams(-2, -1));
         workspaceTools = new AppWorkspaceTools(this, grid, prefs);
         grid.launcherForce(launcherForce, this::wakeLauncherForce); sidebar.launcherForce(launcherForce, this::wakeLauncherForce);
         catalog.addView(grid, new LayoutParams(-1, 0, 1));
