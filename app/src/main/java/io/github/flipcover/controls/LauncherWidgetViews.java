@@ -180,7 +180,7 @@ final class LauncherWidgetViews {
         view.setContentDescription(R.id.launcher_grid, opened == null ? "应用列表，六列，向上或向下滑动查看更多" : "文件夹，向上或向下滑动查看更多");
         view.setOnClickPendingIntent(R.id.launcher_pager, opened == null ? null : action("back", ""));
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
-        float cellHeight = Math.max(44f, gridHeight / 4f);
+        float cellHeight = Math.max(44f, gridHeight / 5f);
         float cellWidth = width / columns;
         view.setInt(R.id.launcher_grid, "setNumColumns", columns);
         // Size the collection viewport once. Repeating a parent layout action for every
