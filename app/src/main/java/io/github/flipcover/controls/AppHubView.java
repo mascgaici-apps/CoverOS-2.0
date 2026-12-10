@@ -19,6 +19,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.ScrollView;
@@ -71,6 +72,7 @@ final class AppHubView extends PanelSurface {
     private final EditText search;
     private final AppWorkspaceView grid;
     private final LinearLayout recentAppsRow;
+    private final HorizontalScrollView recentAppsScroll;
     private final LauncherForce launcherForce = new LauncherForce();
     private final Runnable launcherFrame = this::advanceLauncherForce;
     private final android.graphics.Rect launcherHit = new android.graphics.Rect();
@@ -149,7 +151,7 @@ final class AppHubView extends PanelSurface {
         tools.addView(edit, new LayoutParams(-1, dp(AppLauncherStyle.RAIL_TOOLS_HEIGHT))); LayoutParams toolsSize = new LayoutParams(-1, dp(AppLauncherStyle.RAIL_TOOLS_HEIGHT)); toolsSize.topMargin = dp(AppLauncherStyle.RAIL_GAP); sidebar.addView(tools, toolsSize);
         sidebar.surfaces(rail, edit);
         catalog = new LauncherMotionLayout(uiContext, launcherForce, LauncherForce.CATALOG); catalog.setTag("hub-catalog"); catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT); catalog.setPadding(0, 0, 0, 0);
-        LayoutParams catalogParams = new LayoutParams(0, -1, 1); catalogParams.leftMargin = dp(AppLauncherStyle.RAIL_GAP); top.addView(catalog, catalogParams);
+        LayoutParams catalogParams = new LayoutParams(0, -1, 1); catalogParams.leftMargin = 0; top.addView(catalog, catalogParams);
         if (rightRail) { top.removeView(catalog); catalogParams.leftMargin = 0; catalogParams.rightMargin = dp(AppLauncherStyle.RAIL_GAP); top.addView(catalog, 0, catalogParams); }
         LinearLayout field = Ui.row(uiContext); field.setTag("hub-search-field"); field.setBackgroundResource(R.drawable.launcher_widget_search);
         FrameLayout header = new FrameLayout(uiContext) {
@@ -176,11 +178,12 @@ final class AppHubView extends PanelSurface {
             public void dragVisualChanged() { invalidate(); }
         });
         grid.hidePager(true);
-        recentAppsRow = Ui.row(uiContext); recentAppsRow.setTag("hub-recent-apps-row"); recentAppsRow.setGravity(Gravity.CENTER_VERTICAL); recentAppsRow.setPadding(dp(4), dp(2), dp(4), dp(2)); recentAppsRow.setBackgroundColor(android.graphics.Color.TRANSPARENT); recentAppsRow.setVisibility(GONE);
+        recentAppsRow = Ui.row(uiContext); recentAppsRow.setTag("hub-recent-apps-row"); recentAppsRow.setGravity(Gravity.CENTER_VERTICAL); recentAppsRow.setPadding(dp(2), 0, dp(2), 0); recentAppsRow.setBackgroundColor(android.graphics.Color.TRANSPARENT); recentAppsRow.setVisibility(GONE);
+        recentAppsScroll = new HorizontalScrollView(uiContext); recentAppsScroll.setTag("hub-recent-apps-scroll"); recentAppsScroll.setHorizontalScrollBarEnabled(false); recentAppsScroll.setVerticalScrollBarEnabled(false); recentAppsScroll.setFillViewport(false); recentAppsScroll.setClipToPadding(false); recentAppsScroll.setPadding(0, 0, 0, 0); recentAppsScroll.addView(recentAppsRow, new ViewGroup.LayoutParams(-2, -1));
         workspaceTools = new AppWorkspaceTools(this, grid, prefs);
         grid.launcherForce(launcherForce, this::wakeLauncherForce); sidebar.launcherForce(launcherForce, this::wakeLauncherForce);
         catalog.addView(grid, new LayoutParams(-1, 0, 1));
-        catalog.addView(recentAppsRow, new LayoutParams(-1, dp(56)));
+        catalog.addView(recentAppsScroll, new LayoutParams(-1, dp(38)));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { filter(); }
@@ -594,16 +597,16 @@ final class AppHubView extends PanelSurface {
     private String taskAction(RecentTasks.Task task) { String launcher = cache.launcher(task.packageName()); return launcher == null ? "app:" + task.component() : launcher; }
     private void renderRecentApps(List<RecentTasks.Task> recent) {
         recentAppsRow.removeAllViews();
-        if (recent == null || recent.isEmpty()) { recentAppsRow.setVisibility(GONE); return; }
-        recentAppsRow.setVisibility(VISIBLE);
-        for (RecentTasks.Task task : RecentTasks.apps(recent, java.util.Set.of())) {
-            LinearLayout item = new LinearLayout(getContext()); item.setOrientation(VERTICAL); item.setGravity(Gravity.CENTER); item.setPadding(dp(5), 0, dp(5), 0);
+        recentAppsScroll.scrollTo(0, 0);
+        if (recent == null || recent.isEmpty()) { recentAppsScroll.setVisibility(GONE); return; }
+        recentAppsScroll.setVisibility(VISIBLE);
+        // Keep a dozen distinct recent applications in a compact, horizontally scrollable strip.
+        for (RecentTasks.Task task : RecentTasks.apps(recent, java.util.Set.of(), 12)) {
+            FrameLayout item = new FrameLayout(getContext()); item.setContentDescription("最近使用：" + label(taskAction(task)) + "，点击恢复窗口");
             ImageView icon = new ImageView(getContext()); icon.setScaleType(ImageView.ScaleType.FIT_CENTER); bindIcon(icon, taskAction(task));
-            item.addView(icon, new LayoutParams(dp(30), dp(30)));
-            TextView title = Ui.text(getContext(), label(taskAction(task)), 9, Ui.TEXT); title.setGravity(Gravity.CENTER); title.setSingleLine(); title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            item.addView(title, new LayoutParams(dp(52), dp(16)));
-            item.setContentDescription("最近使用：" + label(taskAction(task)) + "，点击恢复窗口"); item.setBackground(Ui.ripple(getContext(), android.graphics.Color.TRANSPARENT, 10));
-            item.setOnClickListener(v -> listener.openTask(task)); recentAppsRow.addView(item, new LayoutParams(0, -1, 1));
+            FrameLayout.LayoutParams iconSize = new FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER); item.addView(icon, iconSize);
+            item.setBackground(Ui.ripple(getContext(), android.graphics.Color.TRANSPARENT, 8));
+            item.setOnClickListener(v -> listener.openTask(task)); recentAppsRow.addView(item, new LayoutParams(dp(32), -1));
         }
     }
     private void renderDock() {
@@ -712,7 +715,7 @@ final class AppHubView extends PanelSurface {
         else if (operation.equals("search")) { search.requestFocus(); getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT); }
     }
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        int inset = taskPage == null ? dp(AppLauncherStyle.SURFACE_INSET) : 0;
+        int inset = 0; // The cover-screen app hub uses the full measured card width; no nested frame inset.
         if (getPaddingLeft() != inset || getPaddingTop() != inset || getPaddingRight() != inset || getPaddingBottom() != inset) setPadding(inset, inset, inset, inset);
         if (expanded && taskPage == null && MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) {
             AppLauncherStyle.HubGeometry geometry = AppLauncherStyle.hubGeometry(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec), getResources().getDisplayMetrics().density, rightRail, false, centeringSpace);
