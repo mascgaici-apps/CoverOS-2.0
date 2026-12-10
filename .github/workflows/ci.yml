@@ -222,17 +222,6 @@ jobs:
             ${{ runner.temp }}/coveros-app-workspace-test.txt
           if-no-files-found: ignore
           retention-days: 7
-      - name: Retain emulator diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coveros-emulator-diagnostics-${{ github.run_id }}
-          path: |
-            ${{ runner.temp }}/coveros-emulator.log
-            ${{ runner.temp }}/coveros-launcher-widget-test.txt
-            ${{ runner.temp }}/coveros-app-workspace-test.txt
-          if-no-files-found: ignore
-          retention-days: 7
 
   pages:
     name: Deploy checked website (optional hosting)
