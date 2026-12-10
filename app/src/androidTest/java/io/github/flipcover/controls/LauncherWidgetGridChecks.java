@@ -161,7 +161,7 @@ final class LauncherWidgetGridChecks {
                 require(!grid.canScrollHorizontally(-1) && !grid.canScrollHorizontally(1),
                         "vertical scrolling remains locked to the Y axis");
             });
-            return PASS: Samsung six-column app grid, five visible rows, vertical continuous scrolling, no Dock or recents; 
+            return "PASS: Samsung six-column app grid, five visible rows, vertical continuous scrolling, no Dock or recents; "
                     + assertions + " assertions";
         } finally {
             int cleanupId = widgetId;
