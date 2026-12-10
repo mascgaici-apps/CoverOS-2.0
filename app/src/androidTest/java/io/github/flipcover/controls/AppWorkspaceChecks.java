@@ -71,8 +71,8 @@ final class AppWorkspaceChecks {
             AppWorkspaceView workspace = compact.findViewWithTag("hub-grid");
             require(workspace.getNumColumns() == 6 && workspace.capacity() == 30, "cover app drawer fits six columns and five complete rows");
             require(workspace.gridHeight() / 5 >= ((AppWorkspaceView.CellAdapter) workspace.getAdapter()).minimumHeight(workspace.getWidth() / 6), "five rows preserve full icon and measured label height");
-            android.graphics.Rect dock = new android.graphics.Rect(); compact.findViewWithTag("hub-dock").getDrawingRect(dock); compact.offsetDescendantRectToMyCoords(compact.findViewWithTag("hub-dock"), dock);
-            require(dock.bottom == height - Ui.dp(context, AppLauncherStyle.SURFACE_INSET), "Dock background preserves the reserved safe bottom gutter");
+            View dock = compact.findViewWithTag("hub-dock");
+            require(dock != null && dock.getParent().getParent().getVisibility() == View.GONE, "expanded app drawer hides the Dock without removing its retained view");
             compact.dispose();
         });
     }
