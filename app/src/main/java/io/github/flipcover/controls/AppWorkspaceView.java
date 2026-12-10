@@ -190,9 +190,11 @@ final class AppWorkspaceView extends ViewGroup {
         AppWorkspaceLayout layout = visibleLayout();
         for (Map.Entry<String, View> item : cells.entrySet()) {
             int slot = layout.slot(item.getKey()); View cell = item.getValue();
-            android.graphics.Rect box = AppLauncherStyle.gridCell(getWidth(), gridHeight(), columns, rows, slot, layout.span(item.getKey()), page); int x = box.left, y = box.top;
-            float oldX = cell.getX(), oldY = cell.getY(); boolean animate = dragging() && mergeTarget == null && cell.isLaidOut() && Math.abs(x - cell.getLeft()) < getWidth();
-            cell.animate().cancel(); cell.layout(box.left, box.top, box.right, box.bottom);
+            int local = slot % capacity(), span = layout.span(item.getKey());
+            int x = local % columns * columnWidth();
+            int y = (slot / capacity() - page) * gridHeight() + local / columns * rowHeight();
+            float oldX = cell.getX(), oldY = cell.getY(); boolean animate = dragging() && mergeTarget == null && cell.isLaidOut() && Math.abs(y - cell.getTop()) < gridHeight();
+            cell.animate().cancel(); cell.layout(x, y, x + columnWidth() * span, y + rowHeight() * span);
             if (animate && ValueAnimator.areAnimatorsEnabled()) { cell.setTranslationX(oldX - x); cell.setTranslationY(oldY - y); cell.animate().translationX(0).translationY(0).setDuration(150).start(); }
             else { cell.setTranslationX(0); cell.setTranslationY(0); }
         }
@@ -207,9 +209,9 @@ final class AppWorkspaceView extends ViewGroup {
     private void releaseShadow() { if (shadow != null) { removeViewInLayout(shadow); shadow = null; } }
     @Override protected void dispatchDraw(Canvas canvas) {
         int checkpoint = canvas.save(); canvas.clipRect(0, 0, getWidth(), gridHeight());
-        float density = getResources().getDisplayMetrics().density; canvas.translate(offset + (launcherForce == null ? 0 : launcherForce.x[LauncherForce.GRID] * density), launcherForce == null ? 0 : launcherForce.y[LauncherForce.GRID] * density);
+        float density = getResources().getDisplayMetrics().density; canvas.translate(launcherForce == null ? 0 : launcherForce.x[LauncherForce.GRID] * density, offset + (launcherForce == null ? 0 : launcherForce.y[LauncherForce.GRID] * density));
         if (dragging() && target >= 0) {
-            int local = target % capacity(); float x = (target / capacity() - page) * getWidth() + local % columns * columnWidth(), y = local / columns * rowHeight();
+            int local = target % capacity(); float x = local % columns * columnWidth(), y = (target / capacity() - page) * gridHeight() + local / columns * rowHeight();
             int span = visibleLayout().span(mergeReady ? visibleLayout().parent(dragged) : dragged); paint.setColor(0x406EA8CE); canvas.drawRoundRect(x + dp(2), y + dp(2), x + columnWidth() * span - dp(2), y + rowHeight() * span - dp(2), dp(10), dp(10), paint);
         }
         super.dispatchDraw(canvas); canvas.restoreToCount(checkpoint);
@@ -318,24 +320,24 @@ final class AppWorkspaceView extends ViewGroup {
     void turnPage(int direction) { settlePage(page + direction, true); }
     void pageOffset(float origin, float distance) { pageOffset(page, origin, distance); }
     void pageOffset(int originPage, float origin, float distance) {
-        int width = Math.max(1, getWidth());
-        float previous = offset - (page - originPage) * width;
-        float minimum = -(pageCount() - 1 - originPage) * width, maximum = originPage * width;
+        int height = Math.max(1, gridHeight());
+        float previous = offset - (page - originPage) * height;
+        float minimum = -(pageCount() - 1 - originPage) * height, maximum = originPage * height;
         // Unwind existing edge resistance before adding a new finger delta.
         float raw = origin < minimum ? minimum + (origin - minimum) / .22f : origin > maximum ? maximum + (origin - maximum) / .22f : origin;
         raw += distance;
         offset = raw < minimum ? minimum + (raw - minimum) * .22f : raw > maximum ? maximum + (raw - maximum) * .22f : raw;
         pageForce(offset - previous);
-        offset += (page - originPage) * width;
+        offset += (page - originPage) * height;
         // Rebase only after crossing a whole page, retaining the same visible position
         // while keeping the existing current/previous/next three-page mount limit.
-        int shift = offset > width ? (int) Math.floor(offset / width) : offset < -width ? (int) Math.ceil(offset / width) : 0;
+        int shift = offset > height ? (int) Math.floor(offset / height) : offset < -height ? (int) Math.ceil(offset / height) : 0;
         int next = Math.max(0, Math.min(pageCount() - 1, page - shift));
         if (next != page) { offset += (next - page) * width; page = next; dirty = true; requestLayout(); }
         invalidate();
     }
     int interruptedRelease(float speed, boolean fling) {
-        float position = page - offset / Math.max(1, getWidth());
+        float position = page - offset / Math.max(1, gridHeight());
         return fling ? speed < 0 ? (int) Math.floor(position) + 1 : (int) Math.ceil(position) - 1 : Math.round(position);
     }
     float freezePaging() { if (pager != null) { pager.cancel(); pager = null; } return offset; }
@@ -345,7 +347,7 @@ final class AppWorkspaceView extends ViewGroup {
     void stopPaging() { if (pager != null) { pager.cancel(); pager = null; } offset = 0; }
     void settlePage(int requested, boolean animate) {
         int next = Math.max(0, Math.min(requested, (dragging() ? dragPageCount() : pageCount()) - 1));
-        float from = offset + (next - page) * getWidth(); stopPaging(); page = next; dirty = true; requestLayout();
+        float from = offset + (next - page) * gridHeight(); stopPaging(); page = next; dirty = true; requestLayout();
         rememberPage();
         if (animate && ValueAnimator.areAnimatorsEnabled() && Math.abs(from) > 1) {
             offset = from; pager = ValueAnimator.ofFloat(from, 0); pager.setDuration(280); pager.setInterpolator(new android.view.animation.OvershootInterpolator(.6f)); pager.addUpdateListener(value -> { float nextOffset = (float) value.getAnimatedValue(); pageForce(nextOffset - offset); offset = nextOffset; invalidate(); }); pager.start();
