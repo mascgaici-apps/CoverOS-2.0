@@ -147,7 +147,7 @@ final class AppHubView extends PanelSurface {
         });
         tools.addView(edit, new LayoutParams(-1, dp(AppLauncherStyle.RAIL_TOOLS_HEIGHT))); LayoutParams toolsSize = new LayoutParams(-1, dp(AppLauncherStyle.RAIL_TOOLS_HEIGHT)); toolsSize.topMargin = dp(AppLauncherStyle.RAIL_GAP); sidebar.addView(tools, toolsSize);
         sidebar.surfaces(rail, edit);
-        catalog = new LauncherMotionLayout(uiContext, launcherForce, LauncherForce.CATALOG); catalog.setTag("hub-catalog"); catalog.setBackground(Ui.background(uiContext, Ui.SURFACE, AppLauncherStyle.panelRadius(uiContext))); catalog.setPadding(dp(AppLauncherStyle.PANEL_PADDING_X), dp(AppLauncherStyle.PANEL_PADDING_Y), dp(AppLauncherStyle.PANEL_PADDING_X), dp(AppLauncherStyle.PANEL_PADDING_Y));
+        catalog = new LauncherMotionLayout(uiContext, launcherForce, LauncherForce.CATALOG); catalog.setTag("hub-catalog"); catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT); catalog.setPadding(0, 0, 0, 0);
         LayoutParams catalogParams = new LayoutParams(0, -1, 1); catalogParams.leftMargin = dp(AppLauncherStyle.RAIL_GAP); top.addView(catalog, catalogParams);
         if (rightRail) { top.removeView(catalog); catalogParams.leftMargin = 0; catalogParams.rightMargin = dp(AppLauncherStyle.RAIL_GAP); top.addView(catalog, 0, catalogParams); }
         LinearLayout field = Ui.row(uiContext); field.setTag("hub-search-field"); field.setBackgroundResource(R.drawable.launcher_widget_search);
