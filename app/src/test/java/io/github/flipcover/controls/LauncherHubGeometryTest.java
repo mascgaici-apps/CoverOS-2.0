@@ -20,13 +20,14 @@ public class LauncherHubGeometryTest {
         for (float density : new float[]{1, 2, 2.125f, 2.75f}) for (boolean right : new boolean[]{false, true}) {
             int width = Math.round(360 * density), height = Math.round(748 * density), topSpace = Math.round(12 * density);
             var drawer = AppLauncherStyle.appDrawerGeometry(width, height, density, right, topSpace);
-            int inset = Math.round(AppLauncherStyle.SURFACE_INSET * density);
             assertEquals(0, drawer.dockHeight());
             assertEquals(0, drawer.headerHeight());
             assertEquals(0, drawer.summaryHeight());
             assertEquals(0, drawer.pagerHeight());
-            assertEquals(height - 2 * inset - topSpace, drawer.bodyHeight());
+            assertEquals(height - topSpace, drawer.bodyHeight());
             assertEquals(drawer.bodyHeight(), drawer.gridHeight());
+            assertEquals(topSpace, drawer.bodyTop());
+            assertEquals(height, drawer.bodyTop() + drawer.bodyHeight());
         }
     }
     @Test public void narrowHostHasNoNegativeBodyOrGridSizes() {
