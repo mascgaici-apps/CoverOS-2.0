@@ -71,8 +71,6 @@ final class AppHubView extends PanelSurface {
     private final TextView information, sort, recentStatus;
     private final EditText search;
     private final AppWorkspaceView grid;
-    private final LinearLayout recentAppsRow;
-    private final HorizontalScrollView recentAppsScroll;
     private final LauncherForce launcherForce = new LauncherForce();
     private final Runnable launcherFrame = this::advanceLauncherForce;
     private final android.graphics.Rect launcherHit = new android.graphics.Rect();
@@ -178,12 +176,9 @@ final class AppHubView extends PanelSurface {
             public void dragVisualChanged() { invalidate(); }
         });
         grid.hidePager(true);
-        recentAppsRow = Ui.row(uiContext); recentAppsRow.setTag("hub-recent-apps-row"); recentAppsRow.setGravity(Gravity.CENTER_VERTICAL); recentAppsRow.setPadding(dp(2), 0, dp(2), 0); recentAppsRow.setBackgroundColor(android.graphics.Color.TRANSPARENT); recentAppsRow.setVisibility(GONE);
-        recentAppsScroll = new HorizontalScrollView(uiContext); recentAppsScroll.setTag("hub-recent-apps-scroll"); recentAppsScroll.setHorizontalScrollBarEnabled(false); recentAppsScroll.setVerticalScrollBarEnabled(false); recentAppsScroll.setFillViewport(false); recentAppsScroll.setClipToPadding(false); recentAppsScroll.setPadding(0, 0, 0, 0); recentAppsScroll.setVisibility(GONE); recentAppsScroll.addView(recentAppsRow, new ViewGroup.LayoutParams(-2, -1));
         workspaceTools = new AppWorkspaceTools(this, grid, prefs);
         grid.launcherForce(launcherForce, this::wakeLauncherForce); sidebar.launcherForce(launcherForce, this::wakeLauncherForce);
         catalog.addView(grid, new LayoutParams(-1, 0, 1));
-        catalog.addView(recentAppsScroll, new LayoutParams(-1, 0));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { filter(); }
@@ -595,12 +590,6 @@ final class AppHubView extends PanelSurface {
     }
     private Set<String> pinnedPackages() { Set<String> result = new java.util.HashSet<>(); for (String id : prefs.hubPins()) { ComponentName name = ActionCatalog.component(id); if (name != null) result.add(name.getPackageName()); } return result; }
     private String taskAction(RecentTasks.Task task) { String launcher = cache.launcher(task.packageName()); return launcher == null ? "app:" + task.component() : launcher; }
-    private void renderRecentApps(List<RecentTasks.Task> recent) {
-        // The app drawer uses the main Dock only; never mount the secondary recent-app strip.
-        recentAppsRow.removeAllViews();
-        recentAppsScroll.setVisibility(GONE);
-        recentAppsRow.setVisibility(GONE);
-    }
     private void renderDock() {
         if (disposed || taskPage != null) return; shownPins = List.copyOf(prefs.hubPins()); dockHost.data(tasks, recentKnown, recentBusy, canOpen, canClear, recentFailed);
     }
@@ -618,7 +607,6 @@ final class AppHubView extends PanelSurface {
         recentComplete = complete;
         List<RecentTasks.Task> dockTasks = coverTasks(result);
         CoverApp.launcherWidgets(getContext()).recent(dockTasks, canOpen, canClear);
-        renderRecentApps(dockTasks);
         recentBusy = false; recentFailed = false; refreshDelay = 3000; boolean changed = !tasks.equals(result) || !shownPins.equals(prefs.hubPins()); recentKnown = true; tasks = List.copyOf(result); String status = message == null ? AppLauncherModel.recentStatus(prefs.hubPins().size(), RecentTasks.apps(tasks, pinnedPackages()).size()) : message; if (!status.contentEquals(recentStatus.getText())) recentStatus.setText(status);
         taskMessage = message != null ? message : !canOpen ? "系统不支持返回原任务" : !canClear ? "可切换，系统未开放关闭权限" : canSnapshot ? "左右切换 · 点击返回原窗口" : "图标模式 · 点击返回原窗口";
         recentStatus.setContentDescription(recentStatus.getText());
