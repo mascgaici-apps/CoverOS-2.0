@@ -342,8 +342,8 @@ final class AppWorkspaceView extends ViewGroup {
         return fling ? speed < 0 ? (int) Math.floor(position) + 1 : (int) Math.ceil(position) - 1 : Math.round(position);
     }
     float freezePaging() { if (pager != null) { pager.cancel(); pager = null; } return offset; }
-    float visualX() { return offset + (launcherForce == null ? 0 : launcherForce.x[LauncherForce.GRID] * getResources().getDisplayMetrics().density); }
-    float visualY() { return launcherForce == null ? 0 : launcherForce.y[LauncherForce.GRID] * getResources().getDisplayMetrics().density; }
+    float visualX() { return launcherForce == null ? 0 : launcherForce.x[LauncherForce.GRID] * getResources().getDisplayMetrics().density; }
+    float visualY() { return offset + (launcherForce == null ? 0 : launcherForce.y[LauncherForce.GRID] * getResources().getDisplayMetrics().density); }
     View folderSource(String id) { return cells.get(id); }
     void stopPaging() { if (pager != null) { pager.cancel(); pager = null; } offset = 0; }
     void settlePage(int requested, boolean animate) {
