@@ -250,12 +250,19 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         return canvasSize(outer, false);
     }
     private SizeF canvasSize(int outer, boolean launcher) {
-        Bundle options = manager.getAppWidgetOptions(outer); Display display = Displays.selected(context, prefs); float maxWidth = 352, maxHeight = 339;
-        if (display != null) { Point pixels = SafeAreaManager.rawDisplaySize(display); float density = context.createDisplayContext(display).getResources().getDisplayMetrics().density; maxWidth = pixels.x / density; maxHeight = pixels.y / density; }
-        int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, (int) maxWidth), height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, (int) maxHeight);
-        if (maxWidth > maxHeight) { width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, width); height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height); }
+        Bundle options = manager.getAppWidgetOptions(outer); Display display = Displays.selected(context, prefs); float displayWidth = 352, displayHeight = 339;
+        if (display != null) { Point pixels = SafeAreaManager.rawDisplaySize(display); float density = context.createDisplayContext(display).getResources().getDisplayMetrics().density; displayWidth = pixels.x / density; displayHeight = pixels.y / density; }
+        int maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, (int) displayWidth);
+        int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, (int) displayHeight);
+        int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, maxHeight);
+        // Flex Window is portrait in its normal posture. Use the host's maximum
+        // measured width and height instead of mixing MIN_WIDTH with MAX_HEIGHT;
+        // Samsung may report different min/max bounds while restoring/resizing a card.
+        // In landscape, the widget host's usable height is represented by MIN_HEIGHT.
+        int width = maxWidth;
+        int height = displayWidth > displayHeight ? minHeight : maxHeight;
         boolean quarterTurn = launcher && display != null && (SafeAreaManager.rotation(display) == android.view.Surface.ROTATION_90 || SafeAreaManager.rotation(display) == android.view.Surface.ROTATION_270);
-        WidgetSafeArea.Frame canvas = WidgetSafeArea.canvas(width, height, maxWidth, maxHeight, quarterTurn);
+        WidgetSafeArea.Frame canvas = WidgetSafeArea.canvas(width, height, displayWidth, displayHeight, quarterTurn);
         return new SizeF(canvas.width(), canvas.height());
     }
     WidgetSafeArea.Frame frame(int outer) { return frame(outer, null, false); }
