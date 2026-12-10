@@ -18,7 +18,7 @@ public final class Prefs {
         data = context.getSharedPreferences("cover", Context.MODE_PRIVATE);
         if (!data.getBoolean("launcher_grid_6x3_migrated", false)) {
             SharedPreferences.Editor gridEdit = data.edit().putBoolean("launcher_grid_6x3_migrated", true);
-            if (data.getInt("launcher_grid_columns", 4) == 4 && data.getInt("launcher_grid_rows", 4) == 4) gridEdit.putInt("launcher_grid_columns", 6).putInt("launcher_grid_rows", 3);
+            if (data.getInt("launcher_grid_columns", 6) == 4 && data.getInt("launcher_grid_rows", 3) == 4) gridEdit.putInt("launcher_grid_columns", 6).putInt("launcher_grid_rows", 3);
             gridEdit.apply();
         }
         if (!data.getBoolean("hub_default_migrated", false)) {
