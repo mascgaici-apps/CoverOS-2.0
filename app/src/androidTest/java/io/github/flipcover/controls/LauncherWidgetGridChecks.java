@@ -52,8 +52,10 @@ final class LauncherWidgetGridChecks {
 
     private void swipe(float x, float fromY, float toY, long durationMs) {
         long start = SystemClock.uptimeMillis();
-        test.getUiAutomation().injectInputEvent(android.view.MotionEvent.obtain(
-                start, start, android.view.MotionEvent.ACTION_DOWN, x, fromY, 0), true);
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(
+                start, start, android.view.MotionEvent.ACTION_DOWN, x, fromY, 0);
+        test.getUiAutomation().injectInputEvent(down, true);
+        down.recycle();
         int steps = 8;
         for (int i = 1; i <= steps; i++) {
             long at = start + durationMs * i / steps;
@@ -73,8 +75,8 @@ final class LauncherWidgetGridChecks {
 
     private int scrollOffset(GridView grid) {
         if (grid.getChildCount() == 0) return 0;
-        return grid.getFirstVisiblePosition() * grid.getChildAt(0).getHeight()
-                - grid.getChildAt(0).getTop();
+        return (grid.getFirstVisiblePosition() / Math.max(1, grid.getNumColumns()))
+                * grid.getChildAt(0).getHeight() - grid.getChildAt(0).getTop();
     }
 
     String run() throws Exception {
@@ -190,12 +192,11 @@ final class LauncherWidgetGridChecks {
                 final int[] gridLocation = {0, 0};
                 main(() -> {
                     GridView grid = card[0].findViewById(R.id.launcher_grid);
-                    grid.smoothScrollToPosition(0);
+                    grid.setSelection(0);
                     beforeSwipe[0] = scrollOffset(grid);
                     grid.getLocationOnScreen(gridLocation);
                 });
                 SystemClock.sleep(250);
-                float density = context.getResources().getDisplayMetrics().density;
                 float x = gridLocation[0] + Ui.dp(context, 155);
                 float bottom = gridLocation[1] + Ui.dp(context, 245);
                 swipe(x, bottom, bottom - Ui.dp(context, 88), 260);
