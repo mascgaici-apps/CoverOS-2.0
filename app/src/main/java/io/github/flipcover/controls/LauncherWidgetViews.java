@@ -290,10 +290,10 @@ final class LauncherWidgetViews {
         String name = folder == null ? AppLauncherModel.label(id, aliases, cache) : folder.name();
         if (folder != null) { Set<String> packages = new HashSet<>(); count = 0; for (String member : folder.members()) { android.content.ComponentName component = ActionCatalog.component(member); if (component != null && packages.add(component.getPackageName())) count += badges.getOrDefault(component.getPackageName(), 0); } }
         view.setTextViewText(R.id.launcher_label, name + (count > 0 ? " · " + count : "")); view.setTextColor(R.id.launcher_label, Ui.TEXT);
-        view.setTextViewTextSize(R.id.launcher_label, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.LABEL_SP);
+        view.setTextViewTextSize(R.id.launcher_label, TypedValue.COMPLEX_UNIT_DIP, Math.min(8, AppLauncherStyle.LABEL_SP));
         view.setContentDescription(R.id.launcher_cell, name + (folder == null ? "" : "，文件夹，" + folder.members().size() + "个应用") + (count > 0 ? "，" + count + "条活动通知" : ""));
         view.setViewVisibility(R.id.launcher_label, !pin && (prefs.workspaceLabels() || folder != null) ? View.VISIBLE : View.GONE);
-        int iconSize = pin ? AppLauncherStyle.dockIconSize(width) : AppLauncherStyle.iconSize(prefs.workspaceDensity(), width);
+        int iconSize = pin ? AppLauncherStyle.dockIconSize(width) : Math.min(AppLauncherStyle.iconSize(prefs.workspaceDensity(), width), Math.max(18, (int) height - 18));
         if (!pin && !collection && state.folder != null) iconSize = AppLauncherStyle.folderMemberIconSize(width);
         Bitmap icon;
         if (folder == null) icon = icon(id);
