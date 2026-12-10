@@ -525,7 +525,7 @@ final class AppHubView extends PanelSurface {
         menu.show();
     }
     private void appMenu(View anchor, String id) {
-        if (id.isEmpty()) { manualMode(); grid.editing(true); showSort(); return; }
+        if (id.isEmpty()) { manualMode(); grid.editing(!grid.editing()); toast(grid.editing() ? "已进入整理模式：长按应用拖动排序，再长按空白处完成。" : "已完成应用整理。"); return; }
         if (grid.layoutSnapshot().folder(id) != null) { workspaceTools.menu(anchor, id); return; }
         AppWorkspaceTools.Actions menu = workspaceTools.actions(label(id), null);
         String owner = grid.layoutSnapshot().parent(id);
