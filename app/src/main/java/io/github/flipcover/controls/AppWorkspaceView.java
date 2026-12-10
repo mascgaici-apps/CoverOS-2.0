@@ -232,7 +232,10 @@ final class AppWorkspaceView extends ViewGroup {
     }
     String hit(float x, float y) {
         if (x < 0 || x >= getWidth() || y < 0 || y >= gridHeight()) return null;
-        int slot = page * capacity() + Math.min(columns - 1, (int) x / columnWidth()) + Math.min(rows - 1, (int) y / rowHeight()) * columns;
+        // Hit testing follows the translated content coordinate while the finger scrolls.
+        int contentRow = (int) Math.floor((y - offset) / Math.max(1, rowHeight()));
+        int slot = page * capacity() + Math.min(columns - 1, (int) x / columnWidth()) + contentRow * columns;
+        if (slot < 0 || slot >= AppWorkspaceLayout.MAX_SLOTS) return null;
         return displayed.at(slot);
     }
     void launch(String id) { if (!dragging() && (indices.containsKey(id) || saved.folder(id) != null)) listener.launch(id); }
@@ -327,9 +330,9 @@ final class AppWorkspaceView extends ViewGroup {
         float previous = offset - (page - originPage) * height;
         float minimum = -(pageCount() - 1 - originPage) * height, maximum = originPage * height;
         // Unwind existing edge resistance before adding a new finger delta.
-        float raw = origin < minimum ? minimum + (origin - minimum) / .22f : origin > maximum ? maximum + (origin - maximum) / .22f : origin;
-        raw += distance;
-        offset = raw < minimum ? minimum + (raw - minimum) * .22f : raw > maximum ? maximum + (raw - maximum) * .22f : raw;
+        // Hard bounds prevent a released finger from leaving content displaced past either end.
+        float raw = Math.max(minimum, Math.min(maximum, origin)) + distance;
+        offset = Math.max(minimum, Math.min(maximum, raw));
         pageForce(offset - previous);
         offset += (page - originPage) * height;
         // Rebase only after crossing a whole page, retaining the same visible position
