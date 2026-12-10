@@ -27,14 +27,14 @@ export async function createSigning(root = projectRoot, environment = process.en
   try {
     await fs.writeFile(path.join(root, keyFile), Buffer.from(encoded, 'base64'), { mode: 0o600, flag: 'wx' });
     const values = { storeFile: keyFile, storePassword: environment.SIGNING_STORE_PASSWORD, keyAlias: environment.SIGNING_KEY_ALIAS, keyPassword: environment.SIGNING_KEY_PASSWORD };
-    await fs.writeFile(properties, Object.entries(values).map(([key, value]) => `${key}=${propertyValue(value)}\\n`).join(''), { mode: 0o600, flag: 'wx' });
+    await fs.writeFile(properties, Object.entries(values).map(([key, value]) => `${key}=${propertyValue(value)}\n`).join(''), { mode: 0o600, flag: 'wx' });
   } catch (error) { await fs.rm(directory, { recursive: true, force: true }); throw error; }
 }
 
 export async function removeSigning(root = projectRoot) {
   const properties = path.join(root, 'keystore.properties');
   const content = await fs.readFile(properties, 'utf8').catch(error => { if (error.code === 'ENOENT') return ''; throw error; });
-  if (content.startsWith(`storeFile=${keyFile}\\n`)) await fs.rm(properties);
+  if (content.startsWith(`storeFile=${keyFile}\n`)) await fs.rm(properties);
   await fs.rm(path.join(root, keyDirectory), { recursive: true, force: true });
 }
 
