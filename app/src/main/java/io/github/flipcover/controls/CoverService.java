@@ -2228,7 +2228,16 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // The authorized, fixed Shizuku operation resumes the native task without a HOME event.
         CoverApp.bridge(this).run("native_home", target, 0, "", () -> owner == screenContext && currentTaskDisplay(target) && prefs.homeAction().equals("cards"), result -> {
             if (owner != screenContext || !currentTaskDisplay(target) || !prefs.homeAction().equals("cards")) return;
-            if (result.ok) launcherAccepted(); else message(result.message);
+            if (result.ok) { launcherAccepted(); return; }
+            // A transient Samsung cover-home handoff failure should not leave the Home key inert.
+            // Retry the same display-scoped native task once; never fall back to display 0.
+            main.postDelayed(() -> {
+                if (owner != screenContext || !currentTaskDisplay(target) || !prefs.homeAction().equals("cards")) return;
+                CoverApp.bridge(this).run("native_home", target, 0, "", () -> owner == screenContext && currentTaskDisplay(target) && prefs.homeAction().equals("cards"), retry -> {
+                    if (owner != screenContext || !currentTaskDisplay(target) || !prefs.homeAction().equals("cards")) return;
+                    if (retry.ok) launcherAccepted(); else message("返回外屏首页失败：" + retry.message + "。请再点一次主页");
+                });
+            }, 180);
         });
     }
     private void systemRecents() {
