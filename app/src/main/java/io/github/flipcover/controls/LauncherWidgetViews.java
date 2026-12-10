@@ -301,9 +301,9 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_label, !pin && (prefs.workspaceLabels() || folder != null) ? View.VISIBLE : View.GONE);
         int iconSize = pin ? AppLauncherStyle.dockIconSize(width) : Math.min(AppLauncherStyle.iconSize(prefs.workspaceDensity(), width), Math.max(18, (int) height - 18));
         if (!pin && !collection && state.folder != null) iconSize = AppLauncherStyle.folderMemberIconSize(width);
-        Bitmap icon;
-        if (folder == null) icon = icon(id);
-        else {
+        boolean packageIcon = folder == null && setPackageIcon(view, id);
+        Bitmap icon = null;
+        if (folder != null) {
             android.widget.TextView label = Ui.text(context, name, AppLauncherStyle.LABEL_SP, Ui.TEXT); label.setSingleLine(); label.measure(0, 0);
             AppLauncherStyle.FolderGeometry layout = AppLauncherStyle.folderGeometry(context, Ui.dp(context, width), Ui.dp(context, height), label.getMeasuredHeight());
             float density = context.getResources().getDisplayMetrics().density; android.graphics.Rect surface = layout.surface(), preview = layout.preview(), text = layout.label();
@@ -311,14 +311,34 @@ final class LauncherWidgetViews {
             geometry(view, R.id.launcher_icon, (preview.left - surface.left) / density, (preview.top - surface.top) / density, preview.width() / density, preview.height() / density);
             geometry(view, R.id.launcher_label, (text.left - surface.left) / density, (text.top - surface.top) / density, text.width() / density, text.height() / density); icon = folderIcon(folder, preview.width());
             view.setColorStateList(R.id.launcher_folder_surface, "setBackgroundTintList", ColorStateList.valueOf(AppLauncherStyle.FOLDER_COLORS[folder.color()]));
-        }
+        } else if (!packageIcon) icon = icon(id);
         if (folder == null) {
             view.setViewPadding(R.id.launcher_cell, Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING));
             view.setViewPadding(R.id.launcher_label, 0, Ui.dp(context, AppLauncherStyle.APP_LABEL_GAP), 0, 0);
             view.setViewLayoutWidth(R.id.launcher_icon, iconSize, TypedValue.COMPLEX_UNIT_DIP); view.setViewLayoutHeight(R.id.launcher_icon, iconSize, TypedValue.COMPLEX_UNIT_DIP);
         }
-        if (icon == null) view.setImageViewResource(R.id.launcher_icon, R.drawable.ic_ms_apps); else view.setImageViewBitmap(R.id.launcher_icon, icon);
+        // Package resource icons serialize as a small resource reference instead of a
+        // per-item 48x48 bitmap. A full app catalog can otherwise exceed Binder's
+        // RemoteViews transaction budget before Samsung's widget host can inflate it.
+        if (!packageIcon) {
+            if (icon == null) view.setImageViewResource(R.id.launcher_icon, R.drawable.ic_ms_apps);
+            else view.setImageViewBitmap(R.id.launcher_icon, icon);
+        }
         if (!collection) view.setOnClickPendingIntent(R.id.launcher_cell, folder == null ? activity("launch", id) : action("folder", id)); return view;
+    }
+    private boolean setPackageIcon(RemoteViews view, String id) {
+        android.content.ComponentName component = ActionCatalog.component(id);
+        if (component == null) return false;
+        try {
+            android.content.pm.ActivityInfo activity = context.getPackageManager().getActivityInfo(component, 0);
+            int resource = activity.getIconResource();
+            if (resource == 0 && activity.applicationInfo != null) resource = activity.applicationInfo.icon;
+            if (resource == 0) return false;
+            view.setImageViewIcon(R.id.launcher_icon, android.graphics.drawable.Icon.createWithResource(component.getPackageName(), resource));
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException error) {
+            return false;
+        }
     }
     private Bitmap icon(String id) {
         if (!id.startsWith("app:") && !id.startsWith("tile:")) {
