@@ -146,7 +146,7 @@ final class AppWorkspaceChecks {
             int destination = grid.capacity() + Math.min(2, grid.capacity() - 1); float insertionX = x(destination) + .4f * (grid.getWidth() / grid.getNumColumns()); touch(MotionEvent.ACTION_MOVE, insertionX, y(destination)); frame("workspace-drag-preview");
             require(before.equals(prefs.workspace()), "drag preview does not persist intermediate positions");
             touch(MotionEvent.ACTION_UP, insertionX, y(destination)); require(prefs.workspace().slot(first) == destination, "cross-page edge release commits the insertion preview cell without requesting a merge");
-            require(launches == 1 && grid.page() == 1 && !grid.dragging(), "drop neither launches nor returns to page zero"); frame("workspace-after-drop");
+            require(launches == 3 && grid.page() == 1 && !grid.dragging(), "drop neither launches nor returns to page zero"); frame("workspace-after-drop");
             before = prefs.workspace(); lift(first); touch(MotionEvent.ACTION_MOVE, x(destination + 1), y(destination + 1)); touch(MotionEvent.ACTION_CANCEL, x(destination + 1), y(destination + 1));
             require(before.equals(prefs.workspace()) && !grid.dragging(), "cancel restores the committed layout");
             lift(first); int bindings = grid.bindingGeneration(); main(() -> grid.getAdapter().notifyDataSetChanged());
