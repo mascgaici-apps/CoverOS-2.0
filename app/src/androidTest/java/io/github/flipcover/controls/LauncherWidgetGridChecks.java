@@ -126,9 +126,9 @@ final class LauncherWidgetGridChecks {
                         "six columns evenly consume the available card width");
                 require(grid.getAdapter().getCount() == appIds.size(),
                         "all installed apps remain in one continuous collection");
-                require(grid.getChildCount() >= 24,
-                        "four complete rows are visible in the 720 by 748 cover-card fixture");
-                for (int row = 0; row < 4; row++) {
+                require(grid.getChildCount() >= 30,
+                        "five complete rows are visible in the 720 by 748 cover-card fixture");
+                for (int row = 0; row < 5; row++) {
                     View lastCell = grid.getChildAt(row * 6 + 5);
                     require(lastCell != null && lastCell.getBottom() <= grid.getHeight(),
                             "visible row " + (row + 1) + " is fully inside the card viewport");
@@ -161,7 +161,7 @@ final class LauncherWidgetGridChecks {
                 require(!grid.canScrollHorizontally(-1) && !grid.canScrollHorizontally(1),
                         "vertical scrolling remains locked to the Y axis");
             });
-            return "PASS: Samsung six-column app grid, four visible rows, vertical continuous scrolling, no Dock or recents; "
+            return PASS: Samsung six-column app grid, five visible rows, vertical continuous scrolling, no Dock or recents; 
                     + assertions + " assertions";
         } finally {
             int cleanupId = widgetId;
