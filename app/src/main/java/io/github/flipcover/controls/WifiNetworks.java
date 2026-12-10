@@ -51,7 +51,7 @@ final class WifiNetworks {
         if (header < 0) return;
         for (int i = header + 1; i < lines.length && networks.size() < 30; i++) {
             String line = lines[i];
-            if (line.isBlank()) continue;
+            if (line.trim().isEmpty()) continue;
             String name = tabularSavedName(line);
             if (name.isEmpty()) {
                 int split = Math.min(ssidStart, line.length());
