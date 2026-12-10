@@ -44,7 +44,7 @@ final class AppWorkspaceView extends ViewGroup {
     private long mergeStarted;
     private boolean mergeReady, dockDrop, undoCompact, dockOnly, dockSource;
     private final Runnable mergeTick = this::advanceMerge;
-    private int columns = AppLauncherStyle.GRID_COLUMNS, rows = AppLauncherStyle.GRID_ROWS, page, manualSlot, pendingSlot = -1, target = -1, bindingGeneration;
+    private int columns, rows, page, manualSlot, pendingSlot = -1, target = -1, bindingGeneration;
     private int measuredWidth, measuredGridHeight;
     private boolean manual, compact, deferred, disposed, dirty = true, editing, hidePager;
     private boolean browsing = true, restoringPage = true;
@@ -61,7 +61,7 @@ final class AppWorkspaceView extends ViewGroup {
     private final Runnable refreshDeferred = this::refresh;
     private final DataSetObserver observer = new DataSetObserver() { @Override public void onChanged() { refresh(); } };
     AppWorkspaceView(Context context, Prefs prefs, CellAdapter adapter, Listener listener) {
-        super(context); this.prefs = prefs; this.adapter = adapter; this.listener = listener; saved = prefs.workspace(); compact = prefs.workspaceCompact();
+        super(context); this.prefs = prefs; this.adapter = adapter; this.listener = listener; saved = prefs.workspace(); compact = prefs.workspaceCompact(); columns = prefs.launcherGridColumns(); rows = prefs.launcherGridRows();
         setTag("hub-grid"); setClipChildren(true); setWillNotDraw(false); setFocusable(true); setHapticFeedbackEnabled(prefs.haptics());
         gestures = new AppDragController(this); adapter.registerDataSetObserver(observer);
     }
@@ -86,6 +86,7 @@ final class AppWorkspaceView extends ViewGroup {
     void inputPage(int delta) { if (canTurn(delta, false)) turnPage(delta); }
     int gridHeight() { return Math.max(1, getMeasuredHeight() - (hidePager ? 0 : dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT))); }
     void hidePager(boolean value) { hidePager = value; requestLayout(); invalidate(); }
+    void gridSize(int nextColumns, int nextRows) { prefs.launcherGrid(nextColumns, nextRows); cancelInteraction(); columns = prefs.launcherGridColumns(); rows = prefs.launcherGridRows(); page = 0; dirty = true; refresh(); }
     int edgeWidth() { return Math.min(dp(24), getWidth() / 6); }
     boolean editable() { return manual && !prefs.workspaceLocked(); }
     boolean draggable() { return !prefs.workspaceLocked(); }
