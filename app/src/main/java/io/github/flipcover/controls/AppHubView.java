@@ -596,7 +596,7 @@ final class AppHubView extends PanelSurface {
         recentAppsRow.removeAllViews();
         if (recent == null || recent.isEmpty()) { recentAppsRow.setVisibility(GONE); return; }
         recentAppsRow.setVisibility(VISIBLE);
-        for (RecentTasks.Task task : recent) {
+        for (RecentTasks.Task task : RecentTasks.apps(recent, java.util.Set.of())) {
             LinearLayout item = new LinearLayout(getContext()); item.setOrientation(VERTICAL); item.setGravity(Gravity.CENTER); item.setPadding(dp(5), 0, dp(5), 0);
             ImageView icon = new ImageView(getContext()); icon.setScaleType(ImageView.ScaleType.FIT_CENTER); bindIcon(icon, taskAction(task));
             item.addView(icon, new LayoutParams(dp(30), dp(30)));
