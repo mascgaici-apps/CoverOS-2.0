@@ -53,8 +53,13 @@ final class RecentTasks {
         void clear() { locked.clear(); }
     }
     static List<Task> apps(List<Task> tasks, Set<String> pinnedPackages) {
+        return apps(tasks, pinnedPackages, DOCK_APP_LIMIT);
+    }
+    /** Distinct recent applications for the cover launcher strip; the fixed Dock keeps its smaller limit. */
+    static List<Task> apps(List<Task> tasks, Set<String> pinnedPackages, int limit) {
         List<Task> result = new ArrayList<>(); Set<String> seen = new HashSet<>(pinnedPackages);
-        for (Task task : tasks) if (seen.add(task.packageName)) { result.add(task); if (result.size() == DOCK_APP_LIMIT) break; }
+        if (limit <= 0) return result;
+        for (Task task : tasks) if (seen.add(task.packageName)) { result.add(task); if (result.size() == limit) break; }
         return result;
     }
     /** Clear only the non-visible tasks represented by the displayed recent applications. */
