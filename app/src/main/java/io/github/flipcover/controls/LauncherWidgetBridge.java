@@ -50,6 +50,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private boolean recentKnown, recentBusy, canOpen, canClear;
     private String recentError = "";
     private int recentGeneration, pendingWidget = -1;
+    private volatile String lastRenderFailure = "";
+    String lastRenderFailure() { return lastRenderFailure; }
     private boolean observing, listening;
     private int displayId = -1;
     private android.widget.Toast editToast;
@@ -122,8 +124,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         for (int id : cards) {
             State state = state(id);
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
-            try { android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); manager.updateAppWidget(id, rendered); if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
-            catch (RuntimeException error) { manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸")); android.util.Log.w("LauncherWidget", "Unable to render card", error); }
+            try { android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); manager.updateAppWidget(id, rendered); lastRenderFailure = ""; if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
+            catch (RuntimeException error) { lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()); android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error); manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸")); }
         }
         visibleIcons.keySet().retainAll(shownIcons);
         requestedIcons.retainAll(shownIcons);
