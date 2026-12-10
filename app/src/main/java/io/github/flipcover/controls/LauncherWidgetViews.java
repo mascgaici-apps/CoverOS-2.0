@@ -102,7 +102,7 @@ final class LauncherWidgetViews {
         AppWorkspaceLayout.Folder opened = saved.folder(state.folder);
         if (opened == null) state.closeFolder();
         if (opened != null) {
-            if (!hubLayout) height = Math.max(0, height - (AppLauncherStyle.FOLDER_RETURN_HEIGHT - headerHeight));
+            height = Math.max(0, height - AppLauncherStyle.FOLDER_RETURN_HEIGHT);
             headerHeight = AppLauncherStyle.FOLDER_RETURN_HEIGHT;
         }
         float gridHeight = height;
