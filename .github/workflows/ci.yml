@@ -136,6 +136,8 @@ jobs:
           adb install -r Cache/build-output.nosync/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           adb shell am instrument -w -r -e scenario launcher-widget io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation | tee "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
           grep -q "PASS: Samsung six-column app grid" "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
+          adb shell am instrument -w -r -e scenario app-workspace io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation | tee "$RUNNER_TEMP/coveros-app-workspace-test.txt"
+          grep -q "PASS: app-workspace" "$RUNNER_TEMP/coveros-app-workspace-test.txt"
       - name: Verify shared-signature debug APK
         if: steps.signing.outputs.ready == 'true'
         run: |
