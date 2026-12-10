@@ -150,7 +150,7 @@ final class LauncherWidgetGridChecks {
                                 && card[0].findViewById(R.id.launcher_previous).getVisibility() == View.GONE
                                 && card[0].findViewById(R.id.launcher_next).getVisibility() == View.GONE,
                         "card has no page arrows or paging strip");
-                grid.smoothScrollBy(Math.max(1, grid.getHeight()), 280);
+                grid.smoothScrollBy(Math.max(1, grid.getHeight() / 2), 280);
             });
             until(() -> ((GridView) card[0].findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
                     "one vertical scroll advances continuously to later app rows");
