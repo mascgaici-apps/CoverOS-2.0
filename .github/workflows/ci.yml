@@ -139,9 +139,10 @@ jobs:
           retention-days: 14
 
   pages:
-    name: Deploy checked website
+    name: Deploy checked website (optional hosting)
     needs: [repository, android]
     if: github.ref == 'refs/heads/main'
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
