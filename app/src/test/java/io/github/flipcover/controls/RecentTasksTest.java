@@ -44,6 +44,18 @@ public class RecentTasksTest {
         assertEquals(List.of(source.get(1), source.get(3)), RecentTasks.apps(source, Set.of("pin.app")));
         assertTrue(RecentTasks.apps(List.of(), Set.of()).isEmpty());
     }
+    @Test public void launcherRecentStripCanShowTwelveDistinctAppsWhileDockStaysAtFour() {
+        List<RecentTasks.Task> source = new java.util.ArrayList<>();
+        for (int i = 0; i < 15; i++) source.add(task(i, "app." + i, false));
+        assertEquals(12, RecentTasks.apps(source, Set.of(), 12).size());
+        assertEquals(4, RecentTasks.apps(source, Set.of()).size());
+        assertEquals(source.subList(0, 12), RecentTasks.apps(source, Set.of(), 12));
+    }
+    @Test public void launcherRecentStripDeduplicatesAppsAndSkipsPinnedPackages() {
+        List<RecentTasks.Task> source = List.of(task(1, "pin.app", false), task(2, "a.app", false),
+            task(3, "a.app", false), task(4, "b.app", false), task(5, "c.app", false));
+        assertEquals(List.of(source.get(1), source.get(3), source.get(4)), RecentTasks.apps(source, Set.of("pin.app"), 12));
+    }
     @Test public void explicitDismissCanCloseForegroundButStillRequiresExactIdentity() {
         RecentTasks.Task expected = task(7, "a.example", false), foreground = task(7, "a.example", true);
         assertFalse(RecentTasks.canDismiss(expected, foreground, false));
