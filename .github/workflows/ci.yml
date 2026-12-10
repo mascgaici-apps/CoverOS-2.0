@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   # Give each push its own group so a queued platform runner cannot block newer Android verification.
-  group: project-checks-${{ github.ref }}
+  group: project-checks-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
