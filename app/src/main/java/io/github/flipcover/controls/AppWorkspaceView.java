@@ -334,7 +334,7 @@ final class AppWorkspaceView extends ViewGroup {
         // while keeping the existing current/previous/next three-page mount limit.
         int shift = offset > height ? (int) Math.floor(offset / height) : offset < -height ? (int) Math.ceil(offset / height) : 0;
         int next = Math.max(0, Math.min(pageCount() - 1, page - shift));
-        if (next != page) { offset += (next - page) * width; page = next; dirty = true; requestLayout(); }
+        if (next != page) { offset += (next - page) * height; page = next; dirty = true; requestLayout(); }
         invalidate();
     }
     int interruptedRelease(float speed, boolean fling) {
