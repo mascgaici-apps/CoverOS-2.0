@@ -22,8 +22,8 @@ public class WifiNetworksTest {
         assertEquals("network 29", rows.get(29).name());
     }
     @Test public void tabSeparatedSavedRowsAndVariableScanColumnsAreSupported() {
-        String saved = "Network Id\\tSSID\\tSecurity type\\n7\\tCafe Network\\tWPA2";
-        String scan = "BSSID Frequency RSSI Age(sec) SSID Flags\\n" +
+        String saved = "Network Id\tSSID\tSecurity type\n7\tCafe Network\tWPA2";
+        String scan = "BSSID Frequency RSSI Age(sec) SSID Flags\n" +
             " aa:bb:cc:dd:ee:ff 2412 -48 0.5 Cafe Guest WiFi [WPA2-PSK-CCMP][ESS]";
         var rows = WifiNetworks.read("", saved, scan);
         assertEquals(2, rows.size());
