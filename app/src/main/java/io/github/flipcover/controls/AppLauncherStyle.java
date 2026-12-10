@@ -67,7 +67,7 @@ final class AppLauncherStyle {
     }
     private static HubGeometry geometry(int width, int height, float density, boolean rightRail, boolean buttonPaging, int topSpace, boolean reserveDock, boolean showHeader, boolean showPager) {
         int inset = Math.round(SURFACE_INSET * density); width = Math.max(1, width - 2 * inset); height = Math.max(1, height - 2 * inset);
-        int rail = Math.round(RAIL_WIDTH * density), gap = Math.round(RAIL_GAP * density), paddingX = Math.round(PANEL_PADDING_X * density), paddingY = Math.round(PANEL_PADDING_Y * density);
+        int rail = Math.round(RAIL_WIDTH * density), gap = Math.round(RAIL_GAP * density), paddingX = showHeader ? Math.round(PANEL_PADDING_X * density) : 0, paddingY = showHeader ? Math.round(PANEL_PADDING_Y * density) : 0;
         int dock = reserveDock ? Math.round(DOCK_ROW * density) + Math.round(DOCK_TOP * density) : 0; topSpace = Math.max(0, Math.min(topSpace, height - dock));
         int body = Math.max(0, height - dock - topSpace), catalog = Math.max(0, width - rail - gap);
         int header = showHeader ? Math.round(HUB_HEADER_HEIGHT * density) : 0, summary = showHeader ? Math.round(HUB_SUMMARY_HEIGHT * density) : 0, pager = showPager ? Math.round((buttonPaging ? BUTTON_PAGER_HEIGHT : WORKSPACE_PAGER_HEIGHT) * density) : 0;
