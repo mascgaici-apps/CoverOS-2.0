@@ -120,6 +120,9 @@ public final class Prefs {
         data.edit().putInt("launcher_page_boot", boot).putInt("launcher_page", page).apply();
     }
     static boolean validHubSort(String value) { return java.util.Set.of("manual", "name", "reverse", "recent").contains(value); }
+    int launcherGridColumns() { return Math.max(3, Math.min(6, data.getInt("launcher_grid_columns", 4))); }
+    int launcherGridRows() { return Math.max(3, Math.min(6, data.getInt("launcher_grid_rows", 4))); }
+    void launcherGrid(int columns, int rows) { data.edit().putInt("launcher_grid_columns", Math.max(3, Math.min(6, columns))).putInt("launcher_grid_rows", Math.max(3, Math.min(6, rows))).apply(); }
     boolean workspaceCompact() { return data.getBoolean("hub_workspace_compact", BuildConfig.DEFAULTS_LAUNCHER_COMPACT); }
     boolean workspaceLocked() { return data.getBoolean("hub_workspace_locked", BuildConfig.DEFAULTS_LAUNCHER_LOCKED); }
     boolean workspaceLabels() { return data.getBoolean("hub_workspace_labels", BuildConfig.DEFAULTS_LAUNCHER_LABELS); }
