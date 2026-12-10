@@ -11,8 +11,8 @@ permissions:
 
 concurrency:
   # Give each push its own group so a queued platform runner cannot block newer Android verification.
-  group: project-checks-${{ github.ref }}-${{ github.run_id }}
-  cancel-in-progress: false
+  group: project-checks-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   repository:
@@ -164,7 +164,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Verify shared-signature debug APK
-        if: steps.signing.outputs.ready == 'true'
+        if: always() && steps.signing.outputs.ready == 'true'
         run: |
           set -euo pipefail
           APK="Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk"
@@ -174,7 +174,7 @@ jobs:
         if: always()
         run: node tools/project/signing.mjs remove
       - name: Upload update-compatible debug APK for device testing
-        if: github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true'
+        if: always() && github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CoverOS-debug-${{ github.run_id }}
