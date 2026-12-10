@@ -197,11 +197,11 @@ final class AppHubView extends PanelSurface {
             public void menu() { AppWorkspaceTools.Actions actions = workspaceTools.actions("Dock", null); actions.add("编辑固定应用（最多" + AppDockPlacement.LIMIT + "个）", listener::editPinned); actions.add("刷新最近任务", !recentBusy, listener::refreshRecents); }
             public void close() { listener.close(); }
         }); dockHost.launcherForce(launcherForce); addView(dockHost, new LayoutParams(-1, -2)); dockHost.expanded(true); renderDock();
-        // The cover app drawer is an app-first surface: no persistent rail, search, summary or Dock.
-        // Keep the existing long-press/context actions for sorting and app management.
+        // The cover app drawer keeps the bottom Dock visible; the recent-app strip sits directly above it.
+        // Search and sidebar chrome remain hidden to maximize the app grid.
         sidebar.setVisibility(GONE);
         launcherHeader.setVisibility(GONE);
-        dockHost.setVisibility(GONE);
+        dockHost.setVisibility(VISIBLE);
         catalog.setPadding(0, 0, 0, 0);
         catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         appContent.setBackgroundColor(android.graphics.Color.TRANSPARENT);
