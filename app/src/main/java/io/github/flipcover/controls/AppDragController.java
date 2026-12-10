@@ -37,7 +37,7 @@ final class AppDragController {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             cancel(); startOffset = host.freezePaging(); originPage = host.page(); downX = x = event.getX(); downY = y = event.getY();
-            blocked = false; pressed = Math.abs(startOffset) > 1 ? null : host.hit(x, y); host.pressed(pressed, true);
+            blocked = false; pressed = host.hit(x, y); host.pressed(pressed, true);
             host.getParent().requestDisallowInterceptTouchEvent(true);
             host.postDelayed(lift, ViewConfiguration.getLongPressTimeout());
         }
