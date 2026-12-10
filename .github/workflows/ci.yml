@@ -109,15 +109,26 @@ jobs:
             rm -f "$RUNNER_TEMP/coveros-signing-check.csr"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Compile, test, lint and build update-compatible debug APK
-        run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:compileDebugAndroidTestJavaWithJavac :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
+      - name: Build update-compatible debug APK first
+        run: ./gradlew --no-daemon :app:assembleDebug
       - name: Verify shared-signature debug APK
-        if: always() && steps.signing.outputs.ready == 'true'
+        if: steps.signing.outputs.ready == 'true'
         run: |
           set -euo pipefail
           APK="Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+      - name: Upload update-compatible debug APK for device testing
+        if: github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CoverOS-debug-${{ github.run_id }}
+          path: Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Compile, test and lint Android sources
+        if: success()
+        run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:compileDebugAndroidTestJavaWithJavac :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease
       - name: Upload APKs for emulator regression
         if: always() && steps.signing.outputs.ready == 'true' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -131,14 +142,6 @@ jobs:
       - name: Remove temporary signing files
         if: always()
         run: node tools/project/signing.mjs remove
-      - name: Upload update-compatible debug APK for device testing
-        if: always() && github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: CoverOS-debug-${{ github.run_id }}
-          path: Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
       - name: Retain test and lint reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
