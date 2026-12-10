@@ -42,7 +42,7 @@ final class WifiNetworks {
         for (int i = 0; i < lines.length; i++) {
             if (!lines[i].contains("Network Id") || !lines[i].contains("SSID")) continue;
             header = i;
-            ssidStart = lines[i].indexOf("SSID");
+            ssidStart = Math.max(lines[i].indexOf("SSID"), 13);
             ssidEnd = lines[i].indexOf("Security type", ssidStart);
             if (ssidEnd < 0) ssidEnd = lines[i].indexOf("BSSID", ssidStart);
             if (ssidEnd < 0) ssidEnd = ssidStart + 32;
