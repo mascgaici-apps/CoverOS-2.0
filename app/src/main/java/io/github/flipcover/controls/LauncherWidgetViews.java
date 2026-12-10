@@ -65,7 +65,7 @@ final class LauncherWidgetViews {
             view.setTextViewTextSize(R.id.launcher_title, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.HUB_SUMMARY_TEXT);
             view.setTextViewTextSize(R.id.launcher_refresh, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.HUB_RECENT_TEXT);
             view.setViewLayoutWidth(R.id.launcher_sort, AppLauncherStyle.HUB_SORT_WIDTH, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewLayoutWidth(R.id.launcher_back, AppLauncherStyle.HUB_BACK_WIDTH, TypedValue.COMPLEX_UNIT_DIP);
+            view.setViewLayoutWidth(R.id.launcher_back, -1, TypedValue.COMPLEX_UNIT_PX);
             int field = Ui.dp(context, AppLauncherStyle.HUB_FIELD_PADDING), button = Ui.dp(context, AppLauncherStyle.HUB_BUTTON_PADDING), sort = Ui.dp(context, AppLauncherStyle.HUB_SORT_PADDING);
             view.setViewPadding(R.id.launcher_search, Ui.dp(context, AppLauncherStyle.HUB_SEARCH_PADDING), field, field, field);
             view.setViewPadding(R.id.launcher_sort, sort, field, sort, field);
@@ -80,7 +80,7 @@ final class LauncherWidgetViews {
     }
     RemoteViews render() {
         if (Build.VERSION.SDK_INT < 31) return message(context, "原生启动器卡片需要 Android 12 或更新版本");
-        boolean hubLayout = SafeAreaManager.rotation(display) != android.view.Surface.ROTATION_0;
+        boolean hubLayout = true; // The Samsung cover card uses the same app-first catalog in every orientation.
         WidgetSafeArea.Frame frame = hubLayout ? CoverApp.widgets(context).launcherFrame(widget) : CoverApp.widgets(context).frame(widget);
         float density = context.getResources().getDisplayMetrics().density; boolean right = prefs.handSide().equals("right");
         int topSpace = 0;
@@ -90,9 +90,11 @@ final class LauncherWidgetViews {
         }
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
-        float headerHeight = hubLayout ? AppLauncherStyle.HUB_HEADER_HEIGHT : dimension(R.dimen.launcher_header_height), pageHeight = dimension(R.dimen.launcher_page_height);
-        float dockWidth = frame.width() - (hubLayout ? 2 * AppLauncherStyle.SURFACE_INSET : 2 * AppLauncherStyle.PANEL_PADDING_X), width = frame.width() - 2 * AppLauncherStyle.PANEL_PADDING_X - AppLauncherStyle.RAIL_WIDTH - AppLauncherStyle.RAIL_GAP, height = frame.height() - 2 * AppLauncherStyle.PANEL_PADDING_Y - headerHeight - pageHeight - AppLauncherStyle.dockHeight() - (hubLayout ? AppLauncherStyle.HUB_SUMMARY_HEIGHT : 0);
-        if (hubLayout) { width = hubGeometry.gridWidth() / density; height = hubGeometry.gridHeight() / density; headerHeight = hubGeometry.headerHeight() / density; pageHeight = hubGeometry.pagerHeight() / density; }
+        float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
+        float pageHeight = 14;
+        float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
+        float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
+        float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
         int columns = AppLauncherStyle.GRID_COLUMNS, rows = AppLauncherStyle.GRID_ROWS;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
@@ -113,26 +115,27 @@ final class LauncherWidgetViews {
         RemoteViews view = base(context, hubLayout);
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
+        view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
         view.setViewLayoutHeight(R.id.launcher_pager, pageHeight, TypedValue.COMPLEX_UNIT_DIP);
-        view.setViewLayoutHeight(R.id.launcher_pins, hubLayout ? hubGeometry.dockHeight() / density + AppLauncherStyle.SURFACE_INSET : AppLauncherStyle.dockHeight(), TypedValue.COMPLEX_UNIT_DIP);
-        if (hubLayout) { int inset = Ui.dp(context, AppLauncherStyle.SURFACE_INSET); view.setViewPadding(R.id.launcher_pins, inset, 0, inset, inset); }
-        float contentLeft = hubLayout || right ? 0 : AppLauncherStyle.RAIL_WIDTH + AppLauncherStyle.RAIL_GAP;
+        view.setViewVisibility(R.id.launcher_pins, View.GONE);
+        view.setViewVisibility(R.id.launcher_summary, View.GONE);
+        view.setViewVisibility(R.id.launcher_search_field, View.GONE);
+        view.setViewVisibility(R.id.launcher_sort, View.GONE);
+        view.setViewVisibility(R.id.launcher_rail_panel, View.GONE);
+        view.setViewVisibility(R.id.launcher_rail_tools, View.GONE);
+        view.setViewVisibility(R.id.launcher_back, opened == null ? View.GONE : View.VISIBLE);
+        geometry(view, R.id.launcher_catalog, 0, 0, frame.width(), frame.height());
+        float contentLeft = 0;
         geometry(view, R.id.launcher_grid, contentLeft, 0, width, gridHeight);
         geometry(view, R.id.launcher_empty, contentLeft, 0, width, height);
         if (hubLayout) {
-            geometry(view, R.id.launcher_catalog, hubGeometry.catalogLeft() / density, hubGeometry.bodyTop() / density, hubGeometry.catalogWidth() / density, hubGeometry.bodyHeight() / density);
-            geometry(view, R.id.launcher_rail_panel, hubGeometry.railLeft() / density, hubGeometry.bodyTop() / density, hubGeometry.railWidth() / density, hubGeometry.bodyHeight() / density);
-            view.setViewLayoutHeight(R.id.launcher_summary, AppLauncherStyle.HUB_SUMMARY_HEIGHT, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewVisibility(R.id.launcher_summary, opened == null ? View.VISIBLE : View.GONE);
-            view.setViewVisibility(R.id.launcher_search_field, opened == null ? View.VISIBLE : View.GONE);
-            view.setViewVisibility(R.id.launcher_sort, opened == null ? View.VISIBLE : View.GONE);
             android.graphics.Rect search = AppLauncherStyle.searchBounds(hubGeometry.gridWidth(), density);
             geometry(view, R.id.launcher_search_field, search.left / density, 0, search.width() / density, search.height() / density);
-            view.setViewLayoutHeight(R.id.launcher_rail_tools, AppLauncherStyle.RAIL_TOOLS_HEIGHT, TypedValue.COMPLEX_UNIT_DIP);
+            view.setViewLayoutHeight(R.id.launcher_rail_tools, 0, TypedValue.COMPLEX_UNIT_DIP);
             view.setViewLayoutMargin(R.id.launcher_rail_tools, RemoteViews.MARGIN_TOP, AppLauncherStyle.RAIL_GAP, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewLayoutWidth(R.id.launcher_edit, AppLauncherStyle.RAIL_WIDTH, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewLayoutHeight(R.id.launcher_edit, AppLauncherStyle.RAIL_TOOLS_HEIGHT, TypedValue.COMPLEX_UNIT_DIP);
-            int railPadding = Ui.dp(context, AppLauncherStyle.RAIL_FRAME_PADDING);
+            view.setViewLayoutWidth(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
+            view.setViewLayoutHeight(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
+            int railPadding = 0;
             view.setViewPadding(R.id.launcher_rail_surface, railPadding, railPadding, railPadding, railPadding);
             view.setOnClickPendingIntent(R.id.launcher_search, action("surface", "search")); view.setOnClickPendingIntent(R.id.launcher_sort, action("surface", "sort"));
             view.setTextViewText(R.id.launcher_sort, AppLauncherModel.sortLabel(prefs.hubSort()));
@@ -192,8 +195,7 @@ final class LauncherWidgetViews {
         }
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.VISIBLE);
-        renderRail(view);
-        renderDock(view, dockWidth, pins);
+        if (!hubLayout) { renderRail(view); renderDock(view, dockWidth, pins); }
         return view;
     }
     private float dimension(int resource) { return context.getResources().getDimension(resource) / context.getResources().getDisplayMetrics().density; }
