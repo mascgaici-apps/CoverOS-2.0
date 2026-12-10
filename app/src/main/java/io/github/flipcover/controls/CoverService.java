@@ -1554,7 +1554,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             @Override public void snapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) { if (hub == owner[0]) requestTaskSnapshot(task, callback); else callback.accept(new ShizukuBridge.Snapshot(null, "页面已关闭")); }
             @Override public void expand(boolean expanded) {
                 if (hub != owner[0] || hub == null || hubHost == null || !hubHost.isAttachedToWindow()) return;
-                if (hubCard != null) { hubCard.plateVisible(expanded || hub.showingTasks()); prepareHubCard(hubCard, hub); }
+                if (hubCard != null) { hubCard.plateVisible(hub.showingTasks()); prepareHubCard(hubCard, hub); }
                 WindowManager.LayoutParams layout = hubParameters(expanded);
                 if (!expanded) screenContext.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(hub.getWindowToken(), 0);
                 try { windows.updateViewLayout(hubHost, layout); } catch (RuntimeException e) { removeHubImmediately(); }
@@ -1593,7 +1593,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // physical bounds and input coordinate space stay fixed until completion.
         content.cardHosted();
         hubCard = new InterfaceCard(screenContext, prefs, content.showingTasks() ? InterfaceCard.TASKS : InterfaceCard.LAUNCHER, content, content::preparePanelPush, content::dispose);
-        hubCard.plateVisible(content.expanded() || content.showingTasks());
+        hubCard.plateVisible(content.showingTasks());
         if (content.showingTasks()) hubCard.contentOwnsInsets();
         if (hubFrame != null && panelFrame != null) {
             hubCard.frameBounds(panelFrame, cardSafeBounds());
