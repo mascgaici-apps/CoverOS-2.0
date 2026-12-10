@@ -52,7 +52,7 @@ final class LauncherWidgetViews {
         return base(context, false);
     }
     private static RemoteViews base(Context context, boolean hubLayout) {
-        RemoteViews view = new RemoteViews(context.getPackageName(), hubLayout ? R.layout.launcher_widget_native_hub_compact_search : R.layout.launcher_widget);
+        RemoteViews view = new RemoteViews(context.getPackageName(), hubLayout ? R.layout.launcher_widget_hub : R.layout.launcher_widget);
         view.setInt(R.id.launcher_background, "setBackgroundColor", hubLayout ? Ui.BACKGROUND : Ui.SURFACE);
         view.setViewPadding(hubLayout ? R.id.launcher_catalog : R.id.launcher_panel, Ui.dp(context, AppLauncherStyle.PANEL_PADDING_X), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_Y), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_X), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_Y));
         view.setTextColor(R.id.launcher_title, hubLayout ? Ui.MUTED : Ui.TEXT); view.setTextColor(R.id.launcher_back, Ui.TEXT);
@@ -91,11 +91,11 @@ final class LauncherWidgetViews {
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
         float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
-        float pageHeight = 14;
+        float pageHeight = 0;
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
-        int columns = AppLauncherStyle.GRID_COLUMNS, rows = AppLauncherStyle.GRID_ROWS;
+        int columns = AppLauncherStyle.GRID_COLUMNS, rows = 24;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
         if (cache.ready() && !cache.failed()) saved = AppLauncherModel.reconcile(saved, cache.snapshot(), pins, prefs.workspaceCompact());
@@ -111,7 +111,7 @@ final class LauncherWidgetViews {
         if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
         else layout = AppWorkspaceLayout.sequential(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList())).project(columns, rows);
-        int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.page, state.pages - 1));
+        int capacity = columns * rows; state.pages = 1; state.page = 0;
         RemoteViews view = base(context, hubLayout);
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
@@ -127,7 +127,7 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_back, opened == null ? View.GONE : View.VISIBLE);
         geometry(view, R.id.launcher_catalog, 0, 0, frame.width(), frame.height());
         float contentLeft = 0;
-        geometry(view, R.id.launcher_grid, contentLeft, 0, width, gridHeight);
+        geometry(view, R.id.launcher_scroll, contentLeft, 0, width, gridHeight);
         geometry(view, R.id.launcher_empty, contentLeft, 0, width, height);
         if (hubLayout) {
             android.graphics.Rect search = AppLauncherStyle.searchBounds(hubGeometry.gridWidth(), density);
@@ -189,13 +189,22 @@ final class LauncherWidgetViews {
             view.addView(R.id.launcher_grid, backplate);
         }
         for (String id : layout.ordered()) {
-            int slot = layout.slot(id); if (slot / capacity != state.page) continue;
-            android.graphics.Rect box = opened == null ? AppLauncherStyle.gridCell(Ui.dp(context, width), Ui.dp(context, gridHeight), columns, rows, slot, layout.span(id), state.page) : AppLauncherStyle.folderMemberCell(Ui.dp(context, width), Ui.dp(context, gridHeight), opened.members().size(), slot, density);
+            int slot = layout.slot(id);
+            android.graphics.Rect box = opened == null ? AppLauncherStyle.gridCell(Ui.dp(context, width), Ui.dp(context, contentHeight), columns, contentRows, slot, layout.span(id), 0) : AppLauncherStyle.folderMemberCell(Ui.dp(context, width), Ui.dp(context, contentHeight), opened.members().size(), slot, density);
             RemoteViews cell = cell(id, layout.folder(id), box.width() / density, box.height() / density, false, false);
             geometry(cell, R.id.launcher_cell, box.left / density, box.top / density, box.width() / density, box.height() / density); view.addView(R.id.launcher_grid, cell);
         }
+        int contentRows = 3;
+        for (String id : layout.ordered()) contentRows = Math.max(contentRows, layout.slot(id) / columns + layout.span(id));
+        float cellHeight = Math.max(44f, gridHeight / 3f);
+        float contentHeight = Math.max(gridHeight, contentRows * cellHeight);
+        geometry(view, R.id.launcher_grid, contentLeft, 0, width, contentHeight);
+        view.setViewLayoutHeight(R.id.launcher_grid, contentHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
-        view.setViewVisibility(R.id.launcher_pager, View.VISIBLE);
+        view.setViewVisibility(R.id.launcher_pager, View.GONE);
+        view.setViewVisibility(R.id.launcher_previous, View.GONE);
+        view.setViewVisibility(R.id.launcher_page, View.GONE);
+        view.setViewVisibility(R.id.launcher_next, View.GONE);
         if (!hubLayout) { renderRail(view); renderDock(view, dockWidth, pins); }
         return view;
     }
