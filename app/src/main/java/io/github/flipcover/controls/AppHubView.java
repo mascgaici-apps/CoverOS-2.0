@@ -122,7 +122,7 @@ final class AppHubView extends PanelSurface {
             public void begin() {
                 float current = currentProgress(); removeCallbacks(enter); cancelReveal(); sidebar.stopEntrance();
                 listener.beginDismissal();
-                if (!followingDismissal) { dismissalStart = motionY(); dismissalAppTravel = expanded ? Math.max(0, dockHost.getTop() - appContent.getY()) : 0; }
+                if (!followingDismissal) { dismissalStart = motionY(); dismissalAppTravel = expanded && dockHost.getVisibility() == VISIBLE ? Math.max(0, dockHost.getTop() - appContent.getY()) : 0; }
                 followingDismissal = true; revealProgress(current);
             }
             public void progress(float value) { revealProgress(value); }
@@ -195,11 +195,11 @@ final class AppHubView extends PanelSurface {
             public void menu() { AppWorkspaceTools.Actions actions = workspaceTools.actions("Dock", null); actions.add("编辑固定应用（最多" + AppDockPlacement.LIMIT + "个）", listener::editPinned); actions.add("刷新最近任务", !recentBusy, listener::refreshRecents); }
             public void close() { listener.close(); }
         }); dockHost.launcherForce(launcherForce); addView(dockHost, new LayoutParams(-1, -2)); dockHost.expanded(true); renderDock();
-        // The cover app drawer keeps the bottom Dock visible; the recent-app strip sits directly above it.
-        // Search and sidebar chrome remain hidden to maximize the app grid.
+        // The expanded app drawer gives the entire former Dock footprint to the app grid.
+        // The compact Dock returns only when the drawer is collapsed.
         sidebar.setVisibility(GONE);
         launcherHeader.setVisibility(GONE);
-        dockHost.setVisibility(VISIBLE);
+        dockHost.setVisibility(expanded ? GONE : VISIBLE);
         catalog.setPadding(0, 0, 0, 0);
         catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         appContent.setBackgroundColor(android.graphics.Color.TRANSPARENT);
@@ -301,17 +301,17 @@ final class AppHubView extends PanelSurface {
         else InterfaceCard.translate(this, edge, position);
         sceneMotion(cardHosted && getParent() instanceof InterfaceCard card ? card.getTranslationX() : getTranslationX(), motionY());
         setAlpha(showingTasks() || followingDismissal ? 1 : Math.max(0, Math.min(1, value)));
-        dockHost.setTranslationY(followingDismissal ? -Math.min(dismissalAppTravel, Math.max(0, position - dismissalStart)) : 0);
+        dockHost.setTranslationY(followingDismissal && dockHost.getVisibility() == VISIBLE ? -Math.min(dismissalAppTravel, Math.max(0, position - dismissalStart)) : 0);
         updateAppViewport();
         invalidate();
     }
     private void updateAppViewport() {
-        float bottom = followingDismissal && !showingTasks() ? Math.max(0, dockHost.getY() - appContent.getY()) : Float.POSITIVE_INFINITY;
+        float bottom = followingDismissal && !showingTasks() && !expanded ? Math.max(0, dockHost.getY() - appContent.getY()) : Float.POSITIVE_INFINITY;
         sidebar.viewportBottom(bottom - sidebar.getY());
         catalog.invalidateOutline(); catalog.invalidate(); rail.invalidateOutline(); rail.invalidate();
     }
     void glassBounds(View surface, android.graphics.RectF bounds) {
-        if (!followingDismissal || showingTasks()) return;
+        if (!followingDismissal || showingTasks() || expanded) return;
         float bottom = dockHost.getY() - appContent.getY();
         if (surface == catalog) bottom -= catalog.getY();
         else if (surface == rail) bottom -= sidebar.getY() + rail.getY();
@@ -337,16 +337,15 @@ final class AppHubView extends PanelSurface {
         return Math.max(1, getHeight() > 0 ? getHeight() : SafeAreaManager.contentBounds(getContext()).height());
     }
     @Override protected boolean shouldDismiss(float distance, float extent, float speed) {
-        if (!showingTasks() && (!expanded || followingDismissal && distance >= dismissalStart + dismissalAppTravel)) {
+        if (!showingTasks() && !expanded) {
             float height = dockHost.getHeight() > 0 ? dockHost.getHeight() : dp(AppLauncherStyle.dockHeight());
-            float dockDistance = distance - Math.min(dismissalAppTravel, Math.max(0, distance - dismissalStart));
-            return PanelDrag.shouldDismissDock(dockDistance, height, speed, android.view.ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity());
+            return PanelDrag.shouldDismissDock(distance, height, speed, android.view.ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity());
         }
         return super.shouldDismiss(distance, extent, speed);
     }
     @Override protected boolean dismissalEnabled() { return !disposed && !closing && !showingTasks() && dockHeld == null && !grid.dragging() && !grid.editing(); }
     @Override protected boolean drawChild(android.graphics.Canvas canvas, View child, long drawingTime) {
-        if (!followingDismissal || child != appContent) return super.drawChild(canvas, child, drawingTime);
+        if (!followingDismissal || child != appContent || expanded) return super.drawChild(canvas, child, drawingTime);
         int saved = canvas.save(); canvas.clipRect(0, 0, getWidth(), Math.max(0, dockHost.getY()));
         boolean drawn = super.drawChild(canvas, child, drawingTime); canvas.restoreToCount(saved); return drawn;
     }
@@ -652,7 +651,7 @@ final class AppHubView extends PanelSurface {
                 public void snapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) { listener.snapshot(task, callback); }
             });
             appContent.setVisibility(GONE); dockHost.setVisibility(GONE); addView(taskPage, 0, new LayoutParams(-1, 0, 1)); syncTaskPage();
-        } else { taskPage.dispose(); removeView(taskPage); taskPage = null; tasks = coverTasks(tasks); appContent.setVisibility(VISIBLE); dockHost.setVisibility(VISIBLE); if (prefs.hubSort().equals("recent")) filter(); recentBusy(recentBusy); }
+        } else { taskPage.dispose(); removeView(taskPage); taskPage = null; tasks = coverTasks(tasks); appContent.setVisibility(VISIBLE); dockHost.setVisibility(expanded ? GONE : VISIBLE); if (prefs.hubSort().equals("recent")) filter(); recentBusy(recentBusy); }
         listener.taskPageChanged(taskPage);
         if (taskPage != null && !listener.managesTaskEntrance()) revealTasks(taskPage);
     }
@@ -662,7 +661,7 @@ final class AppHubView extends PanelSurface {
     void setExpanded(boolean value) {
         if (!value) { sidebar.stopEntrance(); dockHeld = null; dockMoving = false; grid.cancelInteraction(); workspaceTools.close(); }
         if (!value && taskPage != null) showTasks(false);
-        if (expanded == value) return; expanded = value; cancelContentAnimation(); dockHost.expanded(expanded); if (expanded) notificationsChanged();
+        if (expanded == value) return; expanded = value; cancelContentAnimation(); dockHost.expanded(expanded); dockHost.setVisibility(expanded ? GONE : VISIBLE); if (expanded) notificationsChanged();
         if (!expanded) {
             long now = android.os.SystemClock.uptimeMillis(); MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0, 0, 0); super.dispatchTouchEvent(cancel); cancel.recycle(); appContent.cancelPendingInputEvents();
             search.clearFocus(); requestFocus(); getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(), 0);
@@ -698,7 +697,7 @@ final class AppHubView extends PanelSurface {
         int inset = 0; // The cover-screen app hub uses the full measured card width; no nested frame inset.
         if (getPaddingLeft() != inset || getPaddingTop() != inset || getPaddingRight() != inset || getPaddingBottom() != inset) setPadding(inset, inset, inset, inset);
         if (expanded && taskPage == null && MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) {
-            AppLauncherStyle.HubGeometry geometry = AppLauncherStyle.hubGeometry(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec), getResources().getDisplayMetrics().density, rightRail, false, centeringSpace);
+            AppLauncherStyle.HubGeometry geometry = AppLauncherStyle.appDrawerGeometry(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec), getResources().getDisplayMetrics().density, rightRail, centeringSpace);
             LayoutParams body = (LayoutParams) appContent.getLayoutParams(); body.height = geometry.bodyHeight(); body.weight = 0;
             body.topMargin = geometry.bodyTop() - inset; body.bottomMargin = Math.max(0, MeasureSpec.getSize(heightSpec) - 2 * inset - geometry.dockHeight() - geometry.bodyHeight() - body.topMargin);
             LayoutParams workspace = (LayoutParams) grid.getLayoutParams(); workspace.height = geometry.gridHeight() + geometry.pagerHeight(); workspace.weight = 0;
