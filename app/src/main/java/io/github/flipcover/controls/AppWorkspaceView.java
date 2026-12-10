@@ -324,7 +324,7 @@ final class AppWorkspaceView extends ViewGroup {
         if (settling != null) { settling = null; releaseShadow(); dirty = true; requestLayout(); invalidate(); }
     }
     private int dragPageCount() { return scrollPageCount(); }
-    boolean canTurn(int direction, boolean drag) { return page + direction >= 0 && page + direction < (drag ? dragPageCount() : pageCount()); }
+    boolean canTurn(int direction, boolean drag) { return page + direction >= 0 && page + direction < (drag ? dragPageCount() : scrollPageCount()); }
     void turnPage(int direction) { settlePage(page + direction, true); }
     void pageOffset(float origin, float distance) { pageOffset(page, origin, distance); }
     void pageOffset(int originPage, float origin, float distance) {
@@ -360,7 +360,7 @@ final class AppWorkspaceView extends ViewGroup {
         if (animate && ValueAnimator.areAnimatorsEnabled() && Math.abs(from) > 1) {
             offset = from; pager = ValueAnimator.ofFloat(from, 0); pager.setDuration(280); pager.setInterpolator(new android.view.animation.OvershootInterpolator(.6f)); pager.addUpdateListener(value -> { float nextOffset = (float) value.getAnimatedValue(); pageForce(nextOffset - offset); offset = nextOffset; invalidate(); }); pager.start();
         }
-        invalidate(); setStateDescription("第 " + (page + 1) + " 页，共 " + (dragging() ? dragPageCount() : pageCount()) + " 页");
+        invalidate(); setStateDescription("第 " + (page + 1) + " 页，共 " + (dragging() ? dragPageCount() : scrollPageCount()) + " 页（含空白区域）");
     }
     void indicatorTap(float x) { int direction = x < getWidth() / 2f ? -1 : 1; if (canTurn(direction, false)) turnPage(direction); }
     @Override public boolean dispatchTouchEvent(MotionEvent event) { return !disposed && gestures.touch(event); }
@@ -369,7 +369,7 @@ final class AppWorkspaceView extends ViewGroup {
     @Override protected void onDetachedFromWindow() { cancelInteraction(); removeCallbacks(refreshDeferred); super.onDetachedFromWindow(); }
     void dispose() { if (disposed) return; cancelInteraction(); disposed = true; removeCallbacks(refreshDeferred); adapter.unregisterDataSetObserver(observer); for (View cell : cells.values()) cell.animate().cancel(); }
     @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
-        super.onInitializeAccessibilityNodeInfo(info); info.setScrollable(pageCount() > 1);
+        super.onInitializeAccessibilityNodeInfo(info); info.setScrollable(scrollPageCount() > 1);
         if (canTurn(-1, false)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
         if (canTurn(1, false)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
     }
