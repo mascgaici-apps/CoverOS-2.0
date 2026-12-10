@@ -141,8 +141,7 @@ jobs:
   pages:
     name: Deploy checked website (optional hosting)
     needs: [repository, android]
-    if: github.ref == 'refs/heads/main'
-    continue-on-error: true
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_PAGES_DEPLOYMENT == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
