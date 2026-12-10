@@ -74,42 +74,38 @@ final class LauncherWidgetGridChecks {
                         | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | (1 << 10));
         require(display != null, "secondary display created");
 
-        Activity activity = null;
-        AppWidgetHost host = null;
+        final Activity activity = test.startActivitySync(
+                new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        final AppWidgetHost[] host = {new AppWidgetHost(context, 0x4c475249)};
         LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
         int widgetId = -1;
         try {
             int target = display.getDisplay().getDisplayId();
             prefs.data.edit().clear().putInt("display", target).putString("hub_sort", "manual").commit();
             prefs.saveWorkspace(AppWorkspaceLayout.sequential(appIds), false);
-            activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             AppWidgetHostView[] card = {null};
             Activity hostActivity = activity;
-            main(() -> {
-                host = null;
-            });
-            host = new AppWidgetHost(context, 0x4c475249);
-            host.deleteHost();
+            host[0].deleteHost();
             Bundle options = new Bundle();
             options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 310);
             options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 310);
             options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280);
             options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 280);
-            widgetId = host.allocateAppWidgetId();
+            widgetId = host[0].allocateAppWidgetId();
             require(manager.bindAppWidgetIdIfAllowed(widgetId,
                     new ComponentName(context, LauncherWidgetProvider.class), options),
                     "native launcher widget binds on emulator");
             int boundId = widgetId;
             main(() -> {
-                card[0] = host.createView(hostActivity, boundId, manager.getAppWidgetInfo(boundId));
+                card[0] = host[0].createView(hostActivity, boundId, manager.getAppWidgetInfo(boundId));
                 card[0].setPadding(0, 0, 0, 0);
                 FrameLayout root = new FrameLayout(hostActivity);
                 root.addView(card[0], new FrameLayout.LayoutParams(Ui.dp(hostActivity, 310),
                         Ui.dp(hostActivity, 280)));
                 hostActivity.setContentView(root);
                 hostActivity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars());
-                host.startListening();
+                host[0].startListening();
                 Bundle visible = new Bundle();
                 visible.putBoolean("visible", true);
                 bridge.optionsChanged(boundId, visible);
@@ -176,11 +172,9 @@ final class LauncherWidgetGridChecks {
                     bridge.optionsChanged(cleanupId, hidden);
                     bridge.remove(cleanupId);
                 }
-                if (host != null) {
-                    host.stopListening();
-                    if (cleanupId >= 0) host.deleteAppWidgetId(cleanupId);
-                    host.deleteHost();
-                }
+                host[0].stopListening();
+                if (cleanupId >= 0) host[0].deleteAppWidgetId(cleanupId);
+                host[0].deleteHost();
                 if (activity != null) activity.finish();
             });
             display.release();
