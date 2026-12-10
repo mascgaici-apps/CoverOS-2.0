@@ -64,7 +64,7 @@ final class WifiNetworks {
     }
 
     private static String tabularSavedName(String line) {
-        if (!line.contains("\\t")) return "";
+        if (line.indexOf('\t') < 0) return "";
         String[] columns = line.split("\\t", -1);
         return columns.length >= 2 && columns[0].trim().matches("[0-9]+")
             ? columns[1].trim() : "";
