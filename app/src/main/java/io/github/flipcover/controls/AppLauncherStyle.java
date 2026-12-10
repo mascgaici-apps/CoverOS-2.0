@@ -59,11 +59,18 @@ final class AppLauncherStyle {
         return hubGeometry(width, height, density, rightRail, buttonPaging, 0);
     }
     static HubGeometry hubGeometry(int width, int height, float density, boolean rightRail, boolean buttonPaging, int topSpace) {
+        return geometry(width, height, density, rightRail, buttonPaging, topSpace, true, true, true);
+    }
+    /** Expanded app drawer: no Dock, hidden search/status header, and no pager strip. */
+    static HubGeometry appDrawerGeometry(int width, int height, float density, boolean rightRail, int topSpace) {
+        return geometry(width, height, density, rightRail, false, topSpace, false, false, false);
+    }
+    private static HubGeometry geometry(int width, int height, float density, boolean rightRail, boolean buttonPaging, int topSpace, boolean reserveDock, boolean showHeader, boolean showPager) {
         int inset = Math.round(SURFACE_INSET * density); width = Math.max(1, width - 2 * inset); height = Math.max(1, height - 2 * inset);
         int rail = Math.round(RAIL_WIDTH * density), gap = Math.round(RAIL_GAP * density), paddingX = Math.round(PANEL_PADDING_X * density), paddingY = Math.round(PANEL_PADDING_Y * density);
-        int dock = Math.round(DOCK_ROW * density) + Math.round(DOCK_TOP * density); topSpace = Math.max(0, Math.min(topSpace, height - dock));
+        int dock = reserveDock ? Math.round(DOCK_ROW * density) + Math.round(DOCK_TOP * density) : 0; topSpace = Math.max(0, Math.min(topSpace, height - dock));
         int body = Math.max(0, height - dock - topSpace), catalog = Math.max(0, width - rail - gap);
-        int header = Math.round(HUB_HEADER_HEIGHT * density), summary = Math.round(HUB_SUMMARY_HEIGHT * density), pager = Math.round((buttonPaging ? BUTTON_PAGER_HEIGHT : WORKSPACE_PAGER_HEIGHT) * density);
+        int header = showHeader ? Math.round(HUB_HEADER_HEIGHT * density) : 0, summary = showHeader ? Math.round(HUB_SUMMARY_HEIGHT * density) : 0, pager = showPager ? Math.round((buttonPaging ? BUTTON_PAGER_HEIGHT : WORKSPACE_PAGER_HEIGHT) * density) : 0;
         return new HubGeometry(body, inset + (rightRail ? 0 : rail + gap), catalog, inset + (rightRail ? width - rail : 0) + railOffset(density, rightRail), rail, header, summary, pager, Math.max(0, catalog - 2 * paddingX), Math.max(0, body - 2 * paddingY - header - summary - pager), Math.max(0, body - Math.round((RAIL_TOOLS_HEIGHT + RAIL_GAP + 2 * RAIL_FRAME_PADDING) * density)), dock, inset + topSpace / 2);
     }
     static int folderSide(android.content.Context context, int width, int height) { return Math.max(1, Math.min(width, height) - 2 * Ui.dp(context, FOLDER_TILE_INSET)); }
