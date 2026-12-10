@@ -183,7 +183,7 @@ final class AppHubView extends PanelSurface {
         workspaceTools = new AppWorkspaceTools(this, grid, prefs);
         grid.launcherForce(launcherForce, this::wakeLauncherForce); sidebar.launcherForce(launcherForce, this::wakeLauncherForce);
         catalog.addView(grid, new LayoutParams(-1, 0, 1));
-        catalog.addView(recentAppsScroll, new LayoutParams(-1, dp(38)));
+        catalog.addView(recentAppsScroll, new LayoutParams(-1, 0));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { filter(); }
@@ -444,7 +444,7 @@ final class AppHubView extends PanelSurface {
                 setBackground(new LauncherWallpaperDrawable(bitmap, zoom, horizontal, vertical)); launcherWallpaper = true;
                 int surface = 0xD916181C;
                 rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
-                catalog.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
+                catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
             }
         } catch (Exception error) { prefs.launcherWallpaperUri(""); }
     }
@@ -453,16 +453,16 @@ final class AppHubView extends PanelSurface {
             if (Boolean.FALSE.equals(backdropBlur)) return;
             backdropBlur = false;
             rail.setBackground(Ui.background(getContext(), 0xEB22272F, AppLauncherStyle.panelRadius(getContext())));
-            catalog.setBackground(Ui.background(getContext(), 0xEB22272F, AppLauncherStyle.panelRadius(getContext())));
+            catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
             dockHost.glassHosted(); return;
         }
         if (backdropBlur != null && backdropBlur == enabled) return; backdropBlur = enabled;
         int surface = launcherWallpaper ? 0xD916181C : (enabled ? 0xD916181C : Ui.SURFACE);
         rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
-        catalog.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
+        catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         dockHost.backdrop(enabled);
     }
-    void cardHosted() { cardHosted = true; backdropBlur = null; setBackdropBlur(false); if (taskPage != null) taskPage.glass(null, false); removeCallbacks(enter); cancelReveal(); setTranslationY(0); setAlpha(1); revealProgress = 1; }
+    void cardHosted() { cardHosted = true; if (getParent() instanceof InterfaceCard card) card.plateVisible(false); backdropBlur = null; setBackdropBlur(false); if (taskPage != null) taskPage.glass(null, false); removeCallbacks(enter); cancelReveal(); setTranslationY(0); setAlpha(1); revealProgress = 1; }
     RecentTasksView taskPage() { return taskPage; }
     String label(String id) { return AppLauncherModel.label(id, aliases, cache); }
     void launchApplication(String id) { listener.action(id); }
@@ -596,19 +596,10 @@ final class AppHubView extends PanelSurface {
     private Set<String> pinnedPackages() { Set<String> result = new java.util.HashSet<>(); for (String id : prefs.hubPins()) { ComponentName name = ActionCatalog.component(id); if (name != null) result.add(name.getPackageName()); } return result; }
     private String taskAction(RecentTasks.Task task) { String launcher = cache.launcher(task.packageName()); return launcher == null ? "app:" + task.component() : launcher; }
     private void renderRecentApps(List<RecentTasks.Task> recent) {
+        // The app drawer uses the main Dock only; never mount the secondary recent-app strip.
         recentAppsRow.removeAllViews();
-        recentAppsScroll.scrollTo(0, 0);
-        if (recent == null || recent.isEmpty()) { recentAppsScroll.setVisibility(GONE); return; }
-        recentAppsScroll.setVisibility(VISIBLE);
-        recentAppsRow.setVisibility(VISIBLE);
-        // Show only genuinely recent, distinct apps; keep this secondary row compact.
-        for (RecentTasks.Task task : RecentTasks.apps(recent, java.util.Set.of(), 10)) {
-            FrameLayout item = new FrameLayout(getContext()); item.setContentDescription("最近使用：" + label(taskAction(task)) + "，点击恢复窗口");
-            ImageView icon = new ImageView(getContext()); icon.setScaleType(ImageView.ScaleType.FIT_CENTER); bindIcon(icon, taskAction(task));
-            FrameLayout.LayoutParams iconSize = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER); item.addView(icon, iconSize);
-            item.setBackground(Ui.ripple(getContext(), android.graphics.Color.TRANSPARENT, 8));
-            item.setOnClickListener(v -> listener.openTask(task)); recentAppsRow.addView(item, new LayoutParams(dp(28), -1));
-        }
+        recentAppsScroll.setVisibility(GONE);
+        recentAppsRow.setVisibility(GONE);
     }
     private void renderDock() {
         if (disposed || taskPage != null) return; shownPins = List.copyOf(prefs.hubPins()); dockHost.data(tasks, recentKnown, recentBusy, canOpen, canClear, recentFailed);
