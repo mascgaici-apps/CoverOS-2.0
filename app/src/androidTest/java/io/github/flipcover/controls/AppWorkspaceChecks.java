@@ -112,12 +112,24 @@ final class AppWorkspaceChecks {
         require(expectedRotation < 0 || activity.getDisplay().getRotation() == expectedRotation, "workspace uses the requested physical display rotation");
         prefs = new Prefs(activity); prefs.data.edit().clear().putString("hub_sort", "manual").commit();
         List<AppCatalogCache.Entry> apps = CoverApp.catalog(activity).entriesBlocking(); require(apps.size() >= 5, "installed catalog provides real application fixtures");
+        int fixtureCapacity = prefs.launcherGridColumns() * prefs.launcherGridRows();
+        java.util.Map<String, Integer> fixtureSlots = new java.util.LinkedHashMap<>();
+        fixtureSlots.put(apps.get(0).id(), 0); fixtureSlots.put(apps.get(1).id(), fixtureCapacity); fixtureSlots.put(apps.get(2).id(), fixtureCapacity * 2);
+        prefs.saveWorkspace(new AppWorkspaceLayout(fixtureSlots), false);
         try {
             compactCoverRows();
-            mount(null); String first = apps.get(0).id(), second = apps.get(1).id();
+            mount(null); String first = apps.get(0).id(), second = apps.get(1).id(), third = apps.get(2).id();
             require(grid.getChildCount() > 0 && grid.getNumColumns() >= 3, "paged grid mounts native cells at cover width");
             require(grid.getChildCount() <= grid.capacity() * 3, "only three pages can be mounted"); frame("workspace-initial");
             int start = grid.layoutSnapshot().slot(first); touch(MotionEvent.ACTION_DOWN, x(start), y(start)); touch(MotionEvent.ACTION_UP, x(start), y(start)); require(launches == 1, "tap launches once");
+            require(grid.pageCount() >= 3, "sparse fixture provides at least three scroll regions");
+            float swipeX = grid.getWidth() / 2f, swipeStart = grid.gridHeight() * .8f, swipeEnd = grid.gridHeight() * .1f;
+            for (int i = 0; i < 2; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart); touch(MotionEvent.ACTION_MOVE, swipeX, swipeEnd); touch(MotionEvent.ACTION_UP, swipeX, swipeEnd); }
+            float thirdX = grid.getWidth() / (2f * grid.getNumColumns()), thirdY = grid.gridHeight() * .7f;
+            require(third.equals(grid.hit(thirdX, thirdY)), "hit testing tracks the third page after two continuous upward swipes; " + diagnostics());
+            touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
+            require(launches == 2, "application icons remain launchable after two continuous vertical swipes; " + diagnostics());
+            main(() -> grid.settlePage(0, false));
             AppWorkspaceLayout before = prefs.workspace(); lift(first);
             touch(MotionEvent.ACTION_MOVE, grid.getWidth() - 2, y(start));
             long deadline = SystemClock.elapsedRealtime() + 1000; while (grid.page() == 0 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20); test.waitForIdleSync();
