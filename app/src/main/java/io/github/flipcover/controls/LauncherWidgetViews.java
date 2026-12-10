@@ -53,7 +53,7 @@ final class LauncherWidgetViews {
     }
     private static RemoteViews base(Context context, boolean hubLayout) {
         RemoteViews view = new RemoteViews(context.getPackageName(), hubLayout ? R.layout.launcher_widget_hub : R.layout.launcher_widget);
-        view.setInt(R.id.launcher_background, "setBackgroundColor", hubLayout ? Ui.BACKGROUND : Ui.SURFACE);
+        view.setInt(R.id.launcher_background, "setBackgroundColor", hubLayout ? android.graphics.Color.TRANSPARENT : Ui.SURFACE);
         view.setViewPadding(hubLayout ? R.id.launcher_catalog : R.id.launcher_panel, Ui.dp(context, AppLauncherStyle.PANEL_PADDING_X), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_Y), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_X), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_Y));
         view.setTextColor(R.id.launcher_title, hubLayout ? Ui.MUTED : Ui.TEXT); view.setTextColor(R.id.launcher_back, Ui.TEXT);
         view.setTextColor(R.id.launcher_empty, Ui.MUTED); if (!hubLayout) view.setTextColor(R.id.launcher_page, Ui.MUTED);
