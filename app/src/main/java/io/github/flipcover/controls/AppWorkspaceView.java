@@ -46,7 +46,7 @@ final class AppWorkspaceView extends ViewGroup {
     private final Runnable mergeTick = this::advanceMerge;
     private int columns = AppLauncherStyle.GRID_COLUMNS, rows = AppLauncherStyle.GRID_ROWS, page, manualSlot, pendingSlot = -1, target = -1, bindingGeneration;
     private int measuredWidth, measuredGridHeight;
-    private boolean manual, compact, deferred, disposed, dirty = true, editing;
+    private boolean manual, compact, deferred, disposed, dirty = true, editing, hidePager;
     private boolean browsing = true, restoringPage = true;
     boolean editing() { return editing; }
     void editing(boolean value) { cancelInteraction(); editing = value; invalidate(); setStateDescription(value ? "正在整理，长按拖动；排序菜单可完成或撤销" : "浏览应用"); }
@@ -84,7 +84,8 @@ final class AppWorkspaceView extends ViewGroup {
         pager.local = new android.graphics.Rect(0, gridHeight(), getWidth(), getHeight()); result.add(pager); return result;
     }
     void inputPage(int delta) { if (canTurn(delta, false)) turnPage(delta); }
-    int gridHeight() { return Math.max(1, getMeasuredHeight() - dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT)); }
+    int gridHeight() { return Math.max(1, getMeasuredHeight() - (hidePager ? 0 : dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT))); }
+    void hidePager(boolean value) { hidePager = value; requestLayout(); invalidate(); }
     int edgeWidth() { return Math.min(dp(24), getWidth() / 6); }
     boolean editable() { return manual && !prefs.workspaceLocked(); }
     boolean draggable() { return !prefs.workspaceLocked(); }
@@ -223,8 +224,8 @@ final class AppWorkspaceView extends ViewGroup {
         if (shadow != null && (!dragging() || !listener.outsideDragVisual())) {
             checkpoint = canvas.save(); canvas.clipRect(0, 0, getWidth(), getHeight()); canvas.translate(dragX - shadow.getWidth() / 2f, dragY - shadow.getHeight() / 2f); canvas.scale(shadowScale, shadowScale, shadow.getWidth() / 2f, shadow.getHeight() / 2f); shadow.draw(canvas); canvas.restoreToCount(checkpoint);
         }
-        checkpoint = canvas.save(); canvas.translate(0, gridHeight());
-        AppLauncherStyle.drawPageDots(canvas, getWidth(), dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT), page, dragging() ? dragPageCount() : pageCount(), getResources().getDisplayMetrics().density, paint); canvas.restoreToCount(checkpoint);
+        if (!hidePager) { checkpoint = canvas.save(); canvas.translate(0, gridHeight());
+            AppLauncherStyle.drawPageDots(canvas, getWidth(), dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT), page, dragging() ? dragPageCount() : pageCount(), getResources().getDisplayMetrics().density, paint); canvas.restoreToCount(checkpoint); }
         if (!mergeMessage.isEmpty()) { paint.setColor(Ui.TEXT); paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(dp(10)); canvas.drawText(mergeMessage, getWidth() / 2f, gridHeight() - dp(3), paint); paint.setTextAlign(Paint.Align.LEFT); }
     }
     String hit(float x, float y) {
