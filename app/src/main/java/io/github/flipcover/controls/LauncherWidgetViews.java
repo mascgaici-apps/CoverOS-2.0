@@ -183,14 +183,9 @@ final class LauncherWidgetViews {
         float cellHeight = Math.max(44f, gridHeight / 4f);
         float cellWidth = width / columns;
         view.setInt(R.id.launcher_grid, "setNumColumns", columns);
-        view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
-        view.setInt(R.id.launcher_grid, "setVerticalSpacing", 0);
-        view.setInt(R.id.launcher_grid, "setHorizontalSpacing", 0);
-        view.setViewPadding(R.id.launcher_grid, 0, 0, 0, 0);
         // Size the collection viewport once. Repeating a parent layout action for every
         // app needlessly inflates the RemoteViews parcel on large installed-app catalogs.
         view.setViewLayoutWidth(R.id.launcher_grid, width, TypedValue.COMPLEX_UNIT_DIP);
-        view.setInt(R.id.launcher_grid, "setGravity", android.view.Gravity.CENTER_HORIZONTAL | android.view.Gravity.TOP);
         RemoteViews.RemoteCollectionItems.Builder gridItems = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2);
         for (String id : layout.ordered()) {
             AppWorkspaceLayout.Folder folder = layout.folder(id);
