@@ -123,7 +123,15 @@ jobs:
           echo "no" | avdmanager create avd --force --name coveros-ci --package "$IMAGE" --device pixel_2
           test -s "$ANDROID_AVD_HOME/coveros-ci.ini"
           avdmanager list avd
-          "$ANDROID_HOME/emulator/emulator" -avd coveros-ci -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/coveros-emulator.log" 2>&1 &
+          # GitHub-hosted Linux runners expose KVM but the runner user may not
+          # have device permissions; x86_64 emulator cannot boot without it.
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "::error::Android x86_64 emulator requires readable/writable /dev/kvm"
+            ls -l /dev/kvm || true
+            exit 1
+          fi
+          "$ANDROID_HOME/emulator/emulator" -avd coveros-ci -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -accel on -memory 4096 > "$RUNNER_TEMP/coveros-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           cleanup() {
             adb emu kill >/dev/null 2>&1 || true
