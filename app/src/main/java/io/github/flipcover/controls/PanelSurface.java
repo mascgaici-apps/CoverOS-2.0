@@ -50,7 +50,7 @@ class PanelSurface extends LinearLayout {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             dispose(); startX = event.getRawX(); startY = event.getRawY(); blocked = false;
             trace(this, event.getX(), event.getY()); protectedTouch = false; boolean protectedTap = false;
-            for (View view : hitPath) if (view instanceof LevelSlider || view instanceof ControlScrollView || view instanceof SeekBar || view instanceof EditText || view instanceof ControlEditorView || view instanceof LauncherSidebarView.Content || view.getTag() instanceof String tag && (tag.startsWith("task-card:") || tag.equals("tasks-clear") || tag.equals("tasks-action-glass"))) { protectedTouch = true; if (!(view instanceof ControlScrollView)) protectedTap = true; }
+            for (View view : hitPath) if (view instanceof LevelSlider || view instanceof ControlScrollView || view instanceof SeekBar || view instanceof EditText || view instanceof ControlEditorView || view instanceof LauncherSidebarView.Content || "hub-grid".equals(view.getTag()) || view.getTag() instanceof String tag && (tag.startsWith("task-card:") || tag.equals("tasks-clear") || tag.equals("tasks-action-glass"))) { protectedTouch = true; if (!(view instanceof ControlScrollView)) protectedTap = true; }
             blankX = startX; blankY = startY; blankDown = event.getEventTime();
             blankTap = blankTapDismissalEnabled() && !protectedTap && listener.currentProgress() == 1;
             for (View view : hitPath) if (view.isClickable() || view.isLongClickable() || view instanceof NotificationSwipeRow || view instanceof PanelActionSlot) blankTap = false;
