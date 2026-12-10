@@ -19,4 +19,15 @@ public class WifiNetworksTest {
         StringBuilder saved = new StringBuilder("Network Id SSID\n"); for (int i = 0; i < 200; i++) saved.append(String.format("%-12d %-32s %-4s\n", i, "network " + i, "WPA2"));
         assertEquals(30, WifiNetworks.read("", saved.toString(), "").size());
     }
+    @Test public void tabSeparatedSavedRowsAndVariableScanColumnsAreSupported() {
+        String saved = "Network Id\\tSSID\\tSecurity type\\n7\\tCafe Network\\tWPA2";
+        String scan = "BSSID Frequency RSSI Age(sec) SSID Flags\\n" +
+            " aa:bb:cc:dd:ee:ff 2412 -48 0.5 Cafe Guest WiFi [WPA2-PSK-CCMP][ESS]";
+        var rows = WifiNetworks.read("", saved, scan);
+        assertEquals(2, rows.size());
+        assertEquals("Cafe Network", rows.get(0).name());
+        assertTrue(rows.get(0).saved());
+        assertEquals("Cafe Guest WiFi", rows.get(1).name());
+        assertFalse(rows.get(1).saved());
+    }
 }
