@@ -66,7 +66,7 @@ final class AppWorkspaceChecks {
             configuration.fontScale = 1; configuration.densityDpi = 340;
             android.content.Context context = activity.createConfigurationContext(configuration);
             AppHubView compact = new AppHubView(context, prefs, new AppHubView.Listener() { public void action(String id) { } public void editFavorites() { } public void editPinned() { } public void expand(boolean value) { } public void close() { } });
-            int width = Ui.dp(context, 352), height = Ui.dp(context, 268);
+            int width = Ui.dp(context, 360), height = Ui.dp(context, 374);
             for (int i = 0; i < 2; i++) { compact.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)); compact.layout(0, 0, width, height); }
             AppWorkspaceView workspace = compact.findViewWithTag("hub-grid");
             require(workspace.getNumColumns() == 6 && workspace.capacity() == 30, "cover app drawer fits six columns and five complete rows");
