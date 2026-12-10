@@ -5,6 +5,13 @@ final class WidgetSafeArea {
     record Frame(float left, float top, float width, float height) {
         boolean inset(float outerWidth, float outerHeight) { return left > 0 || top > 0 || width < outerWidth || height < outerHeight; }
     }
+    /** Prefer launcher-specific runtime bounds, but reject a collapsed/stale chrome frame when
+     * the card's independently measured safe-area frame still has usable space. */
+    static Frame preferUsable(Frame preferred, Frame fallback, float minWidth, float minHeight) {
+        if (preferred.width() >= minWidth && preferred.height() >= minHeight) return preferred;
+        if (fallback.width() >= minWidth && fallback.height() >= minHeight) return fallback;
+        return preferred;
+    }
     static Frame canvas(float cardWidth, float cardHeight, float displayWidth, float displayHeight, boolean quarterTurn) {
         // Samsung retains the unrotated full-screen options on quarter turns. Match
         // both measured axes (options are integer dp); never stretch a smaller card.
