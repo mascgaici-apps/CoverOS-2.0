@@ -183,7 +183,7 @@ final class LauncherWidgetViews {
         for (int id : new int[]{R.id.launcher_previous, R.id.launcher_page, R.id.launcher_next}) view.setViewVisibility(id, opened == null ? View.VISIBLE : View.INVISIBLE);
         int contentRows = 3;
         for (String id : layout.ordered()) contentRows = Math.max(contentRows, layout.slot(id) / columns + layout.span(id));
-        float cellHeight = Math.max(44f, gridHeight / 3f);
+        float cellHeight = Math.max(44f, gridHeight / 4f);
         float contentHeight = Math.max(gridHeight, contentRows * cellHeight);
         if (opened != null) {
             android.graphics.Rect surface = AppLauncherStyle.folderMemberSurface(Ui.dp(context, width), Ui.dp(context, contentHeight), density);
