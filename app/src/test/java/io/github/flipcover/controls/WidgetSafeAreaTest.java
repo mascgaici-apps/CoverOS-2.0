@@ -4,6 +4,21 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class WidgetSafeAreaTest {
+    @Test public void collapsedLauncherBoundsFallBackToUsableCardSafeArea() {
+        var collapsed = new WidgetSafeArea.Frame(0, 0, 42, 0);
+        var safe = new WidgetSafeArea.Frame(0, 24, 300, 264);
+        assertEquals(safe, WidgetSafeArea.preferUsable(collapsed, safe, 80, 60));
+    }
+    @Test public void usableLauncherBoundsRemainPreferredOverFallback() {
+        var launcher = new WidgetSafeArea.Frame(12, 18, 280, 250);
+        var safe = new WidgetSafeArea.Frame(0, 24, 300, 264);
+        assertEquals(launcher, WidgetSafeArea.preferUsable(launcher, safe, 80, 60));
+    }
+    @Test public void bothCollapsedFramesKeepTheOriginalFailureForDiagnostics() {
+        var launcher = new WidgetSafeArea.Frame(0, 0, 42, 0);
+        var safe = new WidgetSafeArea.Frame(0, 0, 30, 20);
+        assertEquals(launcher, WidgetSafeArea.preferUsable(launcher, safe, 80, 60));
+    }
     @Test public void quarterTurnUsesMeasuredScreenWhenSamsungKeepsUnrotatedFullScreenOptions() {
         float density = 2.125f;
         var canvas = WidgetSafeArea.canvas(352, 339, 720 / density, 748 / density, true);
