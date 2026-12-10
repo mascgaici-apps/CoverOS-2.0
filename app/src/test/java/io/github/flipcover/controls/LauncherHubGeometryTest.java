@@ -15,6 +15,21 @@ public class LauncherHubGeometryTest {
             assertEquals(748 - Math.round(AppLauncherStyle.SURFACE_INSET * density), nativeCard.catalogLeft() + nativeCard.catalogWidth() + (right ? Math.round((AppLauncherStyle.RAIL_WIDTH + AppLauncherStyle.RAIL_GAP) * density) : 0));
         }
     }
+
+    @Test public void expandedAppDrawerUsesTheFormerDockAndHiddenChromeSpace() {
+        for (float density : new float[]{1, 2, 2.125f, 2.75f}) for (boolean right : new boolean[]{false, true}) {
+            int width = Math.round(360 * density), height = Math.round(748 * density), topSpace = Math.round(12 * density);
+            var drawer = AppLauncherStyle.appDrawerGeometry(width, height, density, right, topSpace);
+            int inset = Math.round(AppLauncherStyle.SURFACE_INSET * density);
+            int paddingY = Math.round(AppLauncherStyle.PANEL_PADDING_Y * density);
+            assertEquals(0, drawer.dockHeight());
+            assertEquals(0, drawer.headerHeight());
+            assertEquals(0, drawer.summaryHeight());
+            assertEquals(0, drawer.pagerHeight());
+            assertEquals(height - 2 * inset - topSpace, drawer.bodyHeight());
+            assertEquals(drawer.bodyHeight() - 2 * paddingY, drawer.gridHeight());
+        }
+    }
     @Test public void narrowHostHasNoNegativeBodyOrGridSizes() {
         var small = AppLauncherStyle.hubGeometry(20, 20, 2, false, true);
         assertEquals(0, small.bodyHeight()); assertEquals(0, small.gridWidth()); assertEquals(0, small.gridHeight()); assertEquals(0, small.railListHeight());
