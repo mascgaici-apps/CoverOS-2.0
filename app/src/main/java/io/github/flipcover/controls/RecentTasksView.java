@@ -242,7 +242,15 @@ final class RecentTasksView extends LinearLayout implements ComponentCallbacks2 
         carousel.bindCards();
     }
     void openFailure(RecentTasks.Task task, boolean gone, String message) { busy = false; state = message; lostTask = gone ? task : null; updateControls(); message(gone ? message + "，长按可重新打开" : message); }
-    private void open(RecentTasks.Task task) { if (known && canOpen && !working()) { lostTask = null; listener.open(task); } }
+    private void open(RecentTasks.Task task) {
+        if (!known || working() || task == null) return;
+        if (!canOpen) {
+            message("无法恢复这个后台窗口：Shizuku 当前没有启动最近任务的权限，请检查授权后刷新任务");
+            return;
+        }
+        lostTask = null;
+        listener.open(task);
+    }
     private void dismiss(List<RecentTasks.Task> targets) {
         if (!known || !canClear || working() || targets.isEmpty()) return;
         List<RecentTasks.Task> allowed = clearTargets();
@@ -400,7 +408,7 @@ final class RecentTasksView extends LinearLayout implements ComponentCallbacks2 
             picture.content(bitmap, icon == null ? Ui.icon(getContext(), R.drawable.ic_ms_apps, Ui.ACCENT) : icon, !assigning);
             if (bitmap == null && icon == null && isAttachedToWindow()) cache.requestIcon(action(task));
             boolean locked = locks.contains(task);
-            String detail = closing(task) ? "正在关闭…" : locked ? "已锁定" : task.displayId() <= 0 ? "点击切到外屏" : task.visible() ? "使用中" : pinnedPackages().contains(task.packageName()) ? "固定" : bitmap != null ? "上次画面" : "无画面预览";
+            String detail = closing(task) ? "正在关闭…" : locked ? "已锁定" : !canOpen ? "点击恢复不可用：请检查 Shizuku 权限" : task.displayId() <= 0 ? "点击切到外屏" : task.visible() ? "使用中" : pinnedPackages().contains(task.packageName()) ? "固定" : bitmap != null ? "上次画面" : "无画面预览";
             lockBadge.setVisibility(locked ? VISIBLE : GONE); setSelected(locked);
             if (glass != null && glass.active()) glass.bind(picture, GlassSurface.Role.TASK_PREVIEW);
             picture.glass(glassReady);
