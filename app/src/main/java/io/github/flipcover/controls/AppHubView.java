@@ -600,6 +600,7 @@ final class AppHubView extends PanelSurface {
         recentAppsScroll.scrollTo(0, 0);
         if (recent == null || recent.isEmpty()) { recentAppsScroll.setVisibility(GONE); return; }
         recentAppsScroll.setVisibility(VISIBLE);
+        recentAppsRow.setVisibility(VISIBLE);
         // Keep a dozen distinct recent applications in a compact, horizontally scrollable strip.
         for (RecentTasks.Task task : RecentTasks.apps(recent, java.util.Set.of(), 12)) {
             FrameLayout item = new FrameLayout(getContext()); item.setContentDescription("最近使用：" + label(taskAction(task)) + "，点击恢复窗口");
