@@ -17,7 +17,9 @@ public class WifiNetworksTest {
     }
     @Test public void longListsAreBounded() {
         StringBuilder saved = new StringBuilder("Network Id SSID\n"); for (int i = 0; i < 200; i++) saved.append(String.format("%-12d %-32s %-4s\n", i, "network " + i, "WPA2"));
-        assertEquals(30, WifiNetworks.read("", saved.toString(), "").size());
+        var rows = WifiNetworks.read("", saved.toString(), "");
+        assertEquals(30, rows.size());
+        assertEquals("network 29", rows.get(29).name());
     }
     @Test public void tabSeparatedSavedRowsAndVariableScanColumnsAreSupported() {
         String saved = "Network Id\\tSSID\\tSecurity type\\n7\\tCafe Network\\tWPA2";
