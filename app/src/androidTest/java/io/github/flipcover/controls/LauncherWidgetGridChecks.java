@@ -1,0 +1,192 @@
+package io.github.flipcover.controls;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.appwidget.AppWidgetHost;
+import android.appwidget.AppWidgetHostView;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.SurfaceTexture;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.Surface;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+/** Focused regression check for the Samsung cover-card's six-column continuous app grid. */
+final class LauncherWidgetGridChecks {
+    private final Instrumentation test;
+    private int assertions;
+    LauncherWidgetGridChecks(Instrumentation test) { this.test = test; }
+
+    private void require(boolean value, String message) {
+        assertions++;
+        if (!value) throw new AssertionError(message);
+    }
+
+    private void main(Runnable action) {
+        test.runOnMainSync(action);
+        test.waitForIdleSync();
+    }
+
+    private void until(BooleanSupplier condition, String message) {
+        long deadline = SystemClock.uptimeMillis() + 10000;
+        boolean ready = false;
+        while (!ready && SystemClock.uptimeMillis() < deadline) {
+            boolean[] result = {false};
+            main(() -> result[0] = condition.getAsBoolean());
+            ready = result[0];
+            if (!ready) SystemClock.sleep(80);
+        }
+        require(ready, message);
+    }
+
+    String run() throws Exception {
+        require(android.os.Build.VERSION.SDK_INT >= 31, "RemoteCollectionItems requires Android 12 or newer");
+        Context context = test.getTargetContext();
+        Prefs prefs = new Prefs(context);
+        AppCatalogCache catalog = CoverApp.catalog(context);
+        List<AppCatalogCache.Entry> entries = catalog.entriesBlocking();
+        List<String> appIds = new ArrayList<>();
+        for (AppCatalogCache.Entry entry : entries) {
+            if (appIds.size() == AppWorkspaceLayout.MAX_APPS) break;
+            appIds.add(entry.id());
+        }
+        require(appIds.size() > 24, "fixture has enough installed apps to exercise vertical overflow");
+
+        test.getUiAutomation().adoptShellPermissionIdentity(
+                "android.permission.BIND_APPWIDGET", "android.permission.ADD_TRUSTED_DISPLAY");
+        SurfaceTexture texture = new SurfaceTexture(false);
+        texture.setDefaultBufferSize(720, 748);
+        Surface surface = new Surface(texture);
+        VirtualDisplay display = context.getSystemService(DisplayManager.class).createVirtualDisplay(
+                "CoverOS six-column launcher regression", 720, 748, 320, surface,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
+                        | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | (1 << 10));
+        require(display != null, "secondary display created");
+
+        Activity activity = null;
+        AppWidgetHost host = null;
+        LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
+        int widgetId = -1;
+        try {
+            int target = display.getDisplay().getDisplayId();
+            prefs.data.edit().clear().putInt("display", target).putString("hub_sort", "manual").commit();
+            prefs.saveWorkspace(AppWorkspaceLayout.sequential(appIds), false);
+            activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            AppWidgetHostView[] card = {null};
+            Activity hostActivity = activity;
+            main(() -> {
+                host = null;
+            });
+            host = new AppWidgetHost(context, 0x4c475249);
+            host.deleteHost();
+            Bundle options = new Bundle();
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 310);
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 310);
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280);
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 280);
+            widgetId = host.allocateAppWidgetId();
+            require(manager.bindAppWidgetIdIfAllowed(widgetId,
+                    new ComponentName(context, LauncherWidgetProvider.class), options),
+                    "native launcher widget binds on emulator");
+            int boundId = widgetId;
+            main(() -> {
+                card[0] = host.createView(hostActivity, boundId, manager.getAppWidgetInfo(boundId));
+                card[0].setPadding(0, 0, 0, 0);
+                FrameLayout root = new FrameLayout(hostActivity);
+                root.addView(card[0], new FrameLayout.LayoutParams(Ui.dp(hostActivity, 310),
+                        Ui.dp(hostActivity, 280)));
+                hostActivity.setContentView(root);
+                hostActivity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars());
+                host.startListening();
+                Bundle visible = new Bundle();
+                visible.putBoolean("visible", true);
+                bridge.optionsChanged(boundId, visible);
+                bridge.refresh();
+            });
+
+            until(() -> {
+                View candidate = card[0].findViewById(R.id.launcher_grid);
+                return candidate instanceof GridView
+                        && ((GridView) candidate).getAdapter() != null
+                        && ((GridView) candidate).getAdapter().getCount() == appIds.size();
+            }, "native card installs the complete RemoteCollectionItems adapter");
+
+            main(() -> {
+                GridView grid = card[0].findViewById(R.id.launcher_grid);
+                require(grid.getNumColumns() == 6, "cover card uses exactly six columns");
+                require(grid.getStretchMode() == GridView.STRETCH_COLUMN_WIDTH,
+                        "six columns evenly consume the available card width");
+                require(grid.getAdapter().getCount() == appIds.size(),
+                        "all installed apps remain in one continuous collection");
+                require(grid.getChildCount() >= 24,
+                        "four complete rows are visible in the 720 by 748 cover-card fixture");
+                for (int row = 0; row < 4; row++) {
+                    View lastCell = grid.getChildAt(row * 6 + 5);
+                    require(lastCell != null && lastCell.getBottom() <= grid.getHeight(),
+                            "visible row " + (row + 1) + " is fully inside the card viewport");
+                }
+                require(grid.getColumnWidth() > 0
+                                && Math.abs(grid.getColumnWidth() * 6 - grid.getWidth()) <= Ui.dp(hostActivity, 3),
+                        "six grid columns fill the viewport without horizontal overflow");
+                require(!grid.canScrollHorizontally(-1) && !grid.canScrollHorizontally(1),
+                        "app catalog does not drift horizontally");
+                require(card[0].findViewById(R.id.launcher_pins).getVisibility() == View.GONE
+                                && ((ViewGroup) card[0].findViewById(R.id.launcher_dock_row)).getChildCount() == 0,
+                        "Samsung card hides both recent-app strip and Dock");
+                require(card[0].findViewById(R.id.launcher_summary).getVisibility() == View.GONE
+                                && card[0].findViewById(R.id.launcher_search_field).getVisibility() == View.GONE
+                                && card[0].findViewById(R.id.launcher_sort).getVisibility() == View.GONE
+                                && card[0].findViewById(R.id.launcher_rail_panel).getVisibility() == View.GONE,
+                        "Samsung card contains only the app catalog, without floating-hub chrome");
+                require(card[0].findViewById(R.id.launcher_pager).getVisibility() == View.GONE
+                                && card[0].findViewById(R.id.launcher_previous).getVisibility() == View.GONE
+                                && card[0].findViewById(R.id.launcher_next).getVisibility() == View.GONE,
+                        "card has no page arrows or paging strip");
+                grid.smoothScrollBy(Math.max(1, grid.getHeight()), 280);
+            });
+            until(() -> ((GridView) card[0].findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
+                    "one vertical scroll advances continuously to later app rows");
+            main(() -> {
+                GridView grid = card[0].findViewById(R.id.launcher_grid);
+                require(grid.canScrollVertically(-1) && grid.canScrollVertically(1),
+                        "scrolled catalog supports vertical movement in both directions");
+                require(!grid.canScrollHorizontally(-1) && !grid.canScrollHorizontally(1),
+                        "vertical scrolling remains locked to the Y axis");
+            });
+            return "PASS: Samsung six-column app grid, four visible rows, vertical continuous scrolling, no Dock or recents; "
+                    + assertions + " assertions";
+        } finally {
+            int cleanupId = widgetId;
+            main(() -> {
+                if (cleanupId >= 0) {
+                    Bundle hidden = new Bundle();
+                    hidden.putBoolean("visible", false);
+                    bridge.optionsChanged(cleanupId, hidden);
+                    bridge.remove(cleanupId);
+                }
+                if (host != null) {
+                    host.stopListening();
+                    if (cleanupId >= 0) host.deleteAppWidgetId(cleanupId);
+                    host.deleteHost();
+                }
+                if (activity != null) activity.finish();
+            });
+            display.release();
+            surface.release();
+            texture.release();
+            test.getUiAutomation().dropShellPermissionIdentity();
+        }
+    }
+}
