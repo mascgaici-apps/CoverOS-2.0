@@ -30,6 +30,15 @@ public final class Prefs {
             }
             gridEdit.apply();
         }
+        // The cover app drawer now uses the freed recent-app strip space for a fifth icon row.
+        // Upgrade only the previous 6x4 default; preserve other explicitly selected grid sizes.
+        if (!data.getBoolean("launcher_grid_6x5_migrated", false)) {
+            SharedPreferences.Editor gridEdit = data.edit().putBoolean("launcher_grid_6x5_migrated", true);
+            if (data.getInt("launcher_grid_columns", 6) == 6 && data.getInt("launcher_grid_rows", 4) == 4) {
+                gridEdit.putInt("launcher_grid_rows", 5);
+            }
+            gridEdit.apply();
+        }
         if (!data.getBoolean("hub_default_migrated", false)) {
             SharedPreferences.Editor edit = data.edit().putBoolean("hub_default_migrated", true);
             if (!data.contains("pinned_action") || data.getString("pinned_action", "").equals("controls")) edit.putString("pinned_action", data.contains("pinned_action") ? "app_hub" : BuildConfig.DEFAULTS_DOCK_PINNED_ACTION);
