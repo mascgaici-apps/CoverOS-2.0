@@ -110,7 +110,32 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Compile, test, lint and build update-compatible debug APK
-        run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
+        run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:compileDebugAndroidTestJavaWithJavac :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
+      - name: Run cover-card launcher instrumentation on emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="system-images;android-35;google_apis;x86_64"
+          echo "no" | avdmanager create avd --force --name coveros-ci --package "$IMAGE" --device pixel_2
+          emulator -avd coveros-ci -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/coveros-emulator.log" 2>&1 &
+          EMULATOR_PID=$!
+          cleanup() {
+            adb emu kill >/dev/null 2>&1 || true
+            kill "$EMULATOR_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          adb wait-for-device
+          for attempt in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          adb shell wm size 720x748
+          adb shell wm density 320
+          adb install -r Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk
+          adb install -r Cache/build-output.nosync/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -r -e scenario launcher-widget io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation | tee "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
+          grep -q "PASS: Samsung six-column app grid" "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
       - name: Verify shared-signature debug APK
         if: steps.signing.outputs.ready == 'true'
         run: |
