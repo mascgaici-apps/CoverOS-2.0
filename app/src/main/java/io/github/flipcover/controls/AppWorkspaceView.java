@@ -219,7 +219,6 @@ final class AppWorkspaceView extends ViewGroup {
             int span = visibleLayout().span(mergeReady ? visibleLayout().parent(dragged) : dragged); paint.setColor(0x406EA8CE); canvas.drawRoundRect(x + dp(2), y + dp(2), x + columnWidth() * span - dp(2), y + rowHeight() * span - dp(2), dp(10), dp(10), paint);
         }
         super.dispatchDraw(canvas); canvas.restoreToCount(checkpoint);
-        if (editing && !dragging()) { paint.setColor(0x707E9AAE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(1)); for (View cell : cells.values()) canvas.drawRoundRect(cell.getLeft() + dp(2), cell.getTop() + dp(2), cell.getRight() - dp(2), cell.getBottom() - dp(2), dp(10), dp(10), paint); paint.setStyle(Paint.Style.FILL); }
         if (mergeTarget != null) {
             paint.setColor(mergeReady ? 0xFF8BD5AB : 0xFFE4C783); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(2)); canvas.drawRoundRect(mergeBounds, dp(10), dp(10), paint);
             float radius = dp(12), cx = mergeBounds.centerX(), cy = mergeBounds.centerY(); canvas.drawArc(cx - radius, cy - radius, cx + radius, cy + radius, -90, Math.min(360, 360f * mergeElapsed() / 1000), false, paint); paint.setStyle(Paint.Style.FILL);
