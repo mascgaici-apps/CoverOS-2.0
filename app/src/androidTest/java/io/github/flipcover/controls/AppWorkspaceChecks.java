@@ -129,6 +129,15 @@ final class AppWorkspaceChecks {
             require(third.equals(grid.hit(thirdX, thirdY)), "hit testing tracks the third page after two continuous upward swipes; " + diagnostics());
             touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
             require(launches == 2, "application icons remain launchable after two continuous vertical swipes; " + diagnostics());
+            // The workspace remains scrollable after the last occupied page. Empty slots must
+            // never resolve to an app, and reversing the gesture must restore hit testing.
+            for (int i = 0; i < 4; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart); touch(MotionEvent.ACTION_MOVE, swipeX, swipeEnd); touch(MotionEvent.ACTION_UP, swipeX, swipeEnd); }
+            require(grid.page() > grid.pageCount() - 1, "workspace continues scrolling into empty pages after the final app page");
+            require(grid.hit(thirdX, thirdY) == null, "empty workspace pages never hit an application");
+            for (int i = 0; i < 4; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeEnd); touch(MotionEvent.ACTION_MOVE, swipeX, swipeStart); touch(MotionEvent.ACTION_UP, swipeX, swipeStart); }
+            require(third.equals(grid.hit(thirdX, thirdY)), "scrolling back from empty space restores the original application hit target");
+            touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
+            require(launches == 3, "application remains launchable after scrolling through empty pages and returning");
             main(() -> grid.settlePage(0, false));
             AppWorkspaceLayout before = prefs.workspace(); lift(first);
             touch(MotionEvent.ACTION_MOVE, grid.getWidth() - 2, y(start));
