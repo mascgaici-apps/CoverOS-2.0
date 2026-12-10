@@ -4,7 +4,7 @@
     <item type="layout" name="launcher_widget_native_hub_settings">@layout/launcher_widget_hub</item>
     <item type="layout" name="launcher_widget_native_hub_compact_search">@layout/launcher_widget_hub</item>
     <string name="launcher_widget_label">应用启动器 · 外屏卡片</string>
-    <string name="launcher_widget_description">外屏六列应用网格，上下滑动浏览全部应用，点击图标直接启动。</string>
+    <string name="launcher_widget_description">外屏六列应用网格，点击图标直接启动；可固定常用应用并调整排序。</string>
     <dimen name="launcher_rail_fade">8dp</dimen>
     <dimen name="launcher_header_height">24dp</dimen>
     <dimen name="launcher_header_text">12dp</dimen>
