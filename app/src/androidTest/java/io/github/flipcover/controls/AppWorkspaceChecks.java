@@ -133,6 +133,7 @@ final class AppWorkspaceChecks {
             // never resolve to an app, and reversing the gesture must restore hit testing.
             for (int i = 0; i < 4; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart); touch(MotionEvent.ACTION_MOVE, swipeX, swipeEnd); touch(MotionEvent.ACTION_UP, swipeX, swipeEnd); }
             require(grid.page() > grid.pageCount() - 1, "workspace continues scrolling into empty pages after the final app page");
+            require(grid.canTurn(1, false), "keyboard and accessibility paging can continue through the bounded empty workspace region");
             require(grid.hit(thirdX, thirdY) == null, "empty workspace pages never hit an application");
             for (int i = 0; i < 4; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeEnd); touch(MotionEvent.ACTION_MOVE, swipeX, swipeStart); touch(MotionEvent.ACTION_UP, swipeX, swipeStart); }
             require(third.equals(grid.hit(thirdX, thirdY)), "scrolling back from empty space restores the original application hit target");
