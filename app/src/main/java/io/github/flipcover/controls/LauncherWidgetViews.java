@@ -95,7 +95,7 @@ final class LauncherWidgetViews {
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
-        int columns = AppLauncherStyle.GRID_COLUMNS, rows = (AppWorkspaceLayout.MAX_APPS + AppLauncherStyle.GRID_COLUMNS - 1) / AppLauncherStyle.GRID_COLUMNS;
+        int columns = AppLauncherStyle.GRID_COLUMNS, rows = Math.min(12, (AppWorkspaceLayout.MAX_APPS + AppLauncherStyle.GRID_COLUMNS - 1) / AppLauncherStyle.GRID_COLUMNS);
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
         if (cache.ready() && !cache.failed()) saved = AppLauncherModel.reconcile(saved, cache.snapshot(), pins, prefs.workspaceCompact());
