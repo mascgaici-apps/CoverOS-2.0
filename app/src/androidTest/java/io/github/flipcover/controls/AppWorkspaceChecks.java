@@ -52,6 +52,7 @@ final class AppWorkspaceChecks {
         touch(MotionEvent.ACTION_DOWN, x(slot), y(slot)); SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 100); test.waitForIdleSync();
         require(grid.dragging(), "long press lifts application; " + diagnostics());
     }
+    private float workspaceOffset() { try { java.lang.reflect.Field field = AppWorkspaceView.class.getDeclaredField("offset"); field.setAccessible(true); return field.getFloat(grid); } catch (Exception error) { return Float.NaN; } }
     private String diagnostics() {
         try { java.lang.reflect.Field field = AppWorkspaceView.class.getDeclaredField("gestures"); field.setAccessible(true); Object controller = field.get(grid); StringBuilder result = new StringBuilder("attached=" + grid.isAttachedToWindow() + " size=" + grid.getWidth() + "x" + grid.getHeight()); for (String name : new String[]{"held", "paging", "blocked", "pressed"}) { field = controller.getClass().getDeclaredField(name); field.setAccessible(true); result.append(" ").append(name).append("=").append(field.get(controller)); } return result.toString(); } catch (Exception error) { return error.toString(); }
     }
@@ -137,7 +138,7 @@ final class AppWorkspaceChecks {
             require(grid.canTurn(1, false), "keyboard and accessibility paging can continue through the bounded empty workspace region");
             require(grid.hit(thirdX, thirdY) == null, "empty workspace pages never hit an application");
             for (int i = 0; i < 4; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeEnd); touch(MotionEvent.ACTION_MOVE, swipeX, swipeStart); touch(MotionEvent.ACTION_UP, swipeX, swipeStart); }
-            require(third.equals(grid.hit(thirdX, thirdY)), "scrolling back from empty space restores the original application hit target");
+            require(third.equals(grid.hit(thirdX, thirdY)), "scrolling back from empty space restores the original application hit target; page=" + grid.page() + " slot=" + grid.slotAt(thirdX, thirdY) + " expected=" + fixtureSlots.get(third) + " offset=" + workspaceOffset() + " hit=" + grid.hit(thirdX, thirdY) + " y=" + thirdY + " height=" + grid.gridHeight());
             touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
             require(launches == 3, "application remains launchable after scrolling through empty pages and returning");
             main(() -> grid.settlePage(0, false));
