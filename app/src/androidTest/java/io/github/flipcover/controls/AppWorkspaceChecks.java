@@ -142,7 +142,7 @@ final class AppWorkspaceChecks {
             require(launches == 3, "application remains launchable after scrolling through empty pages and returning");
             main(() -> grid.settlePage(0, false));
             main(() -> { grid.beginDrag(first, x(0), y(0)); grid.pageOffset(0, 0, -grid.gridHeight() * .35f); grid.dragTo(x(2), y(2)); });
-            require(grid.targetSlot() == grid.slotAt(x(2), y(2)), "drag preview uses the same scroll-adjusted row as tap hit testing");
+            require(grid.targetSlot() == grid.slotAt(x(2), y(2)) && grid.dropSlot(x(2), y(2)) == grid.slotAt(x(2), y(2)), "grid and Dock drag targets use the same scroll-adjusted row as tap hit testing");
             main(() -> { grid.endDrag(false, 0); grid.settlePage(0, false); });
             AppWorkspaceLayout before = prefs.workspace(); lift(first);
             touch(MotionEvent.ACTION_MOVE, grid.getWidth() - 2, y(start));

@@ -326,7 +326,13 @@ final class AppWorkspaceView extends ViewGroup {
     private void clearMerge() { removeCallbacks(mergeTick); if (mergeTarget != null) { preview = displayed; dirty = true; requestLayout(); target = -1; } mergeTarget = null; mergeBase = null; mergeReady = false; mergeMessage = ""; }
     void externalDrag(String id, float x, float y) { gestures.external(id, x, y); }
     void externalDockDrag(String id, float x, float y) { gestures.external(id, x, y, true); }
-    int dropSlot(float x, float y) { return Math.min(AppWorkspaceLayout.MAX_SLOTS - 1, page * capacity() + Math.min(columns - 1, Math.max(0, (int) x / columnWidth())) + Math.min(rows - 1, Math.max(0, (int) y / rowHeight())) * columns); }
+    int dropSlot(float x, float y) {
+        int slot = slotAt(x, y);
+        if (slot >= 0) return slot;
+        int column = Math.max(0, Math.min(columns - 1, (int) x / columnWidth()));
+        int row = Math.max(0, Math.min(rows - 1, (int) Math.floor((y - offset) / Math.max(1, rowHeight()))));
+        return Math.min(AppWorkspaceLayout.MAX_SLOTS - 1, page * capacity() + column + row * columns);
+    }
     private void finishLanding() {
         if (landing != null) { landing.removeAllListeners(); landing.removeAllUpdateListeners(); landing.cancel(); landing = null; }
         if (settling != null) { settling = null; releaseShadow(); dirty = true; requestLayout(); invalidate(); }
