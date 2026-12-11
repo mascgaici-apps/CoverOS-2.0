@@ -241,7 +241,7 @@ final class AppWorkspaceView extends ViewGroup {
     int slotAt(float x, float y) {
         if (x < 0 || x >= getWidth() || y < 0 || y >= gridHeight()) return -1;
         // Both taps and drag previews use the same translated content coordinate.
-        int contentRow = AppLauncherStyle.cellIndex(y - offset, gridHeight(), rows);
+        int contentRow = AppLauncherStyle.scrollRow(y, offset, gridHeight(), rows);
         int column = AppLauncherStyle.cellIndex(x, getWidth(), columns);
         int slot = page * capacity() + column + contentRow * columns;
         return slot < 0 || slot >= AppWorkspaceLayout.MAX_SLOTS ? -1 : slot;

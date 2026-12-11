@@ -92,6 +92,10 @@ final class AppLauncherStyle {
         return Math.max(0, Math.min(count - 1, (int) Math.floor(coordinate / cellExtent)));
     }
     static int cellHeight(int height, int rows) { return Math.max(1, height / rows); }
+    /** Unlike a bounded cell hit, scrolling hit tests must retain rows carried across page boundaries. */
+    static int scrollRow(float coordinate, float offset, int height, int rows) {
+        return (int) Math.floor((coordinate - offset) / (float) cellHeight(height, rows));
+    }
     static android.graphics.Rect folderMemberCell(int width, int height, int count, int index, float density) {
         int columns = Math.min(FOLDER_COLUMNS, Math.max(1, count)), rows = Math.max(1, (count + FOLDER_COLUMNS - 1) / FOLDER_COLUMNS);
         int size = folderMemberSize(width, height, density);
