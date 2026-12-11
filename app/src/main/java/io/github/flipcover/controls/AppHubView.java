@@ -712,8 +712,9 @@ final class AppHubView extends PanelSurface {
         List<AppCatalogCache.Entry> next = AppLauncherModel.select(cache.snapshot(), prefs.hubPins(), aliases, query, order, tasks, searchIndex, prefs.hubUsage());
         String status = catalogStatus(next.size()); if (!status.contentEquals(information.getText())) information.setText(status);
         grid.setContentDescription(status);
-        grid.browsing(query.isEmpty());
+        // Let mode() capture the manual page while the previous browsing state is still active.
         grid.mode(query.isEmpty() && order.equals("manual"));
+        grid.browsing(query.isEmpty());
         if (!filtered.equals(next)) { filtered.clear(); filtered.addAll(next); adapter.notifyDataSetChanged(); }
         else grid.refresh();
     }
