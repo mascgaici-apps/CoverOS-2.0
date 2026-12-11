@@ -340,7 +340,12 @@ final class AppWorkspaceView extends ViewGroup {
     }
     private int dragPageCount() { return scrollPageCount(); }
     boolean canTurn(int direction, boolean drag) { return page + direction >= 0 && page + direction < (drag ? dragPageCount() : scrollPageCount()); }
-    void turnPage(int direction) { settlePage(page + direction, true); }
+    void turnPage(int direction) {
+        // A held drag must keep the finger mapped to the same cell on the newly selected page.
+        // Animating the pager leaves a transient page-sized offset, so the immediate dragTo()
+        // can calculate a target on the adjacent page and keep that stale target after landing.
+        settlePage(page + direction, !dragging());
+    }
     void pageOffset(float origin, float distance) { pageOffset(page, origin, distance); }
     void pageOffset(int originPage, float origin, float distance) {
         int height = Math.max(1, gridHeight());
