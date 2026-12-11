@@ -20,7 +20,7 @@ final class AppLauncherModel {
     static List<AppCatalogCache.Entry> select(List<AppCatalogCache.Entry> catalog, List<String> pins, JSONObject aliases, String query, String order, List<RecentTasks.Task> tasks, AppSearchIndex index) { return select(catalog, pins, aliases, query, order, tasks, index, Map.of()); }
     static List<AppCatalogCache.Entry> select(List<AppCatalogCache.Entry> catalog, List<String> pins, JSONObject aliases, String query, String order, List<RecentTasks.Task> tasks, AppSearchIndex index, Map<String, Usage> usage) {
         List<AppCatalogCache.Entry> result = new ArrayList<>();
-        for (AppCatalogCache.Entry app : catalog) if ((!query.isEmpty() || !pins.contains(app.id())) && index.matches(app, aliases.optString(app.id(), ""), query)) result.add(app);
+        for (AppCatalogCache.Entry app : catalog) if ((!query.isEmpty() || !pins.contains(app.id())) && index.matches(app, aliases == null ? "" : aliases.optString(app.id(), ""), query)) result.add(app);
         if (order.equals("reverse")) Collections.reverse(result);
         else if (order.equals("recent")) { Map<String, Integer> ranks = new HashMap<>(); for (RecentTasks.Task task : tasks) ranks.putIfAbsent(task.packageName(), ranks.size()); result.sort((a, b) -> Integer.compare(ranks.getOrDefault(a.packageName(), Integer.MAX_VALUE), ranks.getOrDefault(b.packageName(), Integer.MAX_VALUE))); }
         else if (order.equals("installed_newest") || order.equals("installed_oldest")) result.sort((a, b) -> { long at = a.firstInstallTime(), bt = b.firstInstallTime(); if (at <= 0 && bt > 0) return 1; if (bt <= 0 && at > 0) return -1; int compared = Long.compare(at, bt); if (order.equals("installed_newest")) compared = -compared; return compared; });

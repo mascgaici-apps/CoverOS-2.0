@@ -13,7 +13,7 @@ public final class AppLauncherModelTest {
         return entries.stream().map(AppCatalogCache.Entry::id).toList();
     }
     private static List<AppCatalogCache.Entry> sort(List<AppCatalogCache.Entry> apps, String order, Map<String, AppLauncherModel.Usage> usage) {
-        return AppLauncherModel.select(apps, List.of(), new org.json.JSONObject(), "", order, List.of(), new AppSearchIndex(), usage);
+        return AppLauncherModel.select(apps, List.of(), null, "", order, List.of(), new AppSearchIndex(), usage);
     }
     @Test public void installTimeSortSupportsNewestAndOldestWithoutChangingManualOrder() {
         List<AppCatalogCache.Entry> apps = List.of(app("alpha", "Alpha", 100), app("beta", "Beta", 300), app("charlie", "Charlie", 200));
