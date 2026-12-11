@@ -115,7 +115,7 @@ final class AppWorkspaceView extends ViewGroup {
     private void save(AppWorkspaceLayout next) { if (compact) next = next.compact(); if (!next.equals(saved)) { undo = saved; undoCompact = compact; saved = next; prefs.saveWorkspace(saved, compact); } }
     State state() { return new State(page * capacity(), manual ? page * capacity() : manualSlot); }
     void restore(State state) { if (state != null) { restoringPage = false; pendingSlot = state.slot(); manualSlot = state.manualSlot(); requestLayout(); } }
-    void browsing(boolean value) { if (browsing != value) { browsing = value; if (value) restoringPage = true; } }
+    void browsing(boolean value) { browsing = value; }
     private void rememberPage() { if (browsing && !restoringPage && !dragging() && adapter.getCount() > 0) prefs.launcherPage(page); }
     void mode(boolean value) {
         if (manual == value) return; cancelInteraction();
