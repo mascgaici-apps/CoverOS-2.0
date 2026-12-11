@@ -33,6 +33,8 @@ final class AppDragController {
         slop = configuration.getScaledTouchSlop();
     }
     boolean active() { return held || paging; }
+    /** Prefer vertical paging unless the gesture is clearly horizontal; this filters thumb drift. */
+    static boolean horizontalGesture(float dx, float dy) { return Math.abs(dx) > Math.abs(dy) * 1.35f; }
     void external(String id, float x, float y) { external(id, x, y, false); }
     void external(String id, float x, float y, boolean fromDock) { cancel(); this.x = downX = x; this.y = downY = y; originPage = host.page(); pressed = id; blocked = false; held = moved = true; if (fromDock) host.beginDockDrag(id, x, y); else host.beginDrag(id, x, y); host.dragTo(x, y); }
     boolean touch(MotionEvent event) {
@@ -59,7 +61,7 @@ final class AppDragController {
             } else if (paging) host.pageOffset(originPage, startOffset, dy);
             else if (Math.hypot(dx, dy) > slop) {
                 host.removeCallbacks(lift); host.pressed(pressed, false);
-                if (Math.abs(dy) > Math.abs(dx) * 1.15f) { paging = true; host.pageOffset(originPage, startOffset, dy); }
+                if (!horizontalGesture(dx, dy)) { paging = true; host.pageOffset(originPage, startOffset, dy); }
                 else { blocked = true; startOffset = 0; host.interactionEnded(); }
             }
         } else if (action == MotionEvent.ACTION_UP) {
