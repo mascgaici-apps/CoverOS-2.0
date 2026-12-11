@@ -241,8 +241,9 @@ final class AppWorkspaceView extends ViewGroup {
     int slotAt(float x, float y) {
         if (x < 0 || x >= getWidth() || y < 0 || y >= gridHeight()) return -1;
         // Both taps and drag previews use the same translated content coordinate.
-        int contentRow = (int) Math.floor((y - offset) / Math.max(1, rowHeight()));
-        int slot = page * capacity() + Math.min(columns - 1, (int) x / columnWidth()) + contentRow * columns;
+        int contentRow = AppLauncherStyle.cellIndex(y - offset, gridHeight(), rows);
+        int column = AppLauncherStyle.cellIndex(x, getWidth(), columns);
+        int slot = page * capacity() + column + contentRow * columns;
         return slot < 0 || slot >= AppWorkspaceLayout.MAX_SLOTS ? -1 : slot;
     }
     String hit(float x, float y) { int slot = slotAt(x, y); return slot < 0 ? null : displayed.at(slot); }
@@ -329,8 +330,8 @@ final class AppWorkspaceView extends ViewGroup {
     int dropSlot(float x, float y) {
         int slot = slotAt(x, y);
         if (slot >= 0) return slot;
-        int column = Math.max(0, Math.min(columns - 1, (int) x / columnWidth()));
-        int row = Math.max(0, Math.min(rows - 1, (int) Math.floor((y - offset) / Math.max(1, rowHeight()))));
+        int column = AppLauncherStyle.cellIndex(x, getWidth(), columns);
+        int row = AppLauncherStyle.cellIndex(y - offset, gridHeight(), rows);
         return Math.min(AppWorkspaceLayout.MAX_SLOTS - 1, page * capacity() + column + row * columns);
     }
     private void finishLanding() {

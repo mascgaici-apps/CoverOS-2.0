@@ -85,6 +85,12 @@ final class AppLauncherStyle {
     }
     static int folderSide(android.content.Context context, int width, int height) { return Math.max(1, Math.min(width, height) - 2 * Ui.dp(context, FOLDER_TILE_INSET)); }
     static int cellWidth(int width, int columns) { return Math.max(1, width / columns); }
+    /** Maps a pointer coordinate to a bounded grid index, including remainder pixels. */
+    static int cellIndex(float coordinate, int extent, int count) {
+        if (extent <= 0 || count <= 0) return 0;
+        int cellExtent = Math.max(1, extent / count);
+        return Math.max(0, Math.min(count - 1, (int) Math.floor(coordinate / cellExtent)));
+    }
     static int cellHeight(int height, int rows) { return Math.max(1, height / rows); }
     static android.graphics.Rect folderMemberCell(int width, int height, int count, int index, float density) {
         int columns = Math.min(FOLDER_COLUMNS, Math.max(1, count)), rows = Math.max(1, (count + FOLDER_COLUMNS - 1) / FOLDER_COLUMNS);
