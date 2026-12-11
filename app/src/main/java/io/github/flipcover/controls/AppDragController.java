@@ -55,7 +55,7 @@ final class AppDragController {
                 if (Math.hypot(dx, dy) > slop) moved = true;
                 if (host.dragging() && moved) {
                     host.dragTo(x, y);
-                    int next = y >= 0 && y < host.gridHeight() ? y < host.edgeWidth() ? -1 : y > host.gridHeight() - host.edgeWidth() ? 1 : 0 : 0;
+                    int next = x >= 0 && x < host.getWidth() ? x < host.edgeWidth() ? -1 : x > host.getWidth() - host.edgeWidth() ? 1 : 0 : 0;
                     if (next != edge) { host.removeCallbacks(turn); edge = next; if (edge != 0) host.postDelayed(turn, 450); }
                 }
             } else if (paging) host.pageOffset(originPage, startOffset, dy);
