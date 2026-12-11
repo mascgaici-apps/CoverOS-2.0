@@ -168,7 +168,7 @@ final class AppHubView extends PanelSurface {
         information = Ui.text(uiContext, "正在读取应用…", AppLauncherStyle.HUB_SUMMARY_TEXT, Ui.MUTED); information.setPadding(dp(2), dp(1), 0, dp(1)); information.setSingleLine(); information.setEllipsize(android.text.TextUtils.TruncateAt.END); summaryRow.addView(information, new LayoutParams(0, -2, 1));
         recentStatus = Ui.text(uiContext, "最近任务需连接 Shizuku", AppLauncherStyle.HUB_RECENT_TEXT, Ui.MUTED); recentStatus.setTag("hub-recent-status"); recentStatus.setGravity(Gravity.END | Gravity.CENTER_VERTICAL); recentStatus.setMinimumHeight(dp(AppLauncherStyle.HUB_SUMMARY_HEIGHT)); recentStatus.setPadding(dp(4), dp(1), dp(2), dp(1)); recentStatus.setSingleLine(); recentStatus.setEllipsize(android.text.TextUtils.TruncateAt.END); recentStatus.setOnClickListener(v -> { if (!recentBusy) listener.refreshRecents(); }); summaryRow.addView(recentStatus, new LayoutParams(0, -2, 1));
         grid = new AppWorkspaceView(uiContext, prefs, adapter, new AppWorkspaceView.Listener() {
-            public void launch(String id) { if (grid.layoutSnapshot().folder(id) != null) workspaceTools.folder(id); else listener.action(id); }
+            public void launch(String id) { if (grid.layoutSnapshot().folder(id) != null) workspaceTools.folder(id); else launchApplication(id); }
             public void menu(View anchor, String id) { appMenu(anchor, id); }
             public void changed() { if (workspaceTools != null) workspaceTools.changed(); clearDockDrop(); }
             public boolean dockDrag(String id, float x, float y, boolean commit) { return dropDock(id, x, y, commit); }
@@ -186,7 +186,7 @@ final class AppHubView extends PanelSurface {
         });
         dockHost = new AppDockView(uiContext, prefs, new AppDockView.Listener() {
             public View application(String id, int width, String prefix, Runnable action) { return dockApp(id, width, prefix, action); }
-            public void launch(String id) { listener.action(id); }
+            public void launch(String id) { launchApplication(id); }
             public void openTask(RecentTasks.Task task) { listener.openTask(task); }
             public void clear(List<RecentTasks.Task> tasks) { recentStatus.setText("正在请求系统清理…"); listener.clearRecents(tasks); }
             public void toggleApps() { toggle(); }
@@ -459,7 +459,7 @@ final class AppHubView extends PanelSurface {
     void cardHosted() { cardHosted = true; if (getParent() instanceof InterfaceCard card) card.plateVisible(false); backdropBlur = null; setBackdropBlur(false); if (taskPage != null) taskPage.glass(null, false); removeCallbacks(enter); cancelReveal(); setTranslationY(0); setAlpha(1); revealProgress = 1; }
     RecentTasksView taskPage() { return taskPage; }
     String label(String id) { return AppLauncherModel.label(id, aliases, cache); }
-    void launchApplication(String id) { listener.action(id); }
+    void launchApplication(String id) { prefs.recordHubLaunch(id); listener.action(id); }
     void manualMode() { prefs.data.edit().putString("hub_sort", "manual").apply(); search.setText(""); sort.setText(sortLabel()); filter(); }
     void locate(String id) { manualMode(); String parent = grid.layoutSnapshot().parent(id); int slot = grid.projected().slot(parent == null ? id : parent); if (slot >= 0) grid.settlePage(slot / grid.capacity(), true); }
     void workspaceOptionsChanged() { dockHeld = null; dockMoving = false; grid.cancelInteraction(); grid.preferencesChanged(); searchIndex.clear(); filter(); renderFavorites(); dockHost.catalogChanged(); renderDock(); notificationsChanged(); }
@@ -500,7 +500,7 @@ final class AppHubView extends PanelSurface {
     private void renderFavorites() {
         favoriteItems.removeAllViews();
         for (String id : prefs.actions("favorites")) {
-            LinearLayout cell = (LinearLayout) shortcut(id, label(id), AppLauncherStyle.RAIL_ICON, 8, () -> listener.action(id));
+            LinearLayout cell = (LinearLayout) shortcut(id, label(id), AppLauncherStyle.RAIL_ICON, 8, () -> launchApplication(id));
             cell.setMinimumHeight(dp(AppLauncherStyle.RAIL_CELL)); cell.setPadding(dp(AppLauncherStyle.RAIL_PADDING), dp(AppLauncherStyle.RAIL_PADDING), dp(AppLauncherStyle.RAIL_PADDING), dp(AppLauncherStyle.RAIL_PADDING));
             TextView label = (TextView) cell.getChildAt(1); label.setTextSize(AppLauncherStyle.RAIL_LABEL_SP); label.setIncludeFontPadding(false); label.setPadding(0, dp(AppLauncherStyle.RAIL_LABEL_GAP), 0, 0); favoriteItems.addView(cell);
         }
@@ -509,7 +509,7 @@ final class AppHubView extends PanelSurface {
     private int dp(float value) { return Ui.dp(getContext(), value); }
     private String sortLabel() { return AppLauncherModel.sortLabel(prefs.hubSort()); }
     private void showSort() {
-        grid.cancelInteraction(); InputPopupMenu menu = new InputPopupMenu(getContext(), sort); String[] values = {"manual", "name", "reverse", "recent"}, labels = {"手动布局 · 长按拖动", "名称升序", "名称降序", "系统最近任务优先"};
+        grid.cancelInteraction(); InputPopupMenu menu = new InputPopupMenu(getContext(), sort); String[] values = {"manual", "name", "reverse", "installed_newest", "installed_oldest", "used_most", "used_least", "last_used", "recent"}, labels = {"手动布局 · 长按拖动", "名称升序 A → Z", "名称降序 Z → A", "安装时间 · 新到旧", "安装时间 · 旧到新", "使用次数 · 多到少", "使用次数 · 少到多", "最近启动 · 最近的在前", "系统最近任务优先"};
         for (int i = 0; i < values.length; i++) { String value = values[i]; menu.add(labels[i]).setCheckable(true).setChecked(prefs.hubSort().equals(value)).setOnMenuItemClickListener(item -> { prefs.data.edit().putString("hub_sort", value).apply(); sort.setText(sortLabel()); filter(); return true; }); }
         InputSurface input = InputNavigation.parent(this, InputSurface.class);
         if (input != null && input.navigating()) { menu.show(); return; }
@@ -709,7 +709,7 @@ final class AppHubView extends PanelSurface {
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) { if (closing) return true; if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) { if (event.getAction() == android.view.KeyEvent.ACTION_UP) back(); return true; } return super.dispatchKeyEvent(event); }
     private void filter() {
         aliases = prefs.workspaceAliases(); String query = search.getText().toString().trim().toLowerCase(Locale.ROOT), order = prefs.hubSort();
-        List<AppCatalogCache.Entry> next = AppLauncherModel.select(cache.snapshot(), prefs.hubPins(), aliases, query, order, tasks, searchIndex);
+        List<AppCatalogCache.Entry> next = AppLauncherModel.select(cache.snapshot(), prefs.hubPins(), aliases, query, order, tasks, searchIndex, prefs.hubUsage());
         String status = catalogStatus(next.size()); if (!status.contentEquals(information.getText())) information.setText(status);
         grid.setContentDescription(status);
         grid.browsing(query.isEmpty());

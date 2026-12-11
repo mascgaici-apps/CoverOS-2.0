@@ -30,7 +30,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Process-wide installed-app metadata and bounded icons. Never stores usage or task history. */
 final class AppCatalogCache {
-    record Entry(String id, String label, String packageName, String searchKey) { }
+    record Entry(String id, String label, String packageName, String searchKey, long firstInstallTime) {
+        Entry(String id, String label, String packageName, String searchKey) { this(id, label, packageName, searchKey, 0L); }
+    }
     private record Snapshot(int generation, List<Entry> entries, Map<String, Entry> byId, Map<String, String> launchers) { }
     interface Listener { void catalogChanged(); void iconsChanged(Set<String> ids); }
     static final int ICON_BYTES = 4 * 1024 * 1024, ICON_SIZE = 96;
@@ -91,7 +93,7 @@ final class AppCatalogCache {
             for (int attempt = 0; attempt < 3; attempt++) {
                 if (ready()) return snapshot.entries;
                 int requested = generation; scans++;
-                Map<String, Entry> found = new LinkedHashMap<>();
+                Map<String, Entry> found = new LinkedHashMap<>(); Map<String, Long> installTimes = new HashMap<>();
                 for (ResolveInfo info : context.getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
                     // The resolver applies runtime enabled overrides. ActivityInfo.enabled can
                     // still be the manifest default for an alias enabled by the user.
@@ -100,7 +102,9 @@ final class AppCatalogCache {
                     if (found.containsKey(id)) continue;
                     String label; labelReads++;
                     try { label = info.loadLabel(context.getPackageManager()).toString(); } catch (RuntimeException e) { label = info.activityInfo.packageName; }
-                    found.put(id, new Entry(id, label, info.activityInfo.packageName, label.toLowerCase(Locale.ROOT)));
+                    String packageName = info.activityInfo.packageName; Long installed = installTimes.get(packageName);
+                    if (installed == null) { try { installed = context.getPackageManager().getPackageInfo(packageName, 0).firstInstallTime; } catch (android.content.pm.PackageManager.NameNotFoundException ignored) { installed = 0L; } installTimes.put(packageName, installed); }
+                    found.put(id, new Entry(id, label, packageName, label.toLowerCase(Locale.ROOT), installed));
                     if (found.size() == 1000) break;
                 }
                 List<Entry> entries = new ArrayList<>(found.values()); Collator order = Collator.getInstance(context.getResources().getConfiguration().getLocales().get(0));

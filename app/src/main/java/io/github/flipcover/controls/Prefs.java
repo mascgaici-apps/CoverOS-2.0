@@ -7,7 +7,9 @@ import org.json.JSONObject;
 import org.json.JSONException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class Prefs {
     static final String[] STATUS_ITEMS = {"time", "wifi", "battery", "notifications", "alarm", "speed", "cellular"};
@@ -132,6 +134,21 @@ public final class Prefs {
         catch (JSONException e) { throw new IllegalArgumentException(e); }
     }
     public String hubSort() { String value = data.getString("hub_sort", BuildConfig.DEFAULTS_LAUNCHER_SORT); return validHubSort(value) ? value : BuildConfig.DEFAULTS_LAUNCHER_SORT; }
+    Map<String, AppLauncherModel.Usage> hubUsage() {
+        Map<String, AppLauncherModel.Usage> result = new HashMap<>();
+        try { JSONObject stored = new JSONObject(data.getString("hub_app_usage", "{}")); java.util.Iterator<String> keys = stored.keys(); while (keys.hasNext()) { String id = keys.next(); JSONObject item = stored.optJSONObject(id); if (item != null) result.put(id, new AppLauncherModel.Usage(Math.max(0L, item.optLong("count", 0L)), Math.max(0L, item.optLong("last", 0L)))); } } catch (JSONException ignored) { }
+        return Map.copyOf(result);
+    }
+    void recordHubLaunch(String id) {
+        if (id == null || !id.startsWith("app:")) return;
+        JSONObject usage; try { usage = new JSONObject(data.getString("hub_app_usage", "{}")); } catch (JSONException error) { usage = new JSONObject(); }
+        JSONObject previous = usage.optJSONObject(id); long count = previous == null ? 0L : Math.max(0L, previous.optLong("count", 0L));
+        try {
+            usage.put(id, new JSONObject().put("count", Math.min(1_000_000_000L, count + 1L)).put("last", System.currentTimeMillis()));
+            while (usage.length() > 1000) { String oldest = null; long oldestTime = Long.MAX_VALUE; java.util.Iterator<String> keys = usage.keys(); while (keys.hasNext()) { String key = keys.next(); JSONObject item = usage.optJSONObject(key); long last = item == null ? 0L : item.optLong("last", 0L); if (last < oldestTime) { oldestTime = last; oldest = key; } } if (oldest == null) break; usage.remove(oldest); }
+            data.edit().putString("hub_app_usage", usage.toString()).apply();
+        } catch (JSONException ignored) { }
+    }
     int launcherPage() {
         int boot = android.provider.Settings.Global.getInt(resolver, android.provider.Settings.Global.BOOT_COUNT, -1);
         return boot >= 0 && data.getInt("launcher_page_boot", -1) == boot ? Math.max(0, data.getInt("launcher_page", 0)) : 0;
@@ -142,7 +159,7 @@ public final class Prefs {
         if (boot < 0 || data.getInt("launcher_page_boot", -1) == boot && data.getInt("launcher_page", 0) == page) return;
         data.edit().putInt("launcher_page_boot", boot).putInt("launcher_page", page).apply();
     }
-    static boolean validHubSort(String value) { return java.util.Set.of("manual", "name", "reverse", "recent").contains(value); }
+    static boolean validHubSort(String value) { return java.util.Set.of("manual", "name", "reverse", "recent", "installed_newest", "installed_oldest", "used_most", "used_least", "last_used").contains(value); }
     int launcherGridColumns() { return Math.max(3, Math.min(6, data.getInt("launcher_grid_columns", 6))); }
     int launcherGridRows() { return Math.max(3, Math.min(6, data.getInt("launcher_grid_rows", 3))); }
     void launcherGrid(int columns, int rows) { data.edit().putInt("launcher_grid_columns", Math.max(3, Math.min(6, columns))).putInt("launcher_grid_rows", Math.max(3, Math.min(6, rows))).apply(); }
