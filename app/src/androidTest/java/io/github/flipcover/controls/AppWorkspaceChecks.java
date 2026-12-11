@@ -152,6 +152,18 @@ final class AppWorkspaceChecks {
             require(before.equals(prefs.workspace()), "drag preview does not persist intermediate positions");
             touch(MotionEvent.ACTION_UP, insertionX, y(destination)); require(prefs.workspace().slot(first) == destination, "cross-page edge release commits the insertion preview cell without requesting a merge");
             require(launches == 3 && grid.page() == 1 && !grid.dragging(), "drop neither launches nor returns to page zero"); frame("workspace-after-drop");
+            // Verify the reverse edge independently: dragging to the left edge must return
+            // to the previous page and commit the cell under the finger there.
+            lift(first);
+            touch(MotionEvent.ACTION_MOVE, 2, y(destination));
+            deadline = SystemClock.elapsedRealtime() + 1000;
+            while (grid.page() == 1 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20);
+            test.waitForIdleSync();
+            require(grid.page() == 0, "holding at the left edge returns to the previous page; page=" + grid.page() + " " + diagnostics());
+            touch(MotionEvent.ACTION_MOVE, x(0), y(0));
+            touch(MotionEvent.ACTION_UP, x(0), y(0));
+            require(prefs.workspace().slot(first) == 0 && !grid.dragging(), "cross-page left-edge release commits the first cell on the previous page");
+            main(() -> grid.settlePage(1, false));
             before = prefs.workspace(); lift(first); touch(MotionEvent.ACTION_MOVE, x(destination + 1), y(destination + 1)); touch(MotionEvent.ACTION_CANCEL, x(destination + 1), y(destination + 1));
             require(before.equals(prefs.workspace()) && !grid.dragging(), "cancel restores the committed layout");
             lift(first); int bindings = grid.bindingGeneration(); main(() -> grid.getAdapter().notifyDataSetChanged());
