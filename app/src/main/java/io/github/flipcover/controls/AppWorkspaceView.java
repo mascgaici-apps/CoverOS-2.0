@@ -119,7 +119,8 @@ final class AppWorkspaceView extends ViewGroup {
     private void rememberPage() { if (browsing && !restoringPage && !dragging() && adapter.getCount() > 0) { if (manual) manualSlot = page * capacity(); prefs.launcherPage(page); } }
     void mode(boolean value) {
         if (manual == value) return; cancelInteraction();
-        // manualSlot is maintained while browsing, before a search projection can reset page to zero.
+        // Capture the last browsed manual page before the search projection changes browsing mode.
+        if (manual && browsing) manualSlot = page * capacity();
         manual = value; pendingSlot = value ? manualSlot : 0; dirty = true;
     }
     void refresh() {
