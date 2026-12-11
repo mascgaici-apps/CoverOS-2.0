@@ -10,7 +10,7 @@
 
 普通应用入口共用 `AppLauncher.applicationIntent`，使用 Android 标准的 MAIN/LAUNCHER 与 NEW_TASK、RESET_TASK_IF_NEEDED；不设置 MULTIPLE_TASK、CLEAR_TASK 或 CLEAR_TOP。已有任务按应用自身声明恢复原页面，没有任务才创建。浮窗、原生卡片及设置页在服务未运行时的应用入口保持相同语义，仍显式指定所选外屏，系统拒绝时不回退主屏。最近任务入口继续按具体任务身份恢复。
 
-服务运行时，原生卡片普通应用（网格、文件夹、固定项、侧栏）通过显式广播 PendingIntent 进入非导出的 `LauncherWidgetProvider`，由 `LauncherWidgetBridge` 直接调用 `CoverService.launchApp`，不创建中转 Activity；目标应用仍受三星外屏启动策略约束。固定点击不可变；集合模板可变但组件显式，fill-in 应用仍须属于当前侧栏。服务连接和销毁后刷新既有卡片，切换对应 PendingIntent 类型。服务未运行时保留直接用户点击的 Activity 入口，使用应用 Context 识别目标后调用共享 `AppLauncher`；已发出的陈旧广播只尝试共享标准启动，不额外创建中转 Activity。两宿主均由公共服务解析所选屏，不接受卡片预先解析的目标。
+服务运行时，原生卡片普通应用（网格、文件夹、固定项、侧栏）通过显式广播 PendingIntent 进入非导出的 `LauncherWidgetProvider`，由 `LauncherWidgetBridge` 直接调用 `CoverService.launchApp`，不创建中转 Activity；目标应用仍受三星外屏启动策略约束。固定点击不可变；集合模板可变但组件显式，fill-in 应用仍须属于当前侧栏。服务连接、解绑和销毁时刷新既有卡片并切换 PendingIntent 类型；`CoverService.onUnbind` 必须立即清除当前静态实例，防止已解绑对象截获点击。服务未运行时保留直接用户点击的 Activity 入口，使用应用 Context 识别目标后调用共享 `AppLauncher`；解绑前发出的陈旧广播也必须在服务不可用时回退共享标准启动，不额外创建第二套启动逻辑。两宿主均由公共服务解析所选屏，不接受卡片预先解析的目标。
 
 不主动请求解锁、不设置锁屏上显示、强制亮屏或绕过系统安全的标记。普通显式应用启动只检查应用组件、有效所选副屏和本次请求仍存活；屏幕电源、Keyguard和认证状态仅作诊断。原生广播通过实例身份、显示会话及每卡片可见事件代数取消方向迟到回调；明确hidden事件即使之前未记录visible也必须取消该卡片的请求，不因另一卡片隐藏而取消本卡片。息屏、删除、目标会话更换同样失效；浮窗保留其请求代数。最近任务与侧栏系统动作保持既有保护。Java startActivity无异常返回不等于三星真正显示了目标应用，诊断只能写returned/visibility=unconfirmed，不声明已打开。
 

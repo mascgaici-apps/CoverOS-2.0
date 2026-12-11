@@ -11,10 +11,12 @@ import android.graphics.RectF;
 import android.os.SystemClock;
 import android.os.Bundle;
 import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.BaseAdapter;
+import android.widget.OverScroller;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -54,6 +56,10 @@ final class AppWorkspaceView extends ViewGroup {
     private View shadow;
     private float dragX, dragY, offset, shadowScale = 1.10f;
     private ValueAnimator pager, landing;
+    private final OverScroller fling;
+    private int flingOriginPage;
+    private float flingOriginOffset;
+    private final Runnable flingFrame = this::advanceFling;
     private LauncherForce launcherForce;
     private Runnable forceWake;
     void launcherForce(LauncherForce force, Runnable wake) { launcherForce = force; forceWake = wake; }
@@ -63,7 +69,7 @@ final class AppWorkspaceView extends ViewGroup {
     AppWorkspaceView(Context context, Prefs prefs, CellAdapter adapter, Listener listener) {
         super(context); this.prefs = prefs; this.adapter = adapter; this.listener = listener; saved = prefs.workspace(); compact = prefs.workspaceCompact(); columns = prefs.launcherGridColumns(); rows = prefs.launcherGridRows();
         setTag("hub-grid"); setClipChildren(true); setWillNotDraw(false); setFocusable(true); setHapticFeedbackEnabled(prefs.haptics());
-        gestures = new AppDragController(this); adapter.registerDataSetObserver(observer);
+        gestures = new AppDragController(this); fling = new OverScroller(context); adapter.registerDataSetObserver(observer);
     }
     int dp(float value) { return Ui.dp(getContext(), value); }
     BaseAdapter getAdapter() { return adapter; }
@@ -232,14 +238,16 @@ final class AppWorkspaceView extends ViewGroup {
             AppLauncherStyle.drawPageDots(canvas, getWidth(), dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT), page, dragging() ? dragPageCount() : pageCount(), getResources().getDisplayMetrics().density, paint); canvas.restoreToCount(checkpoint); }
         if (!mergeMessage.isEmpty()) { paint.setColor(Ui.TEXT); paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(dp(10)); canvas.drawText(mergeMessage, getWidth() / 2f, gridHeight() - dp(3), paint); paint.setTextAlign(Paint.Align.LEFT); }
     }
-    String hit(float x, float y) {
-        if (x < 0 || x >= getWidth() || y < 0 || y >= gridHeight()) return null;
-        // Hit testing follows the translated content coordinate while the finger scrolls.
+    int slotAt(float x, float y) {
+        if (x < 0 || x >= getWidth() || y < 0 || y >= gridHeight()) return -1;
+        // Both taps and drag previews use the same translated content coordinate.
         int contentRow = (int) Math.floor((y - offset) / Math.max(1, rowHeight()));
         int slot = page * capacity() + Math.min(columns - 1, (int) x / columnWidth()) + contentRow * columns;
-        if (slot < 0 || slot >= AppWorkspaceLayout.MAX_SLOTS) return null;
-        return displayed.at(slot);
+        return slot < 0 || slot >= AppWorkspaceLayout.MAX_SLOTS ? -1 : slot;
     }
+    String hit(float x, float y) { int slot = slotAt(x, y); return slot < 0 ? null : displayed.at(slot); }
+    int targetSlot() { return target; }
+    boolean flingActive() { return !fling.isFinished(); }
     void launch(String id) { if (!dragging() && (indices.containsKey(id) || saved.folder(id) != null)) listener.launch(id); }
     void pressed(String id, boolean value) { View cell = cells.get(id); if (cell != null) cell.setPressed(value); }
     void menu(String id) { View anchor = cells.get(id); listener.menu(anchor == null ? this : anchor, id); }
@@ -269,7 +277,7 @@ final class AppWorkspaceView extends ViewGroup {
         if (dockDrop) { clearMerge(); target = -1; preview = displayed; dirty = true; requestLayout(); invalidate(); return; }
         if (dockOnly) { target = -1; preview = displayed; invalidate(); return; }
         if (mergeAt(x, y)) { invalidate(); return; }
-        int next = x < 0 || x >= getWidth() || y < 0 || y >= gridHeight() ? -1 : page * capacity() + Math.min(columns - 1, (int) x / columnWidth()) + Math.min(rows - 1, (int) y / rowHeight()) * columns;
+        int next = slotAt(x, y);
         if (next >= AppWorkspaceLayout.MAX_SLOTS) next = -1;
         if (next != target) { target = next; preview = next < 0 ? displayed : displayed.parent(dragged) == null ? displayed.move(dragged, next, compact) : displayed.extract(dragged, next); dirty = true; requestLayout(); }
         invalidate();
@@ -348,11 +356,30 @@ final class AppWorkspaceView extends ViewGroup {
         float position = page - offset / Math.max(1, gridHeight());
         return fling ? speed < 0 ? (int) Math.floor(position) + 1 : (int) Math.ceil(position) - 1 : Math.round(position);
     }
-    float freezePaging() { if (pager != null) { pager.cancel(); pager = null; } return offset; }
+    float freezePaging() { cancelFling(); if (pager != null) { pager.cancel(); pager = null; } return offset; }
     float visualX() { return launcherForce == null ? 0 : launcherForce.x[LauncherForce.GRID] * getResources().getDisplayMetrics().density; }
     float visualY() { return offset + (launcherForce == null ? 0 : launcherForce.y[LauncherForce.GRID] * getResources().getDisplayMetrics().density); }
     View folderSource(String id) { return cells.get(id); }
-    void stopPaging() { if (pager != null) { pager.cancel(); pager = null; } offset = 0; }
+    private void cancelFling() { removeCallbacks(flingFrame); if (!fling.isFinished()) fling.abortAnimation(); }
+    private void advanceFling() {
+        if (disposed || !isAttachedToWindow()) { cancelFling(); return; }
+        if (fling.computeScrollOffset()) {
+            pageOffset(flingOriginPage, flingOriginOffset, fling.getCurrY() - flingOriginOffset);
+            postOnAnimation(flingFrame);
+        } else pageOffset(flingOriginPage, flingOriginOffset, fling.getFinalY() - flingOriginOffset);
+    }
+    void flingPaging(float velocityY) {
+        cancelFling();
+        if (Math.abs(velocityY) < ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity()) return;
+        if (pager != null) { pager.cancel(); pager = null; }
+        flingOriginPage = page; flingOriginOffset = offset;
+        int height = Math.max(1, gridHeight());
+        int minimum = -(scrollPageCount() - 1 - flingOriginPage) * height;
+        int maximum = flingOriginPage * height;
+        fling.fling(0, Math.round(flingOriginOffset), 0, Math.round(velocityY), 0, 0, minimum, maximum);
+        if (fling.computeScrollOffset()) postOnAnimation(flingFrame);
+    }
+    void stopPaging() { cancelFling(); if (pager != null) { pager.cancel(); pager = null; } offset = 0; }
     void settlePage(int requested, boolean animate) {
         int next = Math.max(0, Math.min(requested, (dragging() ? dragPageCount() : scrollPageCount()) - 1));
         float from = offset + (next - page) * gridHeight(); stopPaging(); page = next; dirty = true; requestLayout();

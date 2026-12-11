@@ -1,6 +1,5 @@
 package io.github.flipcover.controls;
 
-import android.app.KeyguardManager;
 import android.os.SystemClock;
 import android.view.Display;
 import android.view.OrientationEventListener;
@@ -58,13 +57,13 @@ final class CoverRotation {
     boolean valid() {
         if (!active()) return false;
         Display selected = Displays.selected(owner, owner.prefs);
-        return owner.prefs.enabled() && selected != null && selected.getDisplayId() == displayId && selected.getState() == Display.STATE_ON && !owner.getSystemService(KeyguardManager.class).isKeyguardLocked();
+        return owner.prefs.enabled() && selected != null && selected.getDisplayId() == displayId && selected.getState() == Display.STATE_ON;
     }
     void checkActive() {
         if (!enabled) return;
         Display selected = Displays.selected(owner, owner.prefs);
         if (CoverService.instance != owner || !owner.prefs.enabled() || selected == null || selected.getDisplayId() != displayId) { stop(); return; }
-        if (selected.getState() != Display.STATE_ON || owner.getSystemService(KeyguardManager.class).isKeyguardLocked()) { suspend(); return; }
+        if (selected.getState() != Display.STATE_ON) { suspend(); return; }
         // Resume the user's mode with its original posture calibration, using fresh sensor input.
         if (suspended) { suspended = false; listen(); }
     }

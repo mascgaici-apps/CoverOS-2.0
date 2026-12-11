@@ -31,6 +31,13 @@ public class LauncherForceTest {
         for (int frame = 0; frame < 120; frame++) { force.sidebar(180); assertFalse(force.advance(1f / 60)); assertEquals(catalog, force.y[LauncherForce.CATALOG], .005f); }
         force.release(); rest(force, 1f / 60); assertEquals(0, force.y[LauncherForce.CATALOG], 0);
     }
+    @Test public void verticalWorkspacePagingDoesNotApplyHorizontalImpulse() {
+        LauncherForce force = new LauncherForce(); force.page(-120);
+        assertEquals(0, force.vx[LauncherForce.GRID], 0);
+        assertEquals(0, force.vx[LauncherForce.DOCK], 0);
+        assertTrue(force.vy[LauncherForce.GRID] > 0);
+        assertTrue(force.vy[LauncherForce.DOCK] < 0);
+    }
     @Test public void crossingVelocityAxesCannotFlipTheStretch() {
         LauncherForce force = new LauncherForce(); force.vx[LauncherForce.GRID] = 100; force.vy[LauncherForce.GRID] = 99; float x = force.scaleX(LauncherForce.GRID), y = force.scaleY(LauncherForce.GRID);
         force.vy[LauncherForce.GRID] = 101; assertEquals(x, force.scaleX(LauncherForce.GRID), .002f); assertEquals(y, force.scaleY(LauncherForce.GRID), .002f);

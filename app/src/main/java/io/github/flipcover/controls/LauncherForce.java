@@ -10,7 +10,7 @@ final class LauncherForce {
     private final float[] ax = new float[COUNT], ay = new float[COUNT];
     void impulse(int node, float dx, float dy) { vx[node] += clamp(dx, -280, 280) / MASS[node]; vy[node] += clamp(dy, -280, 280) / MASS[node]; }
     void scene(float dx, float dy) { impulse(GRID, -dx * 3, -dy * 3); impulse(DOCK, -dx, -dy); impulse(BACKGROUND, dx * .4f, dy * .4f); }
-    void page(float delta) { impulse(GRID, -delta * 3, 0); impulse(DOCK, delta * .4f, 0); impulse(BACKGROUND, delta * .15f, 0); }
+    void page(float delta) { impulse(GRID, 0, -delta * 3); impulse(DOCK, 0, delta * .4f); impulse(BACKGROUND, 0, delta * .15f); }
     void sidebar(float pull) { ty[SIDEBAR] = rubber(pull, 8); ty[SETTING] = -ty[SIDEBAR] * .25f; }
     void release() { for (int i = 0; i < COUNT; i++) tx[i] = ty[i] = 0; }
     void reset() { for (int i = 0; i < COUNT; i++) x[i] = y[i] = vx[i] = vy[i] = tx[i] = ty[i] = 0; }

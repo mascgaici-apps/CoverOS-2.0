@@ -42,7 +42,7 @@ final class AppWorkspaceChecks {
     }
     private void touch(int action, float x, float y) {
         if (action == MotionEvent.ACTION_DOWN) down = SystemClock.uptimeMillis();
-        main(() -> { MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0); grid.dispatchTouchEvent(event); event.recycle(); });
+        main(() -> { MotionEvent event = MotionEvent.obtain(down, down, action, x, y, 0); grid.dispatchTouchEvent(event); event.recycle(); });
     }
     private float x(int slot) { return ((slot % grid.capacity()) % grid.getNumColumns() + .5f) * (grid.getWidth() / grid.getNumColumns()); }
     private float y(int slot) { return ((slot % grid.capacity()) / grid.getNumColumns() + .5f) * (grid.gridHeight() / (grid.capacity() / grid.getNumColumns())); }
@@ -121,6 +121,7 @@ final class AppWorkspaceChecks {
             mount(null); String first = apps.get(0).id(), second = apps.get(1).id(), third = apps.get(2).id();
             require(grid.getChildCount() > 0 && grid.getNumColumns() >= 3, "paged grid mounts native cells at cover width");
             require(grid.getChildCount() <= grid.capacity() * 3, "only three pages can be mounted"); frame("workspace-initial");
+            main(() -> grid.flingPaging(-4200)); require(grid.flingActive(), "an upward app-grid swipe can start inertial scrolling"); main(() -> grid.settlePage(0, false));
             int start = grid.layoutSnapshot().slot(first); touch(MotionEvent.ACTION_DOWN, x(start), y(start)); touch(MotionEvent.ACTION_UP, x(start), y(start)); require(launches == 1, "tap launches once");
             require(grid.pageCount() >= 3, "sparse fixture provides at least three scroll regions");
             float swipeX = grid.getWidth() / 2f, swipeStart = grid.gridHeight() * .8f, swipeEnd = grid.gridHeight() * .1f;
@@ -140,6 +141,9 @@ final class AppWorkspaceChecks {
             touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
             require(launches == 3, "application remains launchable after scrolling through empty pages and returning");
             main(() -> grid.settlePage(0, false));
+            main(() -> { grid.beginDrag(first, x(0), y(0)); grid.pageOffset(0, 0, -grid.gridHeight() * .35f); grid.dragTo(x(2), y(2)); });
+            require(grid.targetSlot() == grid.slotAt(x(2), y(2)), "drag preview uses the same scroll-adjusted row as tap hit testing");
+            main(() -> { grid.endDrag(false, 0); grid.settlePage(0, false); });
             AppWorkspaceLayout before = prefs.workspace(); lift(first);
             touch(MotionEvent.ACTION_MOVE, grid.getWidth() - 2, y(start));
             long deadline = SystemClock.elapsedRealtime() + 1000; while (grid.page() == 0 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20); test.waitForIdleSync();

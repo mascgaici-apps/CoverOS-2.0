@@ -3,6 +3,7 @@ package io.github.flipcover.controls;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
+import android.view.VelocityTracker;
 
 /** Owns a single touch sequence, including delayed lift and edge paging. */
 final class AppDragController {
@@ -12,6 +13,7 @@ final class AppDragController {
     private int originPage, edge;
     private String pressed;
     private boolean held, moved, paging, blocked;
+    private VelocityTracker velocity;
     private final Runnable lift = this::lift;
     private void lift() {
         if (blocked || paging || !host.isAttachedToWindow()) return;
@@ -37,12 +39,14 @@ final class AppDragController {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             cancel(); startOffset = host.freezePaging(); originPage = host.page(); downX = x = event.getX(); downY = y = event.getY();
+            velocity = VelocityTracker.obtain(); velocity.addMovement(event);
             blocked = false; pressed = host.hit(x, y); host.pressed(pressed, true);
             host.getParent().requestDisallowInterceptTouchEvent(true);
             host.postDelayed(lift, ViewConfiguration.getLongPressTimeout());
         }
+        else if (velocity != null) velocity.addMovement(event);
         if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL) { cancel(); host.interactionEnded(); return true; }
-        if (blocked) return true;
+        if (blocked) { if (action == MotionEvent.ACTION_UP) recycleVelocity(); return true; }
         x = event.getX(); y = event.getY(); float dx = x - downX, dy = y - downY;
         if (action == MotionEvent.ACTION_MOVE) {
             if (held) {
@@ -61,9 +65,9 @@ final class AppDragController {
         } else if (action == MotionEvent.ACTION_UP) {
             host.pressed(pressed, false);
             host.removeCallbacks(lift); host.removeCallbacks(turn); edge = 0;
-            // Preserve the exact finger-tracked offset. No whole-screen snapping or fling.
+            // Preserve the finger-tracked offset, then continue with bounded inertial deceleration.
             if (paging) {
-                // Continuous movement was applied on every MOVE.
+                if (velocity != null) { velocity.computeCurrentVelocity(1000, ViewConfiguration.get(host.getContext()).getScaledMaximumFlingVelocity()); host.flingPaging(velocity.getYVelocity()); }
             } else if (held) {
                 String id = pressed;
                 if (host.dragging() && moved) host.dragTo(x, y);
@@ -71,12 +75,13 @@ final class AppDragController {
                 if (!moved && id != null) host.menu(id);
             } else if (pressed != null && pressed.equals(host.hit(x, y))) host.launch(pressed);
             else if (y >= host.gridHeight()) host.indicatorTap(x);
-            held = moved = paging = false; pressed = null; startOffset = 0; host.interactionEnded();
+            held = moved = paging = false; pressed = null; startOffset = 0; recycleVelocity(); host.interactionEnded();
         }
         return true;
     }
+    private void recycleVelocity() { if (velocity != null) { velocity.recycle(); velocity = null; } }
     void cancel() {
-        host.pressed(pressed, false);
+        recycleVelocity(); host.pressed(pressed, false);
         host.removeCallbacks(lift); host.removeCallbacks(turn); edge = 0;
         if (host.dragging()) host.endDrag(false, originPage);
         startOffset = 0;

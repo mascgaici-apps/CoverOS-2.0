@@ -60,9 +60,9 @@ final class RotationLifecycleChecks {
         ImageReader surface = ImageReader.newInstance(748, 720, android.graphics.PixelFormat.RGBA_8888, 2);
         VirtualDisplay target = context.getSystemService(DisplayManager.class).createVirtualDisplay("rotation-lifecycle-test", 748, 720, 340, surface.getSurface(), 0);
         CoverService[] service = {null}; CoverRotation[] mode = {null}; Sensors sensor = new Sensors(context);
-        AtomicInteger serviceLookups = new AtomicInteger();
+        AtomicInteger serviceLookups = new AtomicInteger(), keyguardLookups = new AtomicInteger();
         ContextWrapper counted = new ContextWrapper(context) {
-            @Override public Object getSystemService(String name) { if (name.equals(Context.DISPLAY_SERVICE) || name.equals(Context.KEYGUARD_SERVICE)) serviceLookups.incrementAndGet(); return super.getSystemService(name); }
+            @Override public Object getSystemService(String name) { if (name.equals(Context.DISPLAY_SERVICE) || name.equals(Context.KEYGUARD_SERVICE)) serviceLookups.incrementAndGet(); if (name.equals(Context.KEYGUARD_SERVICE)) keyguardLookups.incrementAndGet(); return super.getSystemService(name); }
         };
         AtomicInteger commands = new AtomicInteger(); CountDownLatch release = new CountDownLatch(1), rapidRelease = new CountDownLatch(1);
         try {
@@ -107,7 +107,8 @@ final class RotationLifecycleChecks {
                 serviceLookups.set(0);
                 for (int angle = 70; angle < 90; angle++) orientation(rotation, angle);
                 require(serviceLookups.get() == 0, "twenty direction updates do not rediscover displays or query keyguard");
-                require(rotation.valid() && serviceLookups.get() > 0, "command safety validation still resolves the selected display and keyguard");
+                require(rotation.valid() && serviceLookups.get() > 0, "command safety validation still resolves the selected display");
+                require(keyguardLookups.get() == 0, "lockscreen state does not veto rotation on an awake selected cover display");
                 service[0].main.removeCallbacks(apply); service[0].main.removeCallbacks(sample);
                 sensor.current.emit(80); Sensors.Sensor old = sensor.current;
                 rotation.suspend(); rotation.checkActive();

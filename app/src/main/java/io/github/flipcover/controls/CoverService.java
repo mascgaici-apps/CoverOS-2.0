@@ -543,7 +543,15 @@ public final class CoverService extends AccessibilityService implements DisplayM
         } catch (RuntimeException ignored) { statusApplication(null); launcherHostFocused = false; launcherVisibilityChanged(); }
         finally { foregroundEvents.clear(); }
     }
-    @Override public boolean onUnbind(Intent intent) { closeForegroundQuery(); return super.onUnbind(intent); }
+    @Override public boolean onUnbind(Intent intent) {
+        closeForegroundQuery();
+        // Clear the service route as soon as Android unbinds accessibility. Existing
+        // widget PendingIntents can then fall back to the standalone app launcher.
+        if (automaticRotation != null) automaticRotation.stop();
+        if (instance == this) { instance = null; setStatus("无障碍服务已断开"); }
+        try { CoverApp.launcherWidgets(this).refresh(); } catch (RuntimeException error) { android.util.Log.w("LauncherWidget", "Unable to refresh after accessibility unbind", error); }
+        return super.onUnbind(intent);
+    }
     @Override public void onInterrupt() {
         // This interrupts spoken/haptic feedback, not the service or its persistent windows.
     }
@@ -2453,7 +2461,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         stopAutomaticRotation();
         main.removeCallbacks(restoreFromLauncherCard); pendingLauncherDisplay = -1;
         if (systemControlGuard != null) systemControlGuard.close();
-        instance = null; setStatus("无障碍服务已断开"); main.removeCallbacksAndMessages(null); removeWindows();
+        if (instance == this) { instance = null; setStatus("无障碍服务已断开"); } main.removeCallbacksAndMessages(null); removeWindows();
         resetStatusApplication(); windowPackages.clear(); dockVisibility.reset();
         CoverApp.bridge(this).removeObserver(bridgeChanged);
         if (prefs != null) prefs.data.unregisterOnSharedPreferenceChangeListener(preferenceListener);
