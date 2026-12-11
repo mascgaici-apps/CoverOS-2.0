@@ -175,7 +175,7 @@ final class AppWorkspaceChecks {
             main(() -> { EditText search = hub.findViewWithTag("hub-search"); search.setText("__missing_workspace_app__"); });
             require(grid.getCount() == 0 && !grid.editable(), "search is a separate read-only result projection");
             mount(hub.workspaceState()); require(((EditText) hub.findViewWithTag("hub-search")).getText().toString().equals("__missing_workspace_app__"), "window reconstruction restores the search query");
-            main(() -> ((EditText) hub.findViewWithTag("hub-search")).setText("")); require(grid.page() == 1 && before.equals(prefs.workspace()), "clearing search restores manual page and cells");
+            main(() -> ((EditText) hub.findViewWithTag("hub-search")).setText("")); test.waitForIdleSync(); require(grid.page() == 1 && before.equals(prefs.workspace()), "clearing search restores manual page and cells; page=" + grid.page() + " savedPage=" + prefs.launcherPage() + " layoutUnchanged=" + before.equals(prefs.workspace()));
             AppHubView.WorkspaceState state = hub.workspaceState(); mount(state); require(grid.page() == 1 && before.equals(prefs.workspace()), "reconstructed workspace restores its logical page anchor");
             lift(first); main(() -> { FrameLayout.LayoutParams parameters = (FrameLayout.LayoutParams) hub.getLayoutParams(); parameters.width = Ui.dp(activity, 210); hub.setLayoutParams(parameters); });
             touch(MotionEvent.ACTION_MOVE, grid.getWidth() - 2, y(destination)); touch(MotionEvent.ACTION_UP, grid.getWidth() - 2, y(destination));
