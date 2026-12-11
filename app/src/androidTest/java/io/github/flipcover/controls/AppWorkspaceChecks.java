@@ -121,7 +121,7 @@ final class AppWorkspaceChecks {
             mount(null); String first = apps.get(0).id(), second = apps.get(1).id(), third = apps.get(2).id();
             require(grid.getChildCount() > 0 && grid.getNumColumns() >= 3, "paged grid mounts native cells at cover width");
             require(grid.getChildCount() <= grid.capacity() * 3, "only three pages can be mounted"); frame("workspace-initial");
-            main(() -> grid.flingPaging(-4200)); require(grid.flingActive(), "an upward app-grid swipe can start inertial scrolling"); main(() -> grid.settlePage(0, false));
+            boolean[] flingStarted = {false}; main(() -> { grid.flingPaging(-4200); flingStarted[0] = grid.flingActive(); grid.stopPaging(); }); require(flingStarted[0], "an upward app-grid swipe can start inertial scrolling");
             int start = grid.layoutSnapshot().slot(first); touch(MotionEvent.ACTION_DOWN, x(start), y(start)); touch(MotionEvent.ACTION_UP, x(start), y(start)); require(launches == 1, "tap launches once");
             require(grid.pageCount() >= 3, "sparse fixture provides at least three scroll regions");
             float swipeX = grid.getWidth() / 2f, swipeStart = grid.gridHeight() * .8f, swipeEnd = grid.gridHeight() * .1f;
