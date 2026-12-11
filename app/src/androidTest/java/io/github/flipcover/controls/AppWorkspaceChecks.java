@@ -133,12 +133,19 @@ final class AppWorkspaceChecks {
             require(launches == 2, "application icons remain launchable after two continuous vertical swipes; " + diagnostics());
             // The workspace remains scrollable after the last occupied page. Empty slots must
             // never resolve to an app, and reversing the gesture must restore hit testing.
-            for (int i = 0; i < 4; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart); touch(MotionEvent.ACTION_MOVE, swipeX, swipeEnd); touch(MotionEvent.ACTION_UP, swipeX, swipeEnd); }
-            require(grid.page() > grid.pageCount() - 1, "workspace continues scrolling into empty pages after the final app page");
+            StringBuilder scrollTrace = new StringBuilder();
+            for (int i = 0; i < 4; i++) {
+                touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart); touch(MotionEvent.ACTION_MOVE, swipeX, swipeEnd); touch(MotionEvent.ACTION_UP, swipeX, swipeEnd);
+                scrollTrace.append(" up").append(i + 1).append("={page=").append(grid.page()).append(",offset=").append(workspaceOffset()).append(",slot=").append(grid.slotAt(thirdX, thirdY)).append(",hit=").append(grid.hit(thirdX, thirdY)).append("}");
+            }
+            require(grid.page() > grid.pageCount() - 1, "workspace continues scrolling into empty pages after the final app page; " + scrollTrace);
             require(grid.canTurn(1, false), "keyboard and accessibility paging can continue through the bounded empty workspace region");
             require(grid.hit(thirdX, thirdY) == null, "empty workspace pages never hit an application");
-            for (int i = 0; i < 4; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeEnd); touch(MotionEvent.ACTION_MOVE, swipeX, swipeStart); touch(MotionEvent.ACTION_UP, swipeX, swipeStart); }
-            require(third.equals(grid.hit(thirdX, thirdY)), "scrolling back from empty space restores the original application hit target; page=" + grid.page() + " slot=" + grid.slotAt(thirdX, thirdY) + " expected=" + fixtureSlots.get(third) + " offset=" + workspaceOffset() + " hit=" + grid.hit(thirdX, thirdY) + " y=" + thirdY + " height=" + grid.gridHeight());
+            for (int i = 0; i < 4; i++) {
+                touch(MotionEvent.ACTION_DOWN, swipeX, swipeEnd); touch(MotionEvent.ACTION_MOVE, swipeX, swipeStart); touch(MotionEvent.ACTION_UP, swipeX, swipeStart);
+                scrollTrace.append(" down").append(i + 1).append("={page=").append(grid.page()).append(",offset=").append(workspaceOffset()).append(",slot=").append(grid.slotAt(thirdX, thirdY)).append(",hit=").append(grid.hit(thirdX, thirdY)).append("}");
+            }
+            require(third.equals(grid.hit(thirdX, thirdY)), "scrolling back from empty space restores the original application hit target; " + scrollTrace + " finalPage=" + grid.page() + " finalSlot=" + grid.slotAt(thirdX, thirdY) + " expected=" + fixtureSlots.get(third) + " offset=" + workspaceOffset() + " hit=" + grid.hit(thirdX, thirdY) + " y=" + thirdY + " height=" + grid.gridHeight());
             touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
             require(launches == 3, "application remains launchable after scrolling through empty pages and returning");
             main(() -> grid.settlePage(0, false));
