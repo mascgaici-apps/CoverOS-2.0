@@ -37,7 +37,7 @@ main 使用禁止强推和删除的保护（对管理员也生效），同时允
 
 ## 全云端 GitHub APK
 
-首次配置仓库 Environment `android-release`，部署策略仅允许 `v*` 类型的 tag，保存四个 Environment Secrets：`SIGNING_KEYSTORE_BASE64`（现有正式 keystore 的 base64）、`SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`、`SIGNING_KEY_PASSWORD`。保留本机原密钥和独立备份，不新建或替换签名。凭据不写入命令参数、文档、Git 或资产；可通过 GitHub 环境 Secrets 界面或 `gh secret set --env android-release` 的标准输入配置。
+签名凭据统一使用 GitHub 组织级 Actions Secrets：`SIGNING_KEYSTORE_BASE64`（现有正式 keystore 的 base64）、`SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`、`SIGNING_KEY_PASSWORD`。组织设置中将仓库访问范围授权给 `mascgaici-apps/CoverOS-2.0`；若选择“所有公开仓库”，该组织内所有公开仓库的 Actions 工作流都可能使用这把签名密钥，安全性低于仅授权指定仓库，建议按最小权限授权。保留本机原密钥和独立备份，不新建或替换签名。正式发布作业仍使用 `android-release` Environment 作为发布保护边界；如该 Environment 中存在同名 Secrets，它们会覆盖组织级同名值，必须确保值一致或移除重复项。凭据不写入命令参数、文档、Git 或资产。
 
 日常直接推送 main。需要新的下载包时：
 
