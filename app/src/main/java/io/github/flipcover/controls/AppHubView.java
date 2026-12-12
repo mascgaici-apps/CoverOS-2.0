@@ -558,11 +558,11 @@ final class AppHubView extends PanelSurface {
             });
             menu.add("每行图标数量（当前 " + prefs.launcherGridColumns() + " 个）", () -> {
                 AppWorkspaceTools.Actions columns = workspaceTools.actions("每行显示几个图标", null);
-                for (int value = 3; value <= 6; value++) { final int count = value; columns.add((count == prefs.launcherGridColumns() ? "✓ " : "") + count + " 个", () -> { grid.gridSize(count, prefs.launcherGridRows()); toast("每行显示 " + count + " 个图标"); }); }
+                for (int value = 4; value <= 8; value++) { final int count = value; columns.add((count == prefs.launcherGridColumns() ? "✓ " : "") + count + " 个", () -> { grid.gridSize(count, prefs.launcherGridRows()); toast("每行显示 " + count + " 个图标"); }); }
             });
             menu.add("屏幕显示行数（当前 " + prefs.launcherGridRows() + " 行）", () -> {
                 AppWorkspaceTools.Actions rows = workspaceTools.actions("每屏显示几行", null);
-                for (int value = 3; value <= 6; value++) { final int count = value; rows.add((count == prefs.launcherGridRows() ? "✓ " : "") + count + " 行", () -> { grid.gridSize(prefs.launcherGridColumns(), count); toast("每屏显示 " + count + " 行"); }); }
+                for (int value = 4; value <= 8; value++) { final int count = value; rows.add((count == prefs.launcherGridRows() ? "✓ " : "") + count + " 行", () -> { grid.gridSize(prefs.launcherGridColumns(), count); toast("每屏显示 " + count + " 行"); }); }
             });
             return;
         }

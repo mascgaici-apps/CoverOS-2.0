@@ -79,7 +79,7 @@ final class AppWorkspaceView extends ViewGroup {
     int page() { return page; }
     int pageCount() { return displayed.pages(capacity()); }
     /** Scrollable extent includes empty workspace pages, bounded by the layout's slot safety limit. */
-    private int scrollPageCount() { return Math.max(pageCount(), (AppWorkspaceLayout.MAX_SLOTS + capacity() - 1) / capacity()); }
+    private int scrollPageCount() { return pageCount(); }
     List<InputNavigation.Target> inputTargets() {
         List<InputNavigation.Target> result = new ArrayList<>();
         for (Map.Entry<String, View> entry : cells.entrySet()) {

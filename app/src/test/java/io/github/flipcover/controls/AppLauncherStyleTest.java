@@ -4,6 +4,14 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AppLauncherStyleTest {
+    @Test public void launcherGridDimensionsAreBoundedFromFourThroughEight() {
+        assertEquals(4, AppLauncherStyle.clampGridDimension(1));
+        assertEquals(4, AppLauncherStyle.clampGridDimension(4));
+        assertEquals(6, AppLauncherStyle.clampGridDimension(6));
+        assertEquals(8, AppLauncherStyle.clampGridDimension(8));
+        assertEquals(8, AppLauncherStyle.clampGridDimension(12));
+    }
+
     @Test public void lastRemainderPixelsStayInsideLastColumnAndRow() {
         assertEquals(5, AppLauncherStyle.cellIndex(999, 1000, 6));
         assertEquals(3, AppLauncherStyle.cellIndex(599, 600, 4));

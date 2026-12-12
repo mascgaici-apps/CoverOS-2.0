@@ -84,6 +84,7 @@ final class AppLauncherStyle {
         return new HubGeometry(body, inset + (rightRail ? 0 : rail + gap), catalog, inset + (rightRail ? width - rail : 0) + railOffset(density, rightRail), rail, header, summary, pager, Math.max(0, catalog - 2 * paddingX), Math.max(0, body - 2 * paddingY - header - summary - pager), Math.max(0, body - Math.round((RAIL_TOOLS_HEIGHT + RAIL_GAP + 2 * RAIL_FRAME_PADDING) * density)), dock, inset + topSpace / 2);
     }
     static int folderSide(android.content.Context context, int width, int height) { return Math.max(1, Math.min(width, height) - 2 * Ui.dp(context, FOLDER_TILE_INSET)); }
+    static int clampGridDimension(int value) { return Math.max(4, Math.min(8, value)); }
     static int cellWidth(int width, int columns) { return Math.max(1, width / columns); }
     /** Maps a pointer coordinate to a bounded grid index, including remainder pixels. */
     static int cellIndex(float coordinate, int extent, int count) {
