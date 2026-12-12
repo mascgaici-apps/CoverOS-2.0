@@ -32,10 +32,10 @@ final class UpdateSettings implements AutoCloseable {
     private boolean busy, preparingInstall, installAfterDownload, handedToInstaller, awaitingInstallPermission;
     UpdateSettings(Activity activity, Runnable back) {
         this.activity = activity; this.back = back; view = SettingsUi.group(activity); view.setTag("about-update");
-        status = SettingsUi.valueRow(activity, "在线更新", "手动检查更新，确认后下载和安装", null); status.setTag("update-status"); status.value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); view.addView(status);
+        status = SettingsUi.valueRow(activity, "在线更新", "优先从 GitHub 获取更新；备用源仅在主源不可用时使用", null); status.setTag("update-status"); status.value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); view.addView(status);
         progress = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal); progress.setMax(100); progress.setVisibility(View.INVISIBLE); progress.setTag("update-progress"); progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams track = new LinearLayout.LayoutParams(-1, Ui.dp(activity, 4)); track.topMargin = Ui.dp(activity, 8); ((LinearLayout) status.value.getParent()).addView(progress, track);
-        details = SettingsUi.text(activity, "仅在你操作时连接更新服务器，安装由系统确认。", 14, SettingsUi.MUTED); details.setPadding(Ui.dp(activity, 14), Ui.dp(activity, 8), Ui.dp(activity, 14), Ui.dp(activity, 8)); details.setTag("update-details"); view.addView(details);
+        details = SettingsUi.text(activity, "仅在你操作时连接 GitHub 更新源；主源不可用时尝试备用源，安装由系统确认。", 14, SettingsUi.MUTED); details.setPadding(Ui.dp(activity, 14), Ui.dp(activity, 8), Ui.dp(activity, 14), Ui.dp(activity, 8)); details.setTag("update-details"); view.addView(details);
         LinearLayout actions = SettingsUi.row(activity); actions.setTag("update-actions"); actions.setPadding(Ui.dp(activity, 8), 0, Ui.dp(activity, 8), Ui.dp(activity, 4)); view.addView(actions);
         primary = action(actions, "update-primary", () -> perform(primaryAction));
         secondary = action(actions, "update-secondary", () -> perform(secondaryAction));
@@ -66,7 +66,7 @@ final class UpdateSettings implements AutoCloseable {
     }
     void check() {
         if (updater == null || busy || handedToInstaller) return;
-        busy = true; preparingInstall = false; installAfterDownload = false; awaitingInstallPermission = false; catalog = null; apk = null; status.value("正在检查更新…"); details.setText("正在连接更新服务器"); progress.setVisibility(View.INVISIBLE); refresh(); updater.check(listener);
+        busy = true; preparingInstall = false; installAfterDownload = false; awaitingInstallPermission = false; catalog = null; apk = null; status.value("正在检查更新…"); details.setText("正在检查 GitHub Releases 更新源"); progress.setVisibility(View.INVISIBLE); refresh(); updater.check(listener);
     }
     private void download() {
         if (updater == null || busy || handedToInstaller || catalog == null) return;
