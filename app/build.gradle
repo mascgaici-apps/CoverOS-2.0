@@ -79,6 +79,8 @@ dependencies {
     implementation 'me.majiajie:tinypinyin:2.0.3'
     implementation 'com.google.zxing:core:3.5.3'
     testImplementation 'junit:junit:4.13.2'
+    // Use a real JSON implementation in local JVM tests; Android's mockable android.jar stubs JSONObject.get().
+    testImplementation 'org.json:json:20250517'
 }
 
 // Frequently tuned parameters come from app-config.json; build identity, fixed
