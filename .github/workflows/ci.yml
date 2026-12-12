@@ -119,7 +119,11 @@ jobs:
           set -euo pipefail
           APK="Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          SIGNATURE_OUTPUT="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK")"
+          printf '%s\\n' "$SIGNATURE_OUTPUT"
+          EXPECTED_CERT="$(tr -d '\\r\\n' < tools/project/release-certificate.sha256)"
+          ACTUAL_CERT="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})$/\\1/p' <<< "$SIGNATURE_OUTPUT")"
+          test -n "$EXPECTED_CERT" && test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "::error::Update-compatible APK does not use the official organization signing certificate"; exit 1; }
       - name: Upload update-compatible debug APK for device testing
         if: github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
