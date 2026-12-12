@@ -62,13 +62,13 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SparseArray<RelayView> views = new SparseArray<>();
     private final Set<IntConsumer> observers = new HashSet<>();
-    private final Set<Integer> dirty = new HashSet<>();
+    private final Set<Integer> dirty = new HashSet<>(), forcedGeometry = new HashSet<>();
     private boolean observing, listening, restoreBeforePublish, screenSuspended;
     private int displayId = -1;
     private record ChromeArea(int displayId, int rotation, int width, int height, DockGeometry.Box safe) { }
     private ChromeArea chromeArea;
     private final Runnable reconcile = this::refresh, expireDraft = this::refresh;
-    private final Runnable publishDirty = () -> { Set<Integer> pending = Set.copyOf(dirty); dirty.clear(); for (int outer : pending) publish(outer); };
+    private final Runnable publishDirty = () -> { Set<Integer> pending = Set.copyOf(dirty); dirty.clear(); for (int outer : pending) { publish(outer); forcedGeometry.remove(outer); } };
     private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener = (p, key) -> { if ("display".equals(key) || key != null && key.startsWith("safe_area_")) geometryChanged(); };
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent intent) {
@@ -202,7 +202,11 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     void safeArea(Display display, int width, int height, DockGeometry.Box safe) {
         ChromeArea next = display == null || safe == null ? null : new ChromeArea(display.getDisplayId(), SafeAreaManager.rotation(display), width, height, safe);
         if (java.util.Objects.equals(chromeArea, next)) return;
-        chromeArea = next; geometryChanged();
+        chromeArea = next;
+        // A freshly measured cover-safe viewport is authoritative. Do not let the
+        // transient-host deferral suppress the one publication that applies it.
+        if (next != null) { for (int outer : cards()) { forcedGeometry.add(outer); dirty.add(outer); } main.removeCallbacks(publishDirty); main.post(publishDirty); }
+        geometryChanged();
     }
     void geometryChanged() { schedule(); CoverApp.launcherWidgets(context).schedule(); }
     private void observeSystem(boolean enabled) {
@@ -237,7 +241,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         } catch (RuntimeException failure) { stop(); android.util.Log.w("NativeWidgets", "Widget connection unavailable", failure); }
     }
     void resize(int outer) {
-        if (CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(Displays.selected(context, prefs))) return;
+        if (!forcedGeometry.contains(outer) && CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(Displays.selected(context, prefs))) return;
         for (WidgetGrid.Item item : items(outer)) updateSize(item.id(), size(outer, item.width(), item.height()));
         dirty.add(outer); main.removeCallbacks(publishDirty); main.post(publishDirty);
     }
@@ -328,7 +332,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     }
     private void publish(int outer) {
         Display display = Displays.selected(context, prefs); if (!owns(outer) || display == null || display.getState() != Display.STATE_ON) return;
-        if (CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(display)) return;
+        if (!forcedGeometry.contains(outer) && CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(display)) return;
         if (restoreBeforePublish) { stop(); refresh(); return; }
         List<WidgetGrid.Item> items = items(outer);
         if (items.isEmpty()) {
@@ -398,7 +402,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
             main.removeCallbacks(publishDirty); main.post(publishDirty); for (IntConsumer observer : List.copyOf(observers)) observer.accept(id);
         }
     }
-    private void stop() { main.removeCallbacks(reconcile); main.removeCallbacks(expireDraft); inputVisible.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); restoreBeforePublish = false; if (listening) try { host.stopListening(); } catch (RuntimeException ignored) { } listening = false; host.releaseViews(); views.clear(); displayId = -1; main.removeCallbacks(publishDirty); dirty.clear(); }
+    private void stop() { main.removeCallbacks(reconcile); main.removeCallbacks(expireDraft); inputVisible.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); restoreBeforePublish = false; if (listening) try { host.stopListening(); } catch (RuntimeException ignored) { } listening = false; host.releaseViews(); views.clear(); displayId = -1; main.removeCallbacks(publishDirty); dirty.clear(); forcedGeometry.clear(); }
     private void schedule() { main.removeCallbacks(reconcile); main.post(reconcile); }
     @Override public void onDisplayAdded(int id) { schedule(); }
     @Override public void onDisplayRemoved(int id) { schedule(); }
