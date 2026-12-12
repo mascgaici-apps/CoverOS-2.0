@@ -68,7 +68,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     private record ChromeArea(int displayId, int rotation, int width, int height, DockGeometry.Box safe) { }
     private ChromeArea chromeArea;
     private final Runnable reconcile = this::refresh, expireDraft = this::refresh;
-    private final Runnable publishDirty = () -> { Set<Integer> pending = Set.copyOf(dirty); dirty.clear(); for (int outer : pending) { publish(outer); forcedGeometry.remove(outer); } };
+    private final Runnable publishDirty = () -> { Set<Integer> pending = Set.copyOf(dirty); dirty.clear(); boolean retryGeometry = false; for (int outer : pending) { if (publish(outer)) forcedGeometry.remove(outer); else { dirty.add(outer); retryGeometry |= forcedGeometry.contains(outer); } } if (retryGeometry && !screenSuspended) main.postDelayed(this::refresh, 300); };
     private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener = (p, key) -> { if ("display".equals(key) || key != null && key.startsWith("safe_area_")) geometryChanged(); };
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent intent) {
@@ -205,7 +205,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         chromeArea = next;
         // A freshly measured cover-safe viewport is authoritative. Let the normal
         // reconciliation restore host views first, then publish without transient-host deferral.
-        if (next != null) for (int outer : cards()) forcedGeometry.add(outer);
+        for (int outer : cards()) forcedGeometry.add(outer);
         geometryChanged();
     }
     void geometryChanged() { schedule(); CoverApp.launcherWidgets(context).schedule(); }
@@ -330,20 +330,20 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         int height = (info.resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0 && info.minResizeHeight > 0 ? info.minResizeHeight : info.minHeight;
         return width / density <= size.getWidth() + 1 && height / density <= size.getHeight() + 1;
     }
-    private void publish(int outer) {
-        Display display = Displays.selected(context, prefs); if (!owns(outer) || display == null || display.getState() != Display.STATE_ON) return;
-        if (!forcedGeometry.contains(outer) && CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(display)) return;
-        if (restoreBeforePublish) { stop(); refresh(); return; }
+    private boolean publish(int outer) {
+        Display display = Displays.selected(context, prefs); if (!owns(outer)) return true; if (display == null || display.getState() != Display.STATE_ON) return false;
+        if (!forcedGeometry.contains(outer) && CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(display)) return false;
+        if (restoreBeforePublish) { stop(); refresh(); return false; }
         List<WidgetGrid.Item> items = items(outer);
         if (items.isEmpty()) {
             RemoteViews empty = placeholder(outer, context.getString(R.string.native_widget_setup) + "(" + slot(outer) + ")", "点按添加组件 · 4×4自由布局");
-            empty.setViewVisibility(R.id.native_widget_setup_hint, View.VISIBLE); publishViews(outer, empty); return;
+            empty.setViewVisibility(R.id.native_widget_setup_hint, View.VISIBLE); publishViews(outer, empty); return true;
         }
         try {
             WidgetSafeArea.Frame frame = frame(outer); SizeF canvas = canvasSize(outer);
-            if (frame.width() < 1 || frame.height() < 1) { message(outer, "安全区空间不足", "请调整快捷栏大小或位置后重试"); return; }
+            if (frame.width() < 1 || frame.height() < 1) { message(outer, "安全区空间不足", "请调整快捷栏大小或位置后重试"); return true; }
             WidgetGrid.Item only = items.get(0); RemoteViews single = preview(only.id());
-            if (!frame.inset(canvas.getWidth(), canvas.getHeight()) && items.size() == 1 && only.width() == 4 && only.height() == 4 && single != null && fits(info(only.id()), size(outer))) { publishViews(outer, single); return; }
+            if (!frame.inset(canvas.getWidth(), canvas.getHeight()) && items.size() == 1 && only.width() == 4 && only.height() == 4 && single != null && fits(info(only.id()), size(outer))) { publishViews(outer, single); return true; }
             RemoteViews grid = new RemoteViews(context.getPackageName(), R.layout.native_widget_grid); grid.removeAllViews(R.id.widget_grid_root); SizeF size = size(outer);
             for (int i = 0; i < items.size(); i++) {
                 WidgetGrid.Item item = items.get(i); int slot = R.id.widget_cell; RemoteViews cell = new RemoteViews(context.getPackageName(), R.layout.native_widget_cell);
@@ -364,8 +364,8 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
                 }
                 cell.removeAllViews(R.id.widget_content); cell.addView(R.id.widget_content, content); grid.addView(R.id.widget_grid_root, cell);
             }
-            publishViews(outer, grid);
-        } catch (RuntimeException failure) { message(outer, "暂时无法组合这些组件", "内容或图片可能过大，点按调整布局"); }
+            publishViews(outer, grid); return true;
+        } catch (RuntimeException failure) { message(outer, "暂时无法组合这些组件", "内容或图片可能过大，点按调整布局"); return true; }
     }
     private RemoteViews placeholder(int outer, String title, String detail) {
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.native_widget_message); view.setTextViewText(R.id.native_widget_title, title); view.setTextViewText(R.id.native_widget_detail, detail);
@@ -402,7 +402,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
             main.removeCallbacks(publishDirty); main.post(publishDirty); for (IntConsumer observer : List.copyOf(observers)) observer.accept(id);
         }
     }
-    private void stop() { main.removeCallbacks(reconcile); main.removeCallbacks(expireDraft); inputVisible.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); restoreBeforePublish = false; if (listening) try { host.stopListening(); } catch (RuntimeException ignored) { } listening = false; host.releaseViews(); views.clear(); displayId = -1; main.removeCallbacks(publishDirty); dirty.clear(); forcedGeometry.clear(); }
+    private void stop() { main.removeCallbacks(reconcile); main.removeCallbacks(expireDraft); inputVisible.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); restoreBeforePublish = false; if (listening) try { host.stopListening(); } catch (RuntimeException ignored) { } listening = false; host.releaseViews(); views.clear(); displayId = -1; main.removeCallbacks(publishDirty); dirty.clear(); }
     private void schedule() { main.removeCallbacks(reconcile); main.post(reconcile); }
     @Override public void onDisplayAdded(int id) { schedule(); }
     @Override public void onDisplayRemoved(int id) { schedule(); }
