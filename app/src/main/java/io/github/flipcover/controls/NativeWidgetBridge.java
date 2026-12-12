@@ -288,9 +288,13 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         DockGeometry.Box host = service == null ? null : service.nativeHostBounds(display);
         WidgetSafeArea.Frame safeFrame = SafeAreaManager.nativeFrame(canvas.getWidth(), canvas.getHeight(), pixels, density, safe, host);
         WidgetSafeArea.Frame selectedFrame = SafeAreaManager.nativeFrame(canvas.getWidth(), canvas.getHeight(), pixels, density, launcherBounds == null ? safe : launcherBounds, host);
-        // The launcher overlay may briefly report stale/empty bounds while Samsung is
-        // restoring a cover card. Do not replace a usable card with an "unavailable" view.
-        return launcherBounds == null ? selectedFrame : WidgetSafeArea.preferUsable(selectedFrame, safeFrame, 80, 60);
+        // Launcher bounds describe the desired content layout, while safeFrame is the
+        // independently measured physical/system-safe viewport. Intersect them so a stale
+        // launcher frame can never extend content back into a newly reported unsafe edge.
+        if (launcherBounds == null) return selectedFrame;
+        WidgetSafeArea.Frame constrained = WidgetSafeArea.intersect(selectedFrame, safeFrame);
+        return constrained.width() >= 80 && constrained.height() >= 60
+            ? constrained : WidgetSafeArea.preferUsable(selectedFrame, safeFrame, 80, 60);
     }
     SizeF size(int outer) { WidgetSafeArea.Frame frame = frame(outer); return new SizeF(Math.max(1, frame.width()), Math.max(1, frame.height())); }
     SizeF size(int outer, int width, int height) { SizeF full = size(outer); return new SizeF(full.getWidth() * width / 4, full.getHeight() * height / 4); }
