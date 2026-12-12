@@ -35,7 +35,7 @@ record UpdateCatalog(String packageName, long versionCode, String versionName, i
     }
     static URI githubReleasesApi(String address) throws Exception {
         URI uri = new URI(address);
-        if (!"https".equals(uri.getScheme()) || !"api.github.com".equalsIgnoreCase(uri.getHost()) || (uri.getPort() != -1 && uri.getPort() != 443) || uri.getUserInfo() != null || !uri.getPath().matches("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases") || !"per_page=20".equals(uri.getQuery()) || uri.getFragment() != null) throw new IllegalArgumentException("GitHub Releases 更新地址无效");
+        if (!"https".equals(uri.getScheme()) || !"api.github.com".equalsIgnoreCase(uri.getHost()) || (uri.getPort() != -1 && uri.getPort() != 443) || uri.getUserInfo() != null || !"/repos/mascgaici-apps/CoverOS-2.0/releases".equals(uri.getPath()) || !"per_page=20".equals(uri.getQuery()) || uri.getFragment() != null) throw new IllegalArgumentException("GitHub Releases 更新地址无效");
         return uri;
     }
     static void validateGitHubAsset(URI uri) {
