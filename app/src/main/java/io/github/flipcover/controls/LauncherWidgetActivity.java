@@ -35,7 +35,8 @@ public final class LauncherWidgetActivity extends Activity {
         requestLaunch();
     }
     private void requestLaunch() {
-        if (!resumed || !hasWindowFocus() || requested || isFinishing() || isDestroyed()) return;
+        // A PendingIntent Activity is already the user-authorized foreground entry. Some OEM cover hosts do not grant it window focus while their card surface is transitioning; waiting for focus leaves the tap looking dead. Resume is the reliable launch boundary.
+        if (!resumed || requested || isFinishing() || isDestroyed()) return;
         requested = true; main.post(pendingLaunch);
     }
     private boolean ownerReady() {
