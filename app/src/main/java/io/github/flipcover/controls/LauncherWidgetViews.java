@@ -185,14 +185,16 @@ final class LauncherWidgetViews {
         view.setContentDescription(R.id.launcher_grid, opened == null ? "应用列表，六列，共" + state.pages + "页，使用底部按钮翻页" : "文件夹，六列，共" + state.pages + "页");
         view.setOnClickPendingIntent(R.id.launcher_pager, opened == null ? null : action("back", ""));
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
-        float cellHeight = Math.max(44f, gridHeight / 5f);
+        float cellHeight = gridHeight / 5f;
         float cellWidth = width / columns;
-        view.setInt(R.id.launcher_grid, "setColumnCount", columns);
+        // The native workspace is a fixed-position surface, not an auto-flow grid:
+        // each saved slot must remain in its own row and column, including gaps.
         // Samsung's cover-screen widget host can render RemoteViews collections but
         // does not reliably dispatch their PendingIntent templates. Use ordinary
         // RemoteViews children with one immutable, item-specific Activity PendingIntent
         // per tile. This removes the collection fill-in hop from the app launch path.
         view.setViewLayoutWidth(R.id.launcher_grid, width, TypedValue.COMPLEX_UNIT_DIP);
+        view.setViewLayoutHeight(R.id.launcher_grid, gridHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.removeAllViews(R.id.launcher_grid);
         for (String id : layout.ordered()) {
             int slot = layout.slot(id);
@@ -201,6 +203,9 @@ final class LauncherWidgetViews {
             RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, false);
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
             item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
+            int pageSlot = slot - state.page * capacity;
+            item.setViewLayoutMargin(R.id.launcher_cell, RemoteViews.MARGIN_LEFT, pageSlot % columns * cellWidth, TypedValue.COMPLEX_UNIT_DIP);
+            item.setViewLayoutMargin(R.id.launcher_cell, RemoteViews.MARGIN_TOP, pageSlot / columns * cellHeight, TypedValue.COMPLEX_UNIT_DIP);
             item.setOnClickPendingIntent(R.id.launcher_cell, activity(folder == null ? "launch" : "folder", id));
             view.addView(R.id.launcher_grid, item);
         }
