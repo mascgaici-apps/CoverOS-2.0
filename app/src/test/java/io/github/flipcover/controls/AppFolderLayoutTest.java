@@ -16,7 +16,7 @@ public class AppFolderLayoutTest {
     }
     @Test public void mergingIntoBottomRightOfFullPageReflowsWithoutOverlapsOrLoss() {
         AppWorkspaceLayout original = apps(45), next = original.merge("app0", "app14"); String id = next.parent("app0");
-        assertNotNull(id); assertEquals(List.of("app14", "app0"), next.folder(id).members()); assertEquals(2, next.span(id)); assertEquals(8, next.slot(id)); assertEquals(original.apps(), next.apps()); assertEquals(0, original.folders().size()); occupancy(next);
+        assertNotNull(id); assertEquals(List.of("app14", "app0"), next.folder(id).members()); assertEquals(1, next.span(id)); assertEquals(14, next.slot(id)); assertEquals(original.apps(), next.apps()); assertEquals(0, original.folders().size()); occupancy(next);
     }
     @Test public void capacityNineAcceptsEighthAndNinthAndRejectsTenthAtomically() {
         AppWorkspaceLayout next = apps(12).merge("app0", "app1"); String id = next.parent("app0");
@@ -41,8 +41,20 @@ public class AppFolderLayoutTest {
     }
     @Test public void tinyProjectionPreservesCanonicalFolderAndCanRestore() {
         AppWorkspaceLayout saved = apps(30).merge("app0", "app1"), narrow = saved.project(3, 1); String id = saved.parent("app0");
-        assertEquals(1, narrow.span(id)); assertEquals(2, saved.span(id)); assertEquals(saved.apps(), narrow.apps()); occupancy(narrow); assertSame(saved, saved.project(5, 3));
-        assertThrows(IllegalArgumentException.class, () -> narrow.merge("app2", "app3")); occupancy(saved.project(3, 2));
+        assertEquals(1, narrow.span(id)); assertEquals(1, saved.span(id)); assertEquals(saved.apps(), narrow.apps()); occupancy(narrow); assertSame(saved, saved.project(5, 3));
+        AppWorkspaceLayout merged = narrow.merge("app2", "app3"); assertEquals(1, merged.span(merged.parent("app2"))); assertEquals(saved.apps(), merged.apps()); occupancy(merged); occupancy(saved.project(3, 2));
+    }
+    @Test public void foldersCreateAndMergeOnSingleColumnSingleRowLayouts() {
+        AppWorkspaceLayout narrow = apps(8).project(1, 1);
+        AppWorkspaceLayout merged = narrow.merge("app0", "app1");
+        String mergedId = merged.parent("app0");
+        assertEquals(1, merged.span(mergedId));
+        assertEquals(mergedId, merged.at(merged.slot(mergedId)));
+        AppWorkspaceLayout created = merged.create(List.of("app2", "app3", "app4"), "工具", 5);
+        String createdId = created.parent("app2");
+        assertEquals(1, created.span(createdId));
+        assertEquals(8, created.apps().size());
+        occupancy(created);
     }
     @Test public void importRejectsDuplicateOwnershipNestingAndOverlappingFootprints() {
         AppWorkspaceLayout.Folder group = new AppWorkspaceLayout.Folder("组", List.of("a", "b"));

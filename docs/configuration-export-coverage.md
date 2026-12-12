@@ -21,7 +21,7 @@
 | 导航避让与屏幕适配 | 导航避让及偏移、自动定位、四方向角落、长度/厚度比例、左右手布局 | `layout.avoidNavigation`、`navigationGap`、`automatic`、`corners`、`width/height`、`hand` |
 | 应用 Dock | 最多四个常驻应用及顺序，与桌面和文件夹互斥 | `layout.hubPins`，兼容字段 `hubPinned` |
 | 应用中心 | 排序方式、应用格位、网格基准尺寸、自动补位、布局锁、名称/角标显示、密度、应用别名 | `layout.hubSort`、`workspace`、`workspaceColumns/Rows`、`workspaceCompact/Locked/Labels/Badges/Density/Aliases` |
-| 文件夹 | 身份、名称、成员及顺序、颜色、2×2格位 | `layout.workspace[]` 中的 `id/name/members/color/slot` |
+| 文件夹 | 身份、名称、成员及顺序、颜色、1×1格位 | `layout.workspace[]` 中的 `id/name/members/color/slot` |
 | 应用方向规则 | 每个应用的显式启动方向 | `rotations` |
 | 原生组合小组件 | 来源卡片编号、组件提供方、4×4内的位置及尺寸；不包含实例身份 | `widgetTemplates[].slot/items`，每项为 `provider/x/y/width/height` |
 

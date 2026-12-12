@@ -44,7 +44,8 @@ final class AppWorkspaceLayout {
     Folder folder(String id) { return id == null ? null : folders.get(id); }
     int columns() { return columns; }
     int rows() { return rows; }
-    int span(String id) { return folder(id) != null && columns >= 2 && rows >= 2 ? 2 : 1; }
+    // A folder is a normal launcher icon: it owns exactly one grid cell.
+    int span(String id) { return 1; }
     Set<String> apps() { Set<String> result = new HashSet<>(); for (String id : positions.keySet()) { Folder folder = folder(id); if (folder == null) result.add(id); else result.addAll(folder.members()); } return result; }
     String parent(String app) { if (app == null) return null; for (String id : folders.keySet()) if (folder(id).members().contains(app)) return id; return null; }
     String at(int slot) { for (String id : ordered()) { int start = slot(id), delta = slot - start; if (delta >= 0 && delta / columns < span(id) && delta % columns < span(id)) return id; } return null; }
@@ -81,11 +82,11 @@ final class AppWorkspaceLayout {
         if (priority != null) { order.remove(priority); order.add(0, priority); }
         Map<String, Integer> result = new LinkedHashMap<>(); boolean[] used = new boolean[MAX_SLOTS]; List<String> pending = new ArrayList<>();
         for (String id : order) {
-            int span = folders.containsKey(id) && columns >= 2 && rows >= 2 ? 2 : 1;
+            int span = 1;
             int slot = compact ? vacancy(used, 0, span, columns, rows) : inward(desired.get(id), span, columns, rows);
             if (fits(used, slot, span, columns, rows)) { result.put(id, slot); occupy(used, slot, span, columns); } else pending.add(id);
         }
-        for (String id : pending) { int span = folders.containsKey(id) && columns >= 2 && rows >= 2 ? 2 : 1; int slot = vacancy(used, desired.get(id), span, columns, rows); result.put(id, slot); occupy(used, slot, span, columns); }
+        for (String id : pending) { int span = 1; int slot = vacancy(used, desired.get(id), span, columns, rows); result.put(id, slot); occupy(used, slot, span, columns); }
         return new AppWorkspaceLayout(result, folders, columns, rows);
     }
     /** Called only for a complete, current catalog; a transient loading failure cannot delete cells. */
@@ -133,7 +134,6 @@ final class AppWorkspaceLayout {
         result.put(id, target); return new AppWorkspaceLayout(result, Map.of(), columns, rows);
     }
     AppWorkspaceLayout merge(String app, String target) {
-        if (columns < 2 || rows < 2) throw new IllegalArgumentException("当前空间不足以创建或合并大文件夹");
         if (!apps().contains(app) || !positions.containsKey(target) || app.equals(target) || target.equals(parent(app))) throw new IllegalArgumentException("不能合并此应用");
         Folder existing = folder(target); if (existing != null && existing.members().size() == 9) throw new IllegalArgumentException("文件夹已满 9/9");
         Map<String, Integer> places = new LinkedHashMap<>(positions); Map<String, Folder> groups = new LinkedHashMap<>(folders); detach(app, places, groups);
@@ -169,7 +169,7 @@ final class AppWorkspaceLayout {
     AppWorkspaceLayout color(String id, int color) { Folder folder = folder(id); if (folder == null) return this; Map<String, Folder> groups = new LinkedHashMap<>(folders); groups.put(id, new Folder(folder.name(), folder.members(), color)); return new AppWorkspaceLayout(positions, groups, columns, rows); }
     AppWorkspaceLayout reorder(String id, List<String> members) { Folder folder = folder(id); if (folder == null || !new HashSet<>(folder.members()).equals(new HashSet<>(members))) throw new IllegalArgumentException("文件夹成员发生变化"); Map<String, Folder> groups = new LinkedHashMap<>(folders); groups.put(id, new Folder(folder.name(), members, folder.color())); return new AppWorkspaceLayout(positions, groups, columns, rows); }
     AppWorkspaceLayout create(List<String> members, String name, int anchor) {
-        if (members.size() < 2 || members.size() > 9 || new HashSet<>(members).size() != members.size() || !apps().containsAll(members) || columns < 2 || rows < 2) throw new IllegalArgumentException("请选择2–9个应用，并确保桌面能放下2×2文件夹");
+        if (members.size() < 2 || members.size() > 9 || new HashSet<>(members).size() != members.size() || !apps().containsAll(members)) throw new IllegalArgumentException("请选择2–9个不同的应用");
         AppWorkspaceLayout next = this; Map<String, Integer> places; Map<String, Folder> groups;
         for (String app : members) if (next.parent(app) != null) next = next.extract(app, anchor);
         places = new LinkedHashMap<>(next.positions); groups = new LinkedHashMap<>(next.folders); for (String app : members) places.remove(app);
