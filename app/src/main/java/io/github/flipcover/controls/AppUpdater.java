@@ -171,7 +171,8 @@ final class AppUpdater implements AutoCloseable {
             if (!allowedUpdateAddress(address)) throw new IOException("更新地址不在允许的 GitHub 或备用服务器范围内");
             HttpURLConnection opened = (HttpURLConnection) address.toURL().openConnection(); connection = opened;
             opened.setInstanceFollowRedirects(false); opened.setUseCaches(false); opened.setConnectTimeout(config.connectTimeoutMs()); opened.setReadTimeout(config.readTimeoutMs());
-            opened.setRequestProperty("Accept-Encoding", "identity"); opened.setRequestProperty("Cache-Control", "no-cache"); opened.setRequestProperty("User-Agent", "FlipCover-Update");
+            opened.setRequestProperty("Accept-Encoding", "identity"); opened.setRequestProperty("Cache-Control", "no-cache"); opened.setRequestProperty("User-Agent", "CoverOS-Android-Updater");
+            if ("api.github.com".equalsIgnoreCase(address.getHost())) { opened.setRequestProperty("Accept", "application/vnd.github+json"); opened.setRequestProperty("X-GitHub-Api-Version", "2022-11-28"); }
             int status = opened.getResponseCode();
             if (status == 200) return opened;
             if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
