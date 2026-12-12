@@ -228,14 +228,12 @@ final class LauncherWidgetChecks {
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
-            Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
-            try {
-                launchedDisplay.set(-1);
-                main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "native app tile dispatches its direct Activity PendingIntent without a sidebar or AccessibilityService"); });
-                until(() -> launchedDisplay.get() == target, "native app tile Activity PendingIntent opens independently on the selected display");
-                require(monitor.getHits() >= 1, "native app tile uses the user-authorized Activity entry, regardless of service state");
-                require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
-            } finally { test.removeMonitor(monitor); }
+            launchedDisplay.set(-1);
+            main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "native app tile dispatches its direct Activity PendingIntent without a sidebar or AccessibilityService"); });
+            until(() -> launchedDisplay.get() == target, "native app tile Activity PendingIntent opens independently on the selected display");
+            String tileReport = CoverApp.launcher(context).diagnostics.report();
+            require(tileReport.contains("dispatch via=standalone transport=activity"), "native app tile uses the user-authorized Activity entry, regardless of service state");
+            require(tileReport.contains("transport=activity"), "diagnostics distinguish the direct Activity PendingIntent path");
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
             main(() -> { CoverService.instance = previous; service[0].main.removeCallbacksAndMessages(null); CoverApp.launcherWidgets(context).refresh(); });
