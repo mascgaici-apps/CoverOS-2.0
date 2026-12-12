@@ -122,7 +122,7 @@ jobs:
           ACTUAL_CERT="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})$/\1/p' <<< "$SIGNATURE_OUTPUT")"
           test -n "$EXPECTED_CERT" && test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "::error::Update-compatible APK does not use the official organization signing certificate"; exit 1; }
       - name: Upload update-compatible debug APK for device testing
-        if: github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true'
+        if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/fix/')) && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CoverOS-debug-${{ github.run_id }}
@@ -133,7 +133,7 @@ jobs:
         if: success()
         run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:compileDebugAndroidTestJavaWithJavac :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease
       - name: Upload APKs for emulator regression
-        if: always() && steps.signing.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        if: always() && steps.signing.outputs.ready == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/fix/'))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coveros-test-apks-${{ github.run_id }}
@@ -157,7 +157,7 @@ jobs:
   android-emulator:
     name: Android emulator regression
     needs: [android]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/fix/')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -236,7 +236,7 @@ jobs:
   android-device-release:
     name: Build official-signature device-test APK
     needs: [android, android-emulator]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/fix/')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
