@@ -160,9 +160,12 @@ final class LauncherWidgetChecks {
     }
     private void fixedGrid(Prefs prefs) {
         ViewGroup grid = card.findViewById(R.id.launcher_grid); AppWorkspaceLayout layout = prefs.workspace().project(5, 3); int index = 0;
+        require(grid instanceof android.widget.GridLayout, "native app tiles use static GridLayout children rather than a Samsung-host RemoteViews collection");
+        require(grid.getParent() instanceof android.widget.ScrollView, "static app tiles retain vertical scrolling without collection adapters");
         for (String id : layout.ordered()) {
             int slot = layout.slot(id); if (slot >= 15) continue;
             View cell = grid.getChildAt(index++); require(cell != null, "each first-page item remains in the fixed 15-slot page");
+            require(cell.isClickable(), "every native app or folder tile owns a direct click target");
             require(Math.abs(cell.getLeft() - slot % 5 * grid.getWidth() / 5f) <= Ui.dp(activity, 2) && Math.abs(cell.getTop() - slot / 5 * grid.getHeight() / 3f) <= Ui.dp(activity, 2), "native app or folder keeps its saved column and row in a 5 by 3 grid");
             View icon = cell.findViewById(R.id.launcher_icon); require(icon.getWidth() == icon.getHeight(), "native application and preview images keep a square aspect ratio");
             if (layout.folder(id) != null) {
