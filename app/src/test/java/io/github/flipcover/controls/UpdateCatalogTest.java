@@ -37,7 +37,7 @@ public final class UpdateCatalogTest {
                 "../escape.apk", "releases/../../escape.apk", "/escape.apk",
                 "//evil.example/escape.apk", "https://evil.example/escape.apk",
                 "releases/%2e%2e/escape.apk", "releases/%252e%252e/escape.apk",
-                "releases/..%2fescape.apk", "release\\\\escape.apk",
+                "releases/..%2fescape.apk", "release%5cescape.apk",
                 "release.apk?token=secret", "release.apk#fragment", "release.txt"
         }) {
             assertThrows(path, IllegalArgumentException.class,
