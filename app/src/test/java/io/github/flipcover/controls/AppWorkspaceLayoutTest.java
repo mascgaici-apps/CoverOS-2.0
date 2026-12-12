@@ -59,4 +59,33 @@ public class AppWorkspaceLayoutTest {
             assertEquals(new HashSet<>(ids), layout.positions().keySet()); assertEquals(ids.size(), new HashSet<>(layout.positions().values()).size());
         }
     }
+
+    @Test public void folderRemainsOneCellAcrossEverySupportedGridSize() {
+        AppWorkspaceLayout base = AppWorkspaceLayout.sequential(List.of("a", "b", "c", "d"));
+        AppWorkspaceLayout folder = base.merge("b", "a");
+        assertEquals(1, folder.span("folder:" + folder.folders().keySet().stream().filter(k -> k.startsWith("folder:")).findFirst().orElse("")));
+        for (int columns = 4; columns <= 8; columns++) {
+            for (int rows = 4; rows <= 8; rows++) {
+                AppWorkspaceLayout projected = folder.project(columns, rows);
+                assertEquals(columns, projected.columns());
+                assertEquals(rows, projected.rows());
+                assertEquals(1, projected.span(projected.folders().keySet().iterator().next()));
+                assertEquals(3, projected.apps().size());
+                assertEquals(3, projected.size());
+            }
+        }
+    }
+    @Test public void folderReconciliationKeepsSurvivorsAndAddsNewlyInstalledApps() {
+        AppWorkspaceLayout folder = AppWorkspaceLayout.sequential(List.of("a", "b", "c", "d")).merge("b", "a");
+        String folderId = folder.folders().keySet().iterator().next();
+        AppWorkspaceLayout next = folder.reconcile(List.of("a", "c", "d", "new"), false);
+        assertTrue(next.folder(folderId) != null);
+        assertEquals(List.of("a", "c"), next.folder(folderId).members());
+        assertTrue(next.apps().containsAll(List.of("a", "c", "d", "new")));
+        assertEquals(4, next.apps().size());
+        AppWorkspaceLayout oneLeft = next.reconcile(List.of("a", "d", "new"), false);
+        assertNull(oneLeft.folder(folderId));
+        assertTrue(oneLeft.positions().containsKey("a"));
+        assertEquals(3, oneLeft.apps().size());
+    }
 }
