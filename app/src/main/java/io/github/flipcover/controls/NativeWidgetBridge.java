@@ -208,7 +208,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         for (int outer : cards()) forcedGeometry.add(outer);
         geometryChanged();
     }
-    void geometryChanged() { schedule(); CoverApp.launcherWidgets(context).schedule(); }
+    void geometryChanged() { schedule(); CoverApp.launcherWidgets(context).geometryChanged(); }
     private void observeSystem(boolean enabled) {
         if (observing == enabled) return; observing = enabled; DisplayManager displays = context.getSystemService(DisplayManager.class);
         if (enabled) {
