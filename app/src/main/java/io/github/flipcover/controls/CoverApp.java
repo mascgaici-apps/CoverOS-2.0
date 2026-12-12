@@ -26,7 +26,18 @@ public final class CoverApp extends Application {
         if (app.widgets == null) app.widgets = new NativeWidgetBridge(app);
         return app.widgets;
     }
-    static AppCatalogCache catalog(android.content.Context context) { return ((CoverApp) context.getApplicationContext()).catalog; }
+    static AppCatalogCache catalog(android.content.Context context) {
+        CoverApp app = (CoverApp) context.getApplicationContext();
+        synchronized (app) {
+            // Instrumentation, restored processes and early widget callbacks can reach the
+            // shared catalog before Application.onCreate has completed its initialization.
+            if (app.catalog == null) {
+                app.catalog = new AppCatalogCache(app);
+                app.catalogConfiguration = new android.content.res.Configuration(app.getResources().getConfiguration());
+            }
+            return app.catalog;
+        }
+    }
     static AppLauncher launcher(android.content.Context context) { return ((CoverApp) context.getApplicationContext()).launcher; }
     static LauncherWidgetBridge launcherWidgets(android.content.Context context) {
         CoverApp app = (CoverApp) context.getApplicationContext();
