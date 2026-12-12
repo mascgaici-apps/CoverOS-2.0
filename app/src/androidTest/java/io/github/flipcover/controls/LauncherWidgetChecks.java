@@ -132,9 +132,10 @@ final class LauncherWidgetChecks {
             });
             for (int blank : new int[]{0, 1, 2}) {
                 main(() -> {
-                    View grid = card.findViewById(R.id.launcher_grid); long down = SystemClock.uptimeMillis();
+                    View grid = card.findViewById(R.id.launcher_grid), scroller = card.findViewById(R.id.launcher_grid_scroller); long down = SystemClock.uptimeMillis();
                     View surface = grid.findViewById(R.id.launcher_folder_backplate); float x = blank == 2 ? surface.getLeft() + 1 : blank == 1 ? grid.getWidth() - 2 : 2, y = blank == 2 ? surface.getTop() + surface.getHeight() / 2f : blank == 1 ? grid.getHeight() - 2 : 2;
-                    for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + (action == android.view.MotionEvent.ACTION_UP ? 50 : 0), action, x, y, 0); grid.dispatchTouchEvent(event); event.recycle(); }
+                    require(scroller.isClickable(), "folder blank-area dismissal belongs to the scroll viewport, not the tile grid");
+                    for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + (action == android.view.MotionEvent.ACTION_UP ? 50 : 0), action, x, y, 0); scroller.dispatchTouchEvent(event); event.recycle(); }
                 });
                 until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.GONE && card.findViewById(R.id.launcher_page).getContentDescription().toString().startsWith("第4页"), "blank corner closes the folder and restores its originating page");
                 main(() -> { require(!card.findViewById(R.id.launcher_grid).hasOnClickListeners(), "workspace blank area does not keep a folder-dismiss listener"); described(card, "同步改名，文件夹").performClick(); });
