@@ -105,6 +105,8 @@ def prepareAppConfig = tasks.register('prepareAppConfig', PrepareAppConfig) {
         def update = config.update
         def endpoint = new URI(update.catalogUrl as String)
         if (!(endpoint.scheme in ['https', 'http']) || !endpoint.host || endpoint.userInfo || endpoint.query || endpoint.fragment || !endpoint.path.endsWith('/catalog.json')) throw new GradleException('Invalid update.catalogUrl')
+        def githubEndpoint = new URI(update.githubReleasesApi as String)
+        if (githubEndpoint.scheme != 'https' || githubEndpoint.host != 'api.github.com' || githubEndpoint.userInfo || githubEndpoint.path != '/repos/mascgaici-apps/CoverOS-2.0/releases' || githubEndpoint.query != 'per_page=20' || githubEndpoint.fragment) throw new GradleException('Invalid update.githubReleasesApi')
         ['connectTimeoutMs', 'readTimeoutMs', 'maxCatalogBytes', 'maxApkBytes', 'cacheRetentionHours'].each { key ->
             def value = update[key]
             if (!(value instanceof Number) || value.longValue() <= 0 || value.doubleValue() != value.longValue()) throw new GradleException("Invalid update.${key}")
