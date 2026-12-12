@@ -138,7 +138,7 @@ final class AppWorkspaceView extends ViewGroup {
             AppWorkspaceLayout reconciled = AppLauncherModel.reconcile(saved, catalog.snapshot(), prefs.hubPins(), compact);
             if (!reconciled.equals(saved)) { undo = null; saved = reconciled; prefs.saveWorkspace(saved, compact); }
         }
-        displayed = manual ? projected() : AppWorkspaceLayout.sequential(ids).project(columns, rows);
+        displayed = manual ? projected() : AppWorkspaceLayout.sorted(ids, saved, columns, rows);
         if (browsing && restoringPage && catalog.ready() && !catalog.failed()) {
             page = Math.min(prefs.launcherPage(), pageCount() - 1); pendingSlot = page * capacity(); manualSlot = pendingSlot; restoringPage = false;
         }
