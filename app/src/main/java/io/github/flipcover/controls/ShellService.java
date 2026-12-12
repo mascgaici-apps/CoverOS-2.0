@@ -70,6 +70,12 @@ public final class ShellService extends IShellService.Stub {
     private String rotation(int display, int rotation, boolean automatic) throws Exception {
         secondary(display);
         if (rotation < 0 || rotation > 3) throw new IllegalArgumentException("Invalid rotation");
+        // Samsung keeps lock-screen orientation behind its own System setting.
+        // Per-display user-rotation alone is insufficient while Keyguard is visible.
+        Output allowLockScreen = run("settings", "put", "system", "lock_screen_allow_rotation", "1");
+        Output verifyLockScreen = run("settings", "get", "system", "lock_screen_allow_rotation");
+        if (!allowLockScreen.ok() || !CoverRotation.lockScreenRotationAllowed(verifyLockScreen.ok(), verifyLockScreen.text))
+            return reply(false, "三星系统未允许锁屏旋转，外屏方向未更改", allowLockScreen.text + "\\n" + verifyLockScreen.text);
         Output fixed = run("wm", "fixed-to-user-rotation", "-d", "" + display, automatic ? "default" : "enabled");
         if (!fixed.ok()) return reply(false, "外屏旋转策略设置失败", fixed.text);
         Output write = automatic ? run("cmd", "window", "user-rotation", "-d", "" + display, "free")
