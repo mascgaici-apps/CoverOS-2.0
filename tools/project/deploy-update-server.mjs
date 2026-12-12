@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { verifyRelease } from './release.mjs';
 
@@ -47,6 +48,12 @@ async function deploy() {
   const tempApk = `${remoteVersionDir}/.${apkName}.upload-${process.env.GITHUB_RUN_ID || 'manual'}`;
   const tempCatalog = `${root}/.catalog.json.upload-${process.env.GITHUB_RUN_ID || 'manual'}`;
   const apkSha = catalog.sha256;
+  const config = JSON.parse(fs.readFileSync('app-config.json', 'utf8'));
+  const catalogUrl = config.update?.catalogUrl;
+  if (typeof catalogUrl !== 'string' || !catalogUrl.startsWith('https://')) throw new Error('The app update catalog URL must be HTTPS');
+  const previous = JSON.parse(run('curl', ['--fail', '--silent', '--show-error', '--max-time', '30', catalogUrl]));
+  if (!Number.isSafeInteger(previous.versionCode) || previous.versionCode > catalog.versionCode) throw new Error('The live update server already advertises a newer version; refusing to roll it back');
+  if (previous.versionCode === catalog.versionCode && previous.sha256 !== catalog.sha256) throw new Error('This versionCode is already published with a different APK; version numbers are immutable');
   const existing = ssh(`set -eu; mkdir -p -- ${shellQuote(remoteVersionDir)}; rm -f -- ${shellQuote(tempApk)} ${shellQuote(tempCatalog)}; if [ -f ${shellQuote(finalApk)} ]; then actual=$(sha256sum -- ${shellQuote(finalApk)} | awk '{print $1}'); [ "$actual" = ${shellQuote(apkSha)} ] || { echo 'Existing version APK hash differs' >&2; exit 1; }; echo EXISTING; else [ ! -e ${shellQuote(finalApk)} ] || { echo 'Existing APK path is not a regular file' >&2; exit 1; }; echo MISSING; fi`);
   if (existing.includes('MISSING')) {
     const batch = `put ${sftpQuote(apkPath)} ${sftpQuote(tempApk)}\n`;
@@ -56,10 +63,7 @@ async function deploy() {
   const remoteHash = ssh(`sha256sum -- ${shellQuote(finalApk)} | awk '{print $1}'`);
   if (remoteHash !== apkSha) throw new Error('Uploaded APK SHA-256 does not match catalog');
   run('sftp', ['-b', '-', ...sftpBase, target], `put ${sftpQuote(catalogPath)} ${sftpQuote(tempCatalog)}\n`);
-  ssh(`set -eu; test -f ${shellQuote(finalApk)}; actual=$(sha256sum -- ${shellQuote(finalApk)} | awk '{print $1}'); [ "$actual" = ${shellQuote(apkSha)} ]; mv -f -- ${shellQuote(tempCatalog)} ${shellQuote(root + '/catalog.json')}; test "$(sha256sum -- ${shellQuote(root + '/catalog.json')} | awk '{print $1}')" = ${shellQuote((await import('node:crypto')).createHash('sha256').update(fs.readFileSync(catalogPath)).digest('hex'))}`);
-  const config = JSON.parse(fs.readFileSync('app-config.json', 'utf8'));
-  const catalogUrl = config.update?.catalogUrl;
-  if (typeof catalogUrl !== 'string' || !catalogUrl.startsWith('https://')) throw new Error('The app update catalog URL must be HTTPS');
+  ssh(`set -eu; test -f ${shellQuote(finalApk)}; actual=$(sha256sum -- ${shellQuote(finalApk)} | awk '{print $1}'); [ "$actual" = ${shellQuote(apkSha)} ]; mv -f -- ${shellQuote(tempCatalog)} ${shellQuote(root + '/catalog.json')}; test "$(sha256sum -- ${shellQuote(root + '/catalog.json')} | awk '{print $1}')" = ${shellQuote(crypto.createHash('sha256').update(fs.readFileSync(catalogPath)).digest('hex'))}`);
   const liveText = run('curl', ['--fail', '--silent', '--show-error', '--max-time', '30', catalogUrl]);
   const live = JSON.parse(liveText);
   for (const field of ['schemaVersion', 'packageName', 'versionCode', 'versionName', 'minSdk', 'apkPath', 'apkSize', 'sha256']) {
