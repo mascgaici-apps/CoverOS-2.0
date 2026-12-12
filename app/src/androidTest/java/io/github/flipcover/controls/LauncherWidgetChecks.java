@@ -541,9 +541,10 @@ final class LauncherWidgetChecks {
                 ViewGroup floatingRail = floating.findViewWithTag("hub-rail"); android.widget.ScrollView favorites = (android.widget.ScrollView) floatingRail.getChildAt(0); ViewGroup items = (ViewGroup) favorites.getChildAt(0);
                 require(items.getChildAt(0).getMinimumHeight() == Ui.dp(activity, AppLauncherStyle.RAIL_CELL), "floating sidebar shares compact item height");
                 AppWorkspaceView workspace = floating.findViewWithTag("hub-grid");
+                int configuredColumns = prefs.launcherGridColumns(), configuredRows = prefs.launcherGridRows();
                 for (int[] size : new int[][]{{310, 280}, {270, 240}, {310, 340}}) {
                     floating.measure(View.MeasureSpec.makeMeasureSpec(Ui.dp(activity, size[0]), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(Ui.dp(activity, size[1]), View.MeasureSpec.EXACTLY)); floating.layout(0, 0, floating.getMeasuredWidth(), floating.getMeasuredHeight());
-                    require(workspace.getNumColumns() == 5 && workspace.capacity() == 15 && workspace.projected().rows() == 3, "floating app positions always use five columns and three rows at every size");
+                    require(workspace.getNumColumns() == configuredColumns && workspace.capacity() == configuredColumns * configuredRows && workspace.projected().rows() == configuredRows, "floating app positions preserve the configured grid dimensions at every size");
                     for (int i = 0; i < workspace.getChildCount(); i++) if (workspace.getChildAt(i) instanceof AppFolderTile tile) {
                         View folderSurface = tile.findViewWithTag("folder-surface"); require(folderSurface.getWidth() == folderSurface.getHeight() && folderSurface.getRight() <= tile.getWidth() && folderSurface.getBottom() <= tile.getHeight(), "floating folder uses the same bounded square surface at every viewport size");
                     }
