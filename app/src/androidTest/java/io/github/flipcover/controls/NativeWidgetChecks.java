@@ -241,7 +241,7 @@ final class NativeWidgetChecks {
         int[] ids = new int[NativeWidgetProvider.TYPES.length];
         Activity previousHost = activity;
         activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK), android.app.ActivityOptions.makeBasic().setLaunchDisplayId(targetDisplay).toBundle());
-        Instrumentation.ActivityMonitor monitor = test.addMonitor(NativeWidgetActivity.class.getName(), null, false);
+        Instrumentation.ActivityMonitor[] monitor = {null};
         Activity[] editor = {null};
         try {
             main(() -> {
@@ -264,12 +264,14 @@ final class NativeWidgetChecks {
                 until(() -> text(rendered, "布置这张卡片(" + slot + ")") != null && rendered.findViewById(R.id.native_widget_message).hasOnClickListeners(), "slot " + slot + " receives a correctly numbered actionable empty card");
                 if (slot == 1) capture(activity, "empty-card");
                 for (boolean configure : new boolean[]{false, true}) {
+                    if (monitor[0] != null) test.removeMonitor(monitor[0]);
+                    monitor[0] = test.addMonitor(NativeWidgetActivity.class.getName(), null, false);
                     String entry = "slot " + slot + (configure ? " host configure" : " empty-card click");
                     main(() -> {
                         if (configure) outerHost.startAppWidgetConfigureActivityForResult(activity, id, 0, 73, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(targetDisplay).toBundle());
                         else require(rendered.findViewById(R.id.native_widget_message).performClick(), entry + " dispatched");
                     });
-                    editor[0] = monitor.waitForActivityWithTimeout(5000);
+                    editor[0] = monitor[0].waitForActivityWithTimeout(5000);
                     require(editor[0] != null, entry + " opens editor"); test.waitForIdleSync();
                     main(() -> {
                         require(!editor[0].isFinishing(), entry + " keeps editor open");
@@ -283,7 +285,7 @@ final class NativeWidgetChecks {
                 }
             }
         } finally {
-            test.removeMonitor(monitor);
+            if (monitor[0] != null) test.removeMonitor(monitor[0]);
             main(() -> {
                 if (editor[0] != null) editor[0].finish();
                 for (int id : ids) if (id > 0) outerHost.deleteAppWidgetId(id);
