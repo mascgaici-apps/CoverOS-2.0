@@ -197,9 +197,7 @@ final class LauncherWidgetViews {
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
         Intent gridClick = intent("launch", null);
-        PendingIntent gridTemplate = independentAppClicks
-                ? PendingIntent.getBroadcast(context, 0, gridClick.setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE)
-                : PendingIntent.getActivity(context, 0, gridClick.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE, ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId()).toBundle());
+        PendingIntent gridTemplate = activityTemplate(gridClick);
         view.setPendingIntentTemplate(R.id.launcher_grid, gridTemplate);
         view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
@@ -231,11 +229,9 @@ final class LauncherWidgetViews {
             row.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("item", id));
             items.addItem(AppLauncherModel.itemId(id), row);
         }
-        // A service-backed click reaches the shared launcher without an Activity trampoline.
+        // System-owned Activity PendingIntents preserve the tap's BAL authorization on Android 14+.
         Intent click = intent("side", null);
-        PendingIntent template = independentAppClicks
-                ? PendingIntent.getBroadcast(context, 0, click.setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE)
-                : PendingIntent.getActivity(context, 0, click.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE, ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId()).toBundle());
+        PendingIntent template = activityTemplate(click);
         view.setPendingIntentTemplate(R.id.launcher_rail, template);
         view.setRemoteAdapter(R.id.launcher_rail, items.build());
     }
@@ -357,6 +353,13 @@ final class LauncherWidgetViews {
         Intent intent = new Intent().setData(new Uri.Builder().scheme("flipcover").authority("launcher-widget").appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId())).appendPath(operation).appendPath(item == null ? "" : item).build())
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display.getDisplayId()).putExtra("operation", operation);
         if (item != null) intent.putExtra("item", item); return intent;
+    }
+    private PendingIntent activityTemplate(Intent intent) {
+        intent.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
+        // targetSdk 35+ no longer delegates the creator's BAL privilege by default.
+        if (Build.VERSION.SDK_INT >= 35) options.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE, options.toBundle());
     }
     private PendingIntent action(String operation, String item) {
         return PendingIntent.getBroadcast(context, 0, intent(operation, item).setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
