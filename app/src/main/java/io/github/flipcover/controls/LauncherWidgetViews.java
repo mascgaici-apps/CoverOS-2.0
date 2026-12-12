@@ -111,7 +111,7 @@ final class LauncherWidgetViews {
         AppWorkspaceLayout layout;
         if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
-        else layout = AppWorkspaceLayout.sequential(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList())).project(columns, rows);
+        else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = 1; state.page = 0;
         RemoteViews view = base(context, hubLayout);
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
