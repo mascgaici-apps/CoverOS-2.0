@@ -469,7 +469,8 @@ final class LauncherWidgetChecks {
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
                 require(Math.abs(((TextView) title).getTextSize() - Ui.dp(activity, AppLauncherStyle.HUB_SUMMARY_TEXT)) <= 1, "native title uses the shared fixed summary font size");
-                View edit = card.findViewById(R.id.launcher_edit), rail = card.findViewById(R.id.launcher_rail_panel);\n                require(header.getVisibility() == View.GONE && header.getHeight() == 0 && edit.getWidth() == 0 && edit.getHeight() == 0 && rail.getVisibility() == View.GONE, "app-first native card collapses the unused header and secondary rail actions");
+                View edit = card.findViewById(R.id.launcher_edit), rail = card.findViewById(R.id.launcher_rail_panel);
+                require(header.getVisibility() == View.GONE && header.getHeight() == 0 && edit.getWidth() == 0 && edit.getHeight() == 0 && rail.getVisibility() == View.GONE, "app-first native card collapses the unused header and secondary rail actions");
                 require(card.findViewById(R.id.launcher_pager).getHeight() == Ui.dp(activity, 18) && card.findViewById(R.id.launcher_pins).getHeight() == Ui.dp(activity, 36), "page and Dock strip remove spare vertical padding");
                 View pager = card.findViewById(R.id.launcher_pager), page = card.findViewById(R.id.launcher_page), previous = card.findViewById(R.id.launcher_previous), next = card.findViewById(R.id.launcher_next);
                 require(previous instanceof android.widget.ImageButton && next instanceof android.widget.ImageButton, "native paging arrows use bold vector buttons instead of small text glyphs");
