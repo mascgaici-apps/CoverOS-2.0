@@ -36,12 +36,9 @@ final class AppFolderTile extends ViewGroup {
         setFocusable(true);
     }
     void bind(AppWorkspaceLayout.Folder folder, BiConsumer<ImageView, String> icon, int notifications) {
-        bind(folder, icon, notifications, false);
-    }
-    void bind(AppWorkspaceLayout.Folder folder, BiConsumer<ImageView, String> icon, int notifications, boolean compact) {
         color = COLORS[folder.color()]; android.graphics.drawable.Drawable background = Ui.ripple(getContext(), color, AppLauncherStyle.folderRadius(getContext()));
         if (surface.getBackground() instanceof GlassSurface glass) { glass.fallbackBackground(background); surface.invalidate(); } else surface.setBackground(background);
-        title.setText((compact ? folder.members().size() + " · " : "") + folder.name() + (notifications > 0 ? " · " + notifications : ""));
+        title.setText(folder.name() + (notifications > 0 ? " · " + notifications : ""));
         setContentDescription(folder.name() + "，文件夹，" + folder.members().size() + "个应用" + (notifications > 0 ? "，" + notifications + "条活动通知" : "") + "，点击打开");
         for (int i = 0; i < 9; i++) { icons[i].setVisibility(i < folder.members().size() ? VISIBLE : INVISIBLE); if (i < folder.members().size()) icon.accept(icons[i], folder.members().get(i)); else { icons[i].setTag(null); icons[i].setImageDrawable(null); } }
     }
