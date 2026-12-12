@@ -73,6 +73,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     int[] cards() { return manager.getAppWidgetIds(new ComponentName(context, LauncherWidgetProvider.class)); }
     boolean owns(int id) { for (int card : cards()) if (card == id) return true; return false; }
     void schedule() { if (observing && !main.hasCallbacks(update)) main.postDelayed(update, 60); }
+    /** Geometry changes must refresh even before lifecycle observation has been re-established. */
+    void geometryChanged() { main.removeCallbacks(update); main.post(update); }
     void recent(List<RecentTasks.Task> value, boolean open, boolean clear) { tasks = List.copyOf(value); recentKnown = true; canOpen = open; canClear = clear; recentError = ""; schedule(); }
     void recentFailure(String reason) { recentKnown = false; recentError = reason == null ? "最近任务不可用" : reason; schedule(); }
     void trim() { recentGeneration++; pendingWidget = -1; tasks = List.of(); recentKnown = false; recentBusy = false; recentError = ""; shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
