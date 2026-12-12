@@ -232,7 +232,8 @@ final class LauncherWidgetChecks {
                 main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "folder member dispatches its RemoteViews click"); });
                 until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
                 require(monitor.getHits() >= 2, "native app and folder clicks use the user-authorized Activity entry, regardless of service state");
-                require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
+                require(source("LauncherWidgetViews.java").contains("return PendingIntent.getActivity(context, 0, target") && !source("LauncherWidgetViews.java").contains("if (operation.equals(\"launch\")) return action"), "standalone pinned app icons also use Activity PendingIntents, never the broadcast shortcut");
+            require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
             } finally { test.removeMonitor(monitor); }
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
