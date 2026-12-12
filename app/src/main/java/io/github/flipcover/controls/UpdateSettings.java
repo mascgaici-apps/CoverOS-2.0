@@ -92,7 +92,8 @@ final class UpdateSettings implements AutoCloseable {
             catalog = value; busy = false;
             String size = android.text.format.Formatter.formatShortFileSize(activity, value.apkSize());
             details.setText("版本 " + value.versionName() + "（构建 " + value.versionCode() + "） · " + size + "\n\n" + value.changelog());
-            if (value.versionCode() <= BuildConfig.VERSION_CODE) status.value("当前已是相同或更高版本");
+            if (value.versionCode() < BuildConfig.VERSION_CODE) status.value("更新服务器尚未发布高于当前版本的安装包（服务器 " + value.versionCode() + " / 当前 " + BuildConfig.VERSION_CODE + "）");
+            else if (value.versionCode() == BuildConfig.VERSION_CODE) status.value("当前已是最新版本");
             else if (value.minSdk() > Build.VERSION.SDK_INT) status.value("发现新版，但需要 Android API " + value.minSdk() + " 或更高版本");
             else status.value("发现新版 " + value.versionName());
             refresh();
