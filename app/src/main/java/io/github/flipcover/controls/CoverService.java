@@ -265,7 +265,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 appLaunchGeneration++;
                 dockVisibility.reset();
                 resetStatusApplication();
-                if (automaticRotation != null) automaticRotation.suspend();
+                // On a foldable, ACTION_SCREEN_OFF commonly describes the inner panel.
+                // The cover display may remain awake and must keep receiving orientation samples.
+                // checkActive() suspends only when the selected cover display itself is not ON.
+                if (automaticRotation != null) automaticRotation.checkActive();
                 main.removeCallbacks(restoreFromLauncherCard); pendingLauncherDisplay = -1;
                 main.removeCallbacks(updateDisplay); main.removeCallbacks(settledDisplay);
                 removeWindows(); signature = ""; setStatus("息屏期间已隐藏");

@@ -9,6 +9,12 @@ public class CoverRotationTest {
         assertTrue("rotation should debounce noisy sensor changes", CoverRotation.APPLY_DEBOUNCE_MS >= 120 && CoverRotation.APPLY_DEBOUNCE_MS <= 250);
         assertTrue("busy retries must be slower than normal debounce", CoverRotation.BUSY_RETRY_DELAY_MS > CoverRotation.APPLY_DEBOUNCE_MS);
     }
+    @Test public void onlyTheSelectedCoverDisplayStateControlsRotationSuspension() {
+        assertFalse(CoverRotation.shouldSuspendForDisplayState(android.view.Display.STATE_ON));
+        assertTrue(CoverRotation.shouldSuspendForDisplayState(android.view.Display.STATE_OFF));
+        assertTrue(CoverRotation.shouldSuspendForDisplayState(android.view.Display.STATE_DOZE));
+        assertTrue(CoverRotation.shouldSuspendForDisplayState(android.view.Display.STATE_UNKNOWN));
+    }
     @Test public void SamsungLockScreenRotationSettingMustBeConfirmed() {
         assertTrue(CoverRotation.lockScreenRotationAllowed(true, "1\n"));
         assertFalse(CoverRotation.lockScreenRotationAllowed(true, "0"));

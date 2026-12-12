@@ -51,6 +51,8 @@ final class CoverRotation {
         if (!enabled || suspended) return;
         suspended = true; generation++; candidate = pendingAngle = -1; busyRetries = 0; owner.main.removeCallbacks(apply); owner.main.removeCallbacks(sample); sensor.disable();
     }
+    // A foldable's inner-screen OFF event must not stop rotation while its cover display stays ON.
+    static boolean shouldSuspendForDisplayState(int state) { return state != Display.STATE_ON; }
     static boolean lockScreenRotationAllowed(boolean ok, String output) { return ok && output != null && output.trim().equals("1"); }
     static int systemMode(boolean ok, String output) { if (!ok || output == null) return -1; String state = output.trim(); return state.equals("free") ? 0 : state.matches("lock [0-3]") ? 1 : -1; }
     static String label(boolean automatic, int mode) { return automatic ? "工具自动旋转" : mode == 1 ? "旋转锁定" : mode == 0 ? "系统旋转" : "旋转状态未知"; }
@@ -64,7 +66,7 @@ final class CoverRotation {
         if (!enabled) return;
         Display selected = Displays.selected(owner, owner.prefs);
         if (CoverService.instance != owner || !owner.prefs.enabled() || selected == null || selected.getDisplayId() != displayId) { stop(); return; }
-        if (selected.getState() != Display.STATE_ON) { suspend(); return; }
+        if (shouldSuspendForDisplayState(selected.getState())) { suspend(); return; }
         // Resume the user's mode with its original posture calibration, using fresh sensor input.
         if (suspended) { suspended = false; listen(); }
     }
