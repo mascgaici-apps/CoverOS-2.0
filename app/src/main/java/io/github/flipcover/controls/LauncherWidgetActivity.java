@@ -63,7 +63,7 @@ public final class LauncherWidgetActivity extends Activity {
             // as a missing service for this path.
             diagnostics.event(request, "dispatch via=standalone");
             android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
-            CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> finish());
+            CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); });
             return;
         }
         AppLauncher.Check check = AppLauncher.check(this, prefs, target);
