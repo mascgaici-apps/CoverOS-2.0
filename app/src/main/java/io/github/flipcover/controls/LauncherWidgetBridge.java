@@ -152,12 +152,18 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
                 if (service == null || !service.launcherSurface(item, target)) notice(selected, "请开启浮窗服务后使用此功能");
                 return;
             }
-            case "edit" -> { notice(selected, AppLauncherModel.EDIT_HINT); return; }
+            case "edit" -> { openSettingsOnDisplay(selected, target, "hub"); return; }
             case "apps" -> { return; } // Ignore stale Dock toggle PendingIntents from older card views.
             case "side" -> {
                 if (!prefs.actions("favorites").contains(item) || !ActionCatalog.valid(item)) return;
                 if (item.equals("app_hub")) state.closeFolder();
-                else { CoverService service = CoverService.instance; if (service == null || !service.launcherAction(item, target)) notice(selected, "请解锁外屏并开启浮窗服务后使用此快捷操作"); return; }
+                else {
+                    CoverService service = CoverService.instance;
+                    if (service != null && service.launcherAction(item, target)) return;
+                    if (service == null && openStandaloneShortcut(item, selected, target)) return;
+                    notice(selected, "此快捷操作需要浮窗服务；应用图标可在无障碍服务失效时独立启动");
+                    return;
+                }
             }
             case "refresh" -> { requestTasks(id, target, null); return; }
             case "clear" -> {
@@ -175,6 +181,32 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         if (state.folder == null && state.pendingPage < 0 && (operation.equals("next") || operation.equals("previous"))) prefs.launcherPage(state.page);
         requestedIcons.clear();
         schedule();
+    }
+    static String standaloneSection(String id) {
+        return switch (id == null ? "" : id) {
+            case "configure", "app_dock" -> "dock";
+            case "apps" -> "apps";
+            case "app_hub" -> "hub";
+            default -> null;
+        };
+    }
+    private boolean openStandaloneShortcut(String id, Display selected, int target) {
+        String section = standaloneSection(id);
+        return section != null && openSettingsOnDisplay(selected, target, section);
+    }
+    private boolean openSettingsOnDisplay(Display selected, int target, String section) {
+        if (selected == null || selected.getDisplayId() != target || !AppLauncher.ready(context, prefs, target)) {
+            if (selected != null) notice(selected, "请先解锁外屏后再打开设置");
+            return false;
+        }
+        try {
+            Intent request = new Intent(context, MainActivity.class).putExtra("section", section);
+            MainActivity.startOnDisplay(context, request, target);
+            return true;
+        } catch (RuntimeException error) {
+            notice(selected, "无法在外屏打开设置：" + error.getClass().getSimpleName());
+            return false;
+        }
     }
     private void launch(int widget, String item) {
         AppLauncher launcher = CoverApp.launcher(context); long request = launcher.diagnostics.begin("native_card_direct");

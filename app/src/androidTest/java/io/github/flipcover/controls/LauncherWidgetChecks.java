@@ -445,11 +445,18 @@ final class LauncherWidgetChecks {
             main(() -> { Bundle visible = new Bundle(); visible.putBoolean("visible", true); bridge.optionsChanged(ids[0], visible); bridge.refresh(); });
             SystemClock.sleep(160); test.waitForIdleSync();
             Map<String, ?> before = prefs.data.getAll();
-            main(() -> card.findViewById(R.id.launcher_edit).performClick());
-            until(() -> nativeToast(bridge) != null, "real edit PendingIntent creates an Android Toast");
-            require(nativeToast(bridge).getView() == null && nativeToast(bridge).getDuration() == android.widget.Toast.LENGTH_SHORT, "guidance uses system text Toast, with no custom popup view");
-            require(card.findViewById(R.id.launcher_panel).getVisibility() == View.VISIBLE && text(card, "知道了") == null, "edit guidance leaves the card visible without a confirmation button");
-            require(before.equals(prefs.data.getAll()), "edit Toast never changes shared content"); frame("edit-toast");
+            require(CoverService.instance == null, "settings fallback is exercised with the accessibility service unavailable");
+            require("hub".equals(LauncherWidgetBridge.standaloneSection("app_hub")) && "dock".equals(LauncherWidgetBridge.standaloneSection("configure")) && "apps".equals(LauncherWidgetBridge.standaloneSection("apps")) && LauncherWidgetBridge.standaloneSection("torch") == null, "standalone widget shortcuts map only supported settings destinations");
+            Instrumentation.ActivityMonitor settingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
+            try {
+                main(() -> card.findViewById(R.id.launcher_edit).performClick());
+                Activity settings = settingsMonitor.waitForActivityWithTimeout(6000);
+                require(settings instanceof MainActivity, "native card settings button opens the settings Activity without AccessibilityService");
+                require(settings.getDisplay() != null && settings.getDisplay().getDisplayId() == target, "native card settings open on the selected cover display");
+                require("hub".equals(settings.getIntent().getStringExtra("section")), "native card settings button opens the launcher settings section");
+                main(settings::finish);
+            } finally { test.removeMonitor(settingsMonitor); }
+            require(before.equals(prefs.data.getAll()), "opening native card settings does not mutate shared content"); frame("edit-settings");
             frame("apps");
             main(() -> {
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);

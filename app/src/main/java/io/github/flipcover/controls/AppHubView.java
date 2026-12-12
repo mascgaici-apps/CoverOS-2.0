@@ -526,9 +526,36 @@ final class AppHubView extends PanelSurface {
         android.view.SubMenu density = menu.getMenu().addSubMenu("桌面密度"); String[] styles = {"compact", "normal", "easy"}, titles = {"紧凑", "普通", "易点"}; for (int i = 0; i < styles.length; i++) { String value = styles[i]; density.add(0, i + 1, 0, titles[i]).setCheckable(true).setChecked(value.equals(prefs.workspaceDensity())).setOnMenuItemClickListener(item -> { prefs.data.edit().putString("hub_workspace_density", value).apply(); workspaceOptionsChanged(); return true; }); }
         menu.show();
     }
+    private void organizationModes() {
+        AppWorkspaceTools.Actions modes = workspaceTools.actions("选择整理模式", null);
+        modes.add((prefs.hubSort().equals("manual") ? "✓ " : "") + "手动模式 · 自己拖动排列", !prefs.workspaceLocked(), () -> {
+            manualMode(); grid.editing(true);
+            toast("已切换到手动模式，可长按图标拖动到任意格位");
+        });
+        modes.add((prefs.hubSort().equals("manual") ? "" : "✓ ") + "自动模式 · 按规则排列", this::automaticSortModes);
+    }
+    private void automaticSortModes() {
+        AppWorkspaceTools.Actions modes = workspaceTools.actions("自动整理 · 选择排序规则", null);
+        String[] values = {"name", "reverse", "installed_newest", "installed_oldest", "used_most", "used_least", "last_used", "recent"};
+        String[] labels = {"按名称 A → Z", "按名称 Z → A", "按安装日期 · 新到旧", "按安装日期 · 旧到新", "按使用频率 · 高到低", "按使用频率 · 低到高", "最近启动的应用优先", "系统最近任务优先"};
+        for (int i = 0; i < values.length; i++) {
+            String value = values[i], label = labels[i];
+            modes.add((prefs.hubSort().equals(value) ? "✓ " : "") + label, () -> {
+                grid.cancelInteraction(); grid.editing(false);
+                prefs.data.edit().putString("hub_sort", value).apply();
+                sort.setText(sortLabel()); filter();
+                toast("已启用自动整理：" + label);
+            });
+        }
+    }
     private void appMenu(View anchor, String id) {
         if (id.isEmpty()) {
             AppWorkspaceTools.Actions menu = workspaceTools.actions("应用中心布局", null);
+            menu.add("整理模式：手动 / 自动", this::organizationModes);
+            menu.add(grid.editing() ? "完成手动整理" : "进入手动拖动整理", !prefs.workspaceLocked(), () -> {
+                manualMode(); grid.editing(!grid.editing());
+                toast(grid.editing() ? "已进入手动整理模式，可拖动图标调整位置" : "已完成手动整理");
+            });
             menu.add("每行图标数量（当前 " + prefs.launcherGridColumns() + " 个）", () -> {
                 AppWorkspaceTools.Actions columns = workspaceTools.actions("每行显示几个图标", null);
                 for (int value = 3; value <= 6; value++) { final int count = value; columns.add((count == prefs.launcherGridColumns() ? "✓ " : "") + count + " 个", () -> { grid.gridSize(count, prefs.launcherGridRows()); toast("每行显示 " + count + " 个图标"); }); }
@@ -537,7 +564,6 @@ final class AppHubView extends PanelSurface {
                 AppWorkspaceTools.Actions rows = workspaceTools.actions("每屏显示几行", null);
                 for (int value = 3; value <= 6; value++) { final int count = value; rows.add((count == prefs.launcherGridRows() ? "✓ " : "") + count + " 行", () -> { grid.gridSize(prefs.launcherGridColumns(), count); toast("每屏显示 " + count + " 行"); }); }
             });
-            menu.add(grid.editing() ? "完成应用整理" : "整理应用（拖动排序）", () -> { manualMode(); grid.editing(!grid.editing()); toast(grid.editing() ? "已进入整理模式" : "已完成应用整理"); });
             return;
         }
         if (grid.layoutSnapshot().folder(id) != null) { workspaceTools.menu(anchor, id); return; }
