@@ -10,7 +10,7 @@ public class CoverRotationTest {
         assertTrue("busy retries must be slower than normal debounce", CoverRotation.BUSY_RETRY_DELAY_MS > CoverRotation.APPLY_DEBOUNCE_MS);
     }
     @Test public void SamsungLockScreenRotationSettingMustBeConfirmed() {
-        assertTrue(CoverRotation.lockScreenRotationAllowed(true, "1\\n"));
+        assertTrue(CoverRotation.lockScreenRotationAllowed(true, "1\n"));
         assertFalse(CoverRotation.lockScreenRotationAllowed(true, "0"));
         assertFalse(CoverRotation.lockScreenRotationAllowed(true, "null"));
         assertFalse(CoverRotation.lockScreenRotationAllowed(false, "1"));
