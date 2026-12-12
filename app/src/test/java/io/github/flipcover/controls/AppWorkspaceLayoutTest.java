@@ -88,4 +88,25 @@ public class AppWorkspaceLayoutTest {
         assertTrue(oneLeft.positions().containsKey("a"));
         assertEquals(3, oneLeft.apps().size());
     }
+
+    @Test public void automaticSortKeepsFoldersAsOneTileAtFirstSortedMember() {
+        AppWorkspaceLayout saved = AppWorkspaceLayout.sequential(List.of("alpha", "beta", "charlie", "delta")).merge("beta", "alpha");
+        String folderId = saved.folders().keySet().iterator().next();
+        AppWorkspaceLayout sorted = AppWorkspaceLayout.sorted(List.of("delta", "beta", "charlie", "alpha"), saved, 6, 5);
+        assertEquals(List.of("delta", folderId, "charlie"), sorted.ordered());
+        assertEquals(1, sorted.span(folderId));
+        assertEquals(4, sorted.apps().size());
+        assertEquals(3, sorted.size());
+        assertEquals(List.of("alpha", "beta"), sorted.folder(folderId).members());
+    }
+
+    @Test public void automaticSearchShowsFolderWhenAnyMemberMatchesWithoutDuplicatingIt() {
+        AppWorkspaceLayout saved = AppWorkspaceLayout.sequential(List.of("alpha", "beta", "charlie")).merge("beta", "alpha");
+        String folderId = saved.folders().keySet().iterator().next();
+        AppWorkspaceLayout sorted = AppWorkspaceLayout.sorted(List.of("beta", "charlie"), saved, 4, 4);
+        assertEquals(List.of(folderId, "charlie"), sorted.ordered());
+        assertEquals(1, sorted.span(folderId));
+        assertEquals(2, sorted.size());
+        assertEquals(3, sorted.apps().size());
+    }
 }
