@@ -29,7 +29,7 @@ final class UpdateSettings implements AutoCloseable {
     private AppUpdater updater;
     private UpdateCatalog catalog;
     private File apk;
-    private boolean busy, preparingInstall, handedToInstaller;
+    private boolean busy, preparingInstall, installAfterDownload, handedToInstaller;
     UpdateSettings(Activity activity, Runnable back) {
         this.activity = activity; this.back = back; view = SettingsUi.group(activity); view.setTag("about-update");
         status = SettingsUi.valueRow(activity, "在线更新", "手动检查更新，确认后下载和安装", null); status.setTag("update-status"); status.value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); view.addView(status);
@@ -57,7 +57,7 @@ final class UpdateSettings implements AutoCloseable {
         if (busy) primaryLabel = preparingInstall ? R.string.update_verifying : catalog == null ? R.string.update_checking : R.string.update_downloading;
         else if (handedToInstaller) primaryLabel = R.string.update_installer_opened;
         else if (available && apk != null) { primaryAction = Action.INSTALL; primaryLabel = activity.getPackageManager().canRequestPackageInstalls() ? R.string.update_install : R.string.update_allow_install; }
-        else if (available) { primaryAction = Action.DOWNLOAD; primaryLabel = R.string.update_download; }
+        else if (available) { primaryAction = Action.DOWNLOAD; primaryLabel = R.string.update_download_install; }
         else { primaryAction = Action.CHECK; primaryLabel = R.string.update_check; }
         primary.setText(primaryLabel); primary.setEnabled(updater != null && !busy && !handedToInstaller);
         secondaryAction = busy ? Action.CANCEL : available ? Action.CHECK : Action.BACK;
@@ -66,18 +66,19 @@ final class UpdateSettings implements AutoCloseable {
     }
     void check() {
         if (updater == null || busy || handedToInstaller) return;
-        busy = true; preparingInstall = false; catalog = null; apk = null; status.value("正在检查更新…"); details.setText("正在连接更新服务器"); progress.setVisibility(View.INVISIBLE); refresh(); updater.check(listener);
+        busy = true; preparingInstall = false; installAfterDownload = false; catalog = null; apk = null; status.value("正在检查更新…"); details.setText("正在连接更新服务器"); progress.setVisibility(View.INVISIBLE); refresh(); updater.check(listener);
     }
     private void download() {
         if (updater == null || busy || handedToInstaller || catalog == null) return;
-        busy = true; preparingInstall = false; apk = null; status.value("正在下载更新…"); progress.setProgress(0); progress.setVisibility(View.VISIBLE); refresh(); updater.download(catalog, listener);
+        busy = true; preparingInstall = false; installAfterDownload = true; apk = null; status.value("正在下载更新…"); progress.setProgress(0); progress.setVisibility(View.VISIBLE); refresh(); updater.download(catalog, listener);
     }
     private void install() {
         if (updater == null || busy || handedToInstaller || apk == null || catalog == null) return;
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             try {
-                status.value("请在系统设置允许安装，返回后再次点击“安装更新”");
+                status.value("请在系统设置允许本应用安装更新；返回后点击“允许安装更新”继续");
                 launch(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())));
+                refresh();
             } catch (RuntimeException error) { status.value("无法打开安装授权页面，请在系统设置中操作"); }
             return;
         }
@@ -105,6 +106,13 @@ final class UpdateSettings implements AutoCloseable {
         @Override public void verifying() { status.value("下载完成，正在校验包名、版本和签名…"); primary.setText(R.string.update_verifying); }
         @Override public void ready(File file) {
             apk = file; busy = false; progress.setVisibility(View.INVISIBLE);
+            if (installAfterDownload) {
+                installAfterDownload = false;
+                status.value("下载和校验完成，正在准备系统安装器…");
+                refresh();
+                install();
+                return;
+            }
             if (!preparingInstall) { status.value("安装包已校验，点击安装更新"); refresh(); return; }
             preparingInstall = false;
             try {
@@ -115,8 +123,8 @@ final class UpdateSettings implements AutoCloseable {
             } catch (RuntimeException error) { status.value("无法打开系统安装器，请检查安装权限后重试"); Toast.makeText(activity, "无法打开系统安装器", Toast.LENGTH_LONG).show(); }
             refresh();
         }
-        @Override public void failed(String message) { busy = preparingInstall = false; apk = null; progress.setVisibility(View.INVISIBLE); status.value(message); refresh(); }
+        @Override public void failed(String message) { busy = preparingInstall = installAfterDownload = false; apk = null; progress.setVisibility(View.INVISIBLE); status.value(message); refresh(); }
     };
-    void pause() { if (busy && updater != null) { updater.cancel(); busy = preparingInstall = false; progress.setVisibility(View.INVISIBLE); status.value("已取消，可重新检查或下载"); refresh(); } }
+    void pause() { if (busy && updater != null) { updater.cancel(); busy = preparingInstall = installAfterDownload = false; progress.setVisibility(View.INVISIBLE); status.value("已取消，可重新检查或下载"); refresh(); } }
     @Override public void close() { if (updater != null) updater.close(); updater = null; busy = false; }
 }
