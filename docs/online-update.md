@@ -71,6 +71,22 @@ debug 使用 `:app:assembleDebug` 构建后，按上表命名整理到 `dist/upd
 
 GitHub 全云端分发：推送与 Gradle versionName 一致的 `v<versionName>` 标签后，工作流自动完成检查、正式签名打包、配套文件生成和 GitHub 预发布。发布前重新核验同次 artifact 的 APK 签名、身份、源码提交及哈希；上传后再下载复核，不覆盖旧资产。凭据和恢复规则见 [云端流程](engineering-workflow.md#全云端-github-apk)。GitHub 发布不会自动切换现有更新服务器的 catalog，应用内更新地址保持不变。后续新包必须递增 versionCode。
 
+## GitHub 自动部署到现有更新服务器
+
+标签构建在正式签名 APK、catalog、版本清单和 GitHub 预发布全部成功后，才可选择执行 `deploy-update-server` 作业。该作业默认关闭，不会因普通 main 推送自动改动线上目录。启用后通过固定 SSH 主机密钥的 SFTP 上传 APK，再通过 SSH 校验远端 SHA-256 并原子替换 `catalog.json`；旧版本 APK 保留，版本号不可回退或复用。最后从应用配置中的 HTTPS catalog URL 重新读取线上目录，逐字段核对版本、路径、大小和哈希。
+
+首次配置：
+
+1. 在 GitHub 仓库 Settings → Environments 创建 `update-server` 环境。
+2. 在仓库 Variables 设置 `ENABLE_UPDATE_SERVER_DEPLOYMENT=true`，并设置 `UPDATE_SERVER_HOST`、`UPDATE_SERVER_USER`、`UPDATE_SERVER_PORT` 和 `UPDATE_SERVER_ROOT`。
+3. 在 `update-server` 环境 Secrets 设置 `UPDATE_SERVER_SSH_PRIVATE_KEY` 和 `UPDATE_SERVER_KNOWN_HOSTS`。known_hosts 必须来自服务商提供或经独立指纹核验的服务器主机公钥；非 22 端口条目格式为 `[主机名]:端口 ssh-ed25519 ...`。不要把私钥、密码或主机密钥写入源码、Issue 或聊天。
+4. `UPDATE_SERVER_ROOT` 必须是服务器上实际映射到 `https://pi.eternally.bid:38083/appversion/v1/ZFlip5/` 的绝对目录；目录下应由 Web 服务提供 `catalog.json` 和 `releases/<versionCode>/<APK文件名>`。SSH 账号需要受限写入该项目目录，并允许执行 `mkdir`、`mv`、`sha256sum`；SFTP 单独账号若不能执行原子切换命令则不满足此部署器的要求。
+5. 建议为 `update-server` 环境启用人工审批。第一次运行先在测试项目/备份目录验证路径映射，再开启自动发布。
+
+部署器先读取现有线上 catalog，若线上版本高于待发布版本、相同 versionCode 却对应不同 APK 哈希，或 HTTPS catalog 无法读取，都会拒绝部署。APK 先上传并核对哈希，最后才切换 catalog；如果最终线上 HTTPS 回读失败，作业会失败并保留日志，需检查服务端映射/缓存，不会伪报发布成功。
+
+如果当前更新服务器只有网页管理面板、没有 SSH/SFTP 与受限目录权限，请提供服务商名称或上传 API 的官方说明；不要把网页登录密码放入 GitHub Secrets 后直接猜测接口。可以再针对该服务商的正式上传接口实现专用部署适配器。
+
 ## 验证入口
 
 ```sh
