@@ -20,7 +20,7 @@ public final class LauncherWidgetActivity extends Activity {
     private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() { public void onReceive(android.content.Context context, android.content.Intent intent) { event("screen_off"); finish(); } };
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved); target = getIntent().getIntExtra("display", -1); widget = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1); item = getIntent().getStringExtra("item");
-        diagnostics = CoverApp.launcher(this).diagnostics; request = diagnostics.begin("native_card"); event("create restored=" + (saved != null));
+        diagnostics = CoverApp.launcher(this).diagnostics; request = diagnostics.begin("native_card"); event("create restored=" + (saved != null) + " operation=" + getIntent().getStringExtra("operation") + " itemPresent=" + (item != null));
         application = "launch".equals(getIntent().getStringExtra("operation")) || item != null && item.startsWith("app:") && "side".equals(getIntent().getStringExtra("operation"));
         if (saved != null) { reject("restored_entry"); return; }
         if (!CoverApp.launcherWidgets(this).owns(widget)) { reject("widget_removed"); return; }
