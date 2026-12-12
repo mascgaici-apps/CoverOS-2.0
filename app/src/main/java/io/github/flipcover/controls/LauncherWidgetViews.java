@@ -184,23 +184,21 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
         float cellHeight = Math.max(44f, gridHeight / 5f);
         float cellWidth = width / columns;
-        view.setInt(R.id.launcher_grid, "setNumColumns", columns);
-        // Size the collection viewport once. Repeating a parent layout action for every
-        // app needlessly inflates the RemoteViews parcel on large installed-app catalogs.
+        view.setInt(R.id.launcher_grid, "setColumnCount", columns);
+        // Samsung's cover-screen widget host can render RemoteViews collections but
+        // does not reliably dispatch their PendingIntent templates. Use ordinary
+        // RemoteViews children with one immutable, item-specific Activity PendingIntent
+        // per tile. This removes the collection fill-in hop from the app launch path.
         view.setViewLayoutWidth(R.id.launcher_grid, width, TypedValue.COMPLEX_UNIT_DIP);
-        RemoteViews.RemoteCollectionItems.Builder gridItems = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2);
+        view.removeAllViews(R.id.launcher_grid);
         for (String id : layout.ordered()) {
             AppWorkspaceLayout.Folder folder = layout.folder(id);
-            RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
+            RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, false);
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
             item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
-            item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
-            gridItems.addItem(AppLauncherModel.itemId(id), item);
+            item.setOnClickPendingIntent(R.id.launcher_cell, activity(folder == null ? "launch" : "folder", id));
+            view.addView(R.id.launcher_grid, item);
         }
-        Intent gridClick = intent("launch", null);
-        PendingIntent gridTemplate = activityTemplate(gridClick);
-        view.setPendingIntentTemplate(R.id.launcher_grid, gridTemplate);
-        view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
         view.setViewVisibility(R.id.launcher_previous, View.GONE);
@@ -368,7 +366,9 @@ final class LauncherWidgetViews {
     private PendingIntent activity(String operation, String item) {
         Intent target = intent(operation, item).setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
-        if (Build.VERSION.SDK_INT >= 35) options.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        // Creator-side BAL opt-in is required from Android 14 onward; keep every
+        // standalone item PendingIntent on the same policy as the former template.
+        if (Build.VERSION.SDK_INT >= 34) options.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
         return PendingIntent.getActivity(context, 0, target, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE, options.toBundle());
     }
     @androidx.annotation.RequiresApi(31)
