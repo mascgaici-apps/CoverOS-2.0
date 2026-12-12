@@ -9,6 +9,7 @@
     <string name="update_check">检查更新</string>
     <string name="update_recheck">重新检查</string>
     <string name="update_download">下载更新</string>
+    <string name="update_download_install">下载并安装</string>
     <string name="update_install">安装更新</string>
     <string name="update_allow_install">允许安装更新</string>
     <string name="update_cancel">取消</string>
