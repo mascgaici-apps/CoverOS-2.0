@@ -41,8 +41,13 @@ final class AppWorkspaceChecks {
         SystemClock.sleep(100); test.waitForIdleSync();
     }
     private void touch(int action, float x, float y) {
-        if (action == MotionEvent.ACTION_DOWN) down = SystemClock.uptimeMillis();
-        main(() -> { MotionEvent event = MotionEvent.obtain(down, down, action, x, y, 0); grid.dispatchTouchEvent(event); event.recycle(); });
+        // Keep instrumentation gestures deterministic without accidentally creating a fling.
+        // All events previously shared the DOWN timestamp, which is not a valid touch timeline
+        // for VelocityTracker and can produce device-dependent release velocities.
+        if (action == MotionEvent.ACTION_DOWN) down = SystemClock.uptimeMillis() - 11_000L;
+        long eventTime = action == MotionEvent.ACTION_DOWN ? down
+                : action == MotionEvent.ACTION_MOVE ? down + 10_000L : down + 11_000L;
+        main(() -> { MotionEvent event = MotionEvent.obtain(down, eventTime, action, x, y, 0); grid.dispatchTouchEvent(event); event.recycle(); });
     }
     private float x(int slot) { return ((slot % grid.capacity()) % grid.getNumColumns() + .5f) * (grid.getWidth() / grid.getNumColumns()); }
     private float y(int slot) { return ((slot % grid.capacity()) / grid.getNumColumns() + .5f) * (grid.gridHeight() / (grid.capacity() / grid.getNumColumns())); }
