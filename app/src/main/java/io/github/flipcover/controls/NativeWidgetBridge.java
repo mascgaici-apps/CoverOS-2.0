@@ -294,7 +294,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         if (launcherBounds == null) return selectedFrame;
         WidgetSafeArea.Frame constrained = WidgetSafeArea.intersect(selectedFrame, safeFrame);
         return constrained.width() >= 80 && constrained.height() >= 60
-            ? constrained : WidgetSafeArea.preferUsable(selectedFrame, safeFrame, 80, 60);
+            ? constrained : WidgetSafeArea.preferUsable(safeFrame, selectedFrame, 80, 60);
     }
     SizeF size(int outer) { WidgetSafeArea.Frame frame = frame(outer); return new SizeF(Math.max(1, frame.width()), Math.max(1, frame.height())); }
     SizeF size(int outer, int width, int height) { SizeF full = size(outer); return new SizeF(full.getWidth() * width / 4, full.getHeight() * height / 4); }
