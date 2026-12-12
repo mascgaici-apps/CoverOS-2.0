@@ -55,6 +55,18 @@ final class AppWorkspaceLayout {
     int extent() { int end = 0; for (String id : positions.keySet()) end = Math.max(end, slot(id) + (span(id) - 1) * columns + span(id)); return end; }
     int pages(int capacity) { return Math.max(1, (extent() + Math.max(1, capacity) - 1) / Math.max(1, capacity)); }
     List<String> ordered() { List<String> result = new ArrayList<>(positions.keySet()); result.sort((a, b) -> Integer.compare(slot(a), slot(b))); return result; }
+    /** Sorts the visible catalog while retaining each saved folder as one tile at its first member's sorted position. */
+    static AppWorkspaceLayout sorted(List<String> appIds, AppWorkspaceLayout saved, int columns, int rows) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        Map<String, Folder> visibleFolders = new LinkedHashMap<>();
+        for (String app : appIds) {
+            String parent = saved.parent(app);
+            String item = parent == null ? app : parent;
+            if (!result.containsKey(item)) result.put(item, result.size());
+            if (parent != null) visibleFolders.put(parent, saved.folder(parent));
+        }
+        return new AppWorkspaceLayout(result, visibleFolders, columns, rows);
+    }
     static AppWorkspaceLayout sequential(List<String> ids) {
         Map<String, Integer> result = new LinkedHashMap<>();
         for (String id : ids) if (!result.containsKey(id)) result.put(id, result.size());
