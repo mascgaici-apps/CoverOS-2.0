@@ -187,7 +187,7 @@ final class AppUpdater implements AutoCloseable {
     }
     private boolean allowedUpdateAddress(URI address) {
         try { UpdateCatalog.inProject(config.catalogUri(), address); return true; }
-        catch (IllegalArgumentException ignored) { }
+        catch (Exception ignored) { }
         if (address.equals(config.githubReleasesApi())) return true;
         try { UpdateCatalog.validateGitHubAsset(address); return true; }
         catch (IllegalArgumentException ignored) { return false; }
