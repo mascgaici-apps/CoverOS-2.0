@@ -6,6 +6,7 @@ import java.net.URI;
 /** The server's schema-1 APK catalog; paths stay inside the configured project. */
 record UpdateCatalog(String packageName, long versionCode, String versionName, int minSdk, String changelog, URI apkUri, long apkSize, String sha256) {
     static UpdateCatalog parse(String encoded, AppConfig.Update config, String expectedPackage) throws Exception {
+        if (config == null || config.catalogUri() == null || expectedPackage == null || expectedPackage.isBlank()) throw new IllegalArgumentException("更新配置无效");
         JSONObject source = new JSONObject(encoded);
         AppConfig.integer(source, "schemaVersion", 1, 1);
         String name = AppConfig.text(source, "packageName");
@@ -17,24 +18,35 @@ record UpdateCatalog(String packageName, long versionCode, String versionName, i
         String hash = AppConfig.text(source, "sha256");
         if (!hash.matches("[a-f0-9]{64}")) throw new IllegalArgumentException("更新文件校验值无效");
         URI relative = new URI(AppConfig.text(source, "apkPath"));
-        if (relative.isAbsolute() || relative.getRawAuthority() != null || relative.getRawQuery() != null || relative.getRawFragment() != null || relative.getPath() == null || relative.getPath().startsWith("/") || !relative.getPath().endsWith(".apk")) throw new IllegalArgumentException("APK 路径必须是项目内的相对路径");
+        String rawPath = relative.getRawPath();
+        if (relative.isAbsolute() || relative.getRawAuthority() != null || relative.getRawQuery() != null || relative.getRawFragment() != null || rawPath == null || rawPath.startsWith("/") || !rawPath.endsWith(".apk")) throw new IllegalArgumentException("APK 路径必须是项目内的相对路径");
         safePath(relative);
         URI download = config.catalogUri().resolve(relative);
         inProject(config.catalogUri(), download);
         return new UpdateCatalog(name, version, label, minimum, AppConfig.text(source, "changelog"), download, AppConfig.integer(source, "apkSize", 1, config.maxApkBytes()), hash);
     }
     static URI catalogUri(String address) throws Exception {
+        if (address == null || address.isBlank()) throw new IllegalArgumentException("更新目录地址无效");
         URI uri = new URI(address);
-        if (!("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())) || uri.getHost() == null || uri.getUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null || uri.getPath() == null || !uri.getPath().endsWith("/catalog.json")) throw new IllegalArgumentException("更新目录地址无效");
-        safePath(uri); return uri;
+        if (!( "https".equals(uri.getScheme()) || "http".equals(uri.getScheme())) || uri.getHost() == null || uri.getUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null || uri.getRawPath() == null || !uri.getRawPath().endsWith("/catalog.json")) throw new IllegalArgumentException("更新目录地址无效");
+        safePath(uri);
+        return uri;
     }
     static void inProject(URI catalog, URI candidate) throws Exception {
-        if (!catalog.getScheme().equals(candidate.getScheme()) || !catalog.getHost().equalsIgnoreCase(candidate.getHost() == null ? "" : candidate.getHost()) || catalog.getPort() != candidate.getPort() || candidate.getUserInfo() != null || candidate.getRawQuery() != null || candidate.getRawFragment() != null) throw new IllegalArgumentException("更新地址超出配置的服务器");
+        if (catalog == null || candidate == null || catalog.getScheme() == null || catalog.getHost() == null ||
+                !catalog.getScheme().equals(candidate.getScheme()) ||
+                !catalog.getHost().equalsIgnoreCase(candidate.getHost() == null ? "" : candidate.getHost()) ||
+                catalog.getPort() != candidate.getPort() || candidate.getUserInfo() != null ||
+                candidate.getRawQuery() != null || candidate.getRawFragment() != null) {
+            throw new IllegalArgumentException("更新地址超出配置的服务器");
+        }
         safePath(candidate);
-        if (!candidate.getPath().startsWith(catalog.resolve(".").getPath())) throw new IllegalArgumentException("更新地址超出项目目录");
+        String projectPath = catalog.resolve(".").getRawPath();
+        String candidatePath = candidate.getRawPath();
+        if (projectPath == null || candidatePath == null || !candidatePath.startsWith(projectPath)) throw new IllegalArgumentException("更新地址超出项目目录");
     }
     private static void safePath(URI uri) {
-        String path = uri.getPath();
+        String path = uri.getRawPath();
         if (path == null || path.contains("\\") || path.contains("%") || path.chars().anyMatch(Character::isISOControl)) throw new IllegalArgumentException("更新路径无效");
         for (String segment : path.split("/")) if (segment.equals(".") || segment.equals("..")) throw new IllegalArgumentException("更新路径不能越界");
     }
