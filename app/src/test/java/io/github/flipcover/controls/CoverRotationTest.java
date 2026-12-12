@@ -9,6 +9,13 @@ public class CoverRotationTest {
         assertTrue("rotation should debounce noisy sensor changes", CoverRotation.APPLY_DEBOUNCE_MS >= 120 && CoverRotation.APPLY_DEBOUNCE_MS <= 250);
         assertTrue("busy retries must be slower than normal debounce", CoverRotation.BUSY_RETRY_DELAY_MS > CoverRotation.APPLY_DEBOUNCE_MS);
     }
+    @Test public void SamsungLockScreenRotationSettingMustBeConfirmed() {
+        assertTrue(CoverRotation.lockScreenRotationAllowed(true, "1\\n"));
+        assertFalse(CoverRotation.lockScreenRotationAllowed(true, "0"));
+        assertFalse(CoverRotation.lockScreenRotationAllowed(true, "null"));
+        assertFalse(CoverRotation.lockScreenRotationAllowed(false, "1"));
+        assertFalse(CoverRotation.lockScreenRotationAllowed(true, null));
+    }
     @Test public void systemOwnershipIsNotReportedAsALock() {
         assertEquals(0, CoverRotation.systemMode(true, "free\n"));
         for (int angle = 0; angle < 4; angle++) assertEquals(1, CoverRotation.systemMode(true, "lock " + angle));
