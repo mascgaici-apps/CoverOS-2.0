@@ -51,6 +51,7 @@ final class CoverRotation {
         if (!enabled || suspended) return;
         suspended = true; generation++; candidate = pendingAngle = -1; busyRetries = 0; owner.main.removeCallbacks(apply); owner.main.removeCallbacks(sample); sensor.disable();
     }
+    static boolean lockScreenRotationAllowed(boolean ok, String output) { return ok && output != null && output.trim().equals("1"); }
     static int systemMode(boolean ok, String output) { if (!ok || output == null) return -1; String state = output.trim(); return state.equals("free") ? 0 : state.matches("lock [0-3]") ? 1 : -1; }
     static String label(boolean automatic, int mode) { return automatic ? "工具自动旋转" : mode == 1 ? "旋转锁定" : mode == 0 ? "系统旋转" : "旋转状态未知"; }
     void afterCurrent(Runnable action) { if (busy) afterFlight = action; else action.run(); }
