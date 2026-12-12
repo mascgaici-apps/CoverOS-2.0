@@ -91,8 +91,11 @@ final class RotationLifecycleChecks {
                 Runnable apply = (Runnable) get(rotation, "apply");
                 require(owner.main.hasCallbacks(apply), "a changed posture queues rotation before sleep");
                 ((BroadcastReceiver) get(owner, "screenReceiver")).onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
-                require(rotation.enabled() && !sensor.listening && !rotation.valid(), "screen off preserves switch and suspends sensor");
-                require(!owner.main.hasCallbacks(apply) && (int) get(rotation, "candidate") == -1, "sleep cancels queued candidate");
+                require(rotation.enabled() && sensor.listening && rotation.valid(), "inner-screen screen-off keeps rotation active while selected cover display remains awake");
+                require(owner.main.hasCallbacks(apply), "global screen-off broadcast does not cancel a valid cover-display rotation");
+                rotation.suspend();
+                require(rotation.enabled() && !sensor.listening && !rotation.valid(), "selected cover display sleep preserves switch and suspends sensor");
+                require(!owner.main.hasCallbacks(apply) && (int) get(rotation, "candidate") == -1, "cover-display sleep cancels queued candidate");
                 orientation(rotation, 170); apply.run();
                 require(!sensor.listening && !owner.main.hasCallbacks(apply), "late sensor and timer callbacks cannot resume a suspended session");
                 rotation.checkActive(); rotation.checkActive();
