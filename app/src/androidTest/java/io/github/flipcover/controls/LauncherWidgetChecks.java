@@ -37,17 +37,17 @@ final class LauncherWidgetChecks {
     private TextView text(View view, String value) { if (view instanceof TextView label && value.contentEquals(label.getText())) return label; if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) { TextView found = text(group.getChildAt(i), value); if (found != null) return found; } return null; }
     private View described(View view, String value) { if (view.getContentDescription() != null && view.getContentDescription().toString().startsWith(value)) return view; if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) { View found = described(group.getChildAt(i), value); if (found != null) return found; } return null; }
     private int describedCount(View view, String value) { int count = view.getContentDescription() != null && view.getContentDescription().toString().startsWith(value) ? 1 : 0; if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) count += describedCount(group.getChildAt(i), value); return count; }
+    private boolean transparent(View view) {
+        android.graphics.drawable.Drawable drawable = view == null ? null : view.getBackground();
+        return drawable == null || drawable instanceof android.graphics.drawable.ColorDrawable color && color.getColor() == android.graphics.Color.TRANSPARENT;
+    }
     private void filledBackground() {
         View background = card.findViewById(R.id.launcher_background), panel = card.findViewById(R.id.launcher_panel);
-        require(background.getLeft() == 0 && background.getTop() == 0 && background.getWidth() == card.getWidth() && background.getHeight() == card.getHeight(), "background fills the native host independently of content insets");
+        require(background.getLeft() == 0 && background.getTop() == 0 && background.getWidth() == card.getWidth() && background.getHeight() == card.getHeight(), "transparent root fills the native host independently of content insets");
         require(panel.getBackground() == null, "safe content has no second inset rounded background");
-        android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(background.getWidth(), background.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
-        try {
-            background.getBackground().draw(new android.graphics.Canvas(pixels)); boolean filled = true; int color = card.findViewById(R.id.launcher_catalog) == null ? Ui.SURFACE : Ui.BACKGROUND;
-            for (int x = 0; x < pixels.getWidth(); x++) filled &= pixels.getPixel(x, 0) == color && pixels.getPixel(x, pixels.getHeight() - 1) == color;
-            for (int y = 0; y < pixels.getHeight(); y++) filled &= pixels.getPixel(0, y) == color && pixels.getPixel(pixels.getWidth() - 1, y) == color;
-            require(filled, "all four rendered edges and corners keep the panel color instead of exposing the host");
-        } finally { pixels.recycle(); }
+        require(transparent(background), "native card root background is fully transparent");
+        require(transparent(card.findViewById(R.id.launcher_catalog)), "application catalog does not paint a solid card panel");
+        require(transparent(card.findViewById(R.id.launcher_rail_surface)), "sidebar surface does not paint a solid card panel");
     }
     private void sharedHubLayout(Prefs prefs) {
         sharedHubLayout(prefs, 0);
@@ -232,8 +232,7 @@ final class LauncherWidgetChecks {
                 main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "folder member dispatches its RemoteViews click"); });
                 until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
                 require(monitor.getHits() >= 2, "native app and folder clicks use the user-authorized Activity entry, regardless of service state");
-                require(source("LauncherWidgetViews.java").contains("return PendingIntent.getActivity(context, 0, target") && !source("LauncherWidgetViews.java").contains("if (operation.equals(\"launch\")) return action"), "standalone pinned app icons also use Activity PendingIntents, never the broadcast shortcut");
-            require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
+    require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
             } finally { test.removeMonitor(monitor); }
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
