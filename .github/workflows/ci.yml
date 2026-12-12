@@ -283,7 +283,11 @@ jobs:
           set -euo pipefail
           APK="Cache/build-output.nosync/app/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          SIGNATURE_OUTPUT="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK")"
+          printf '%s\\n' "$SIGNATURE_OUTPUT"
+          EXPECTED_CERT="$(tr -d '\\r\\n' < tools/project/release-certificate.sha256)"
+          ACTUAL_CERT="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})$/\\1/p' <<< "$SIGNATURE_OUTPUT")"
+          test -n "$EXPECTED_CERT" && test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "::error::Release APK does not match the recorded official signing certificate"; exit 1; }
           BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
           VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p' app/build.gradle | head -n1)"
           VERSION_NAME="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle | head -n1)"
