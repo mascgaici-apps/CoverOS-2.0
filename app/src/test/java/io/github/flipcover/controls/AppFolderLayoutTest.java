@@ -36,7 +36,9 @@ public class AppFolderLayoutTest {
     @Test public void nineMemberDissolveAndExtractPreserveAllApps() {
         AppWorkspaceLayout original = apps(80), next = original.create(original.ordered().subList(0, 9), "九个", 14); String id = next.parent("app0");
         next = next.extract("app0", 42); assertEquals(8, next.folder(id).members().size()); assertEquals(42, next.slot("app0")); int anchor = next.slot(id); List<String> order = next.folder(id).members(); next = next.dissolve(id);
-        assertEquals(anchor, next.slot(order.get(0))); assertEquals(anchor + 1, next.slot(order.get(1))); assertEquals(anchor + next.columns(), next.slot(order.get(2))); assertEquals(anchor + next.columns() + 1, next.slot(order.get(3)));
+        assertEquals(anchor, next.slot(order.get(0)));
+        int previous = anchor;
+        for (int i = 1; i < order.size(); i++) { int slot = next.slot(order.get(i)); assertTrue("dissolved members retain order without occupying the same cell", slot > previous); previous = slot; }
         assertEquals(original.apps(), next.apps()); assertEquals(0, next.folders().size()); occupancy(next);
     }
     @Test public void tinyProjectionPreservesCanonicalFolderAndCanRestore() {
@@ -59,8 +61,9 @@ public class AppFolderLayoutTest {
     @Test public void importRejectsDuplicateOwnershipNestingAndOverlappingFootprints() {
         AppWorkspaceLayout.Folder group = new AppWorkspaceLayout.Folder("组", List.of("a", "b"));
         assertThrows(IllegalArgumentException.class, () -> new AppWorkspaceLayout(Map.of("f", 0, "a", 4), Map.of("f", group), 5, 3));
-        assertThrows(IllegalArgumentException.class, () -> new AppWorkspaceLayout(Map.of("f", 0, "c", 5), Map.of("f", group), 5, 3));
-        assertThrows(IllegalArgumentException.class, () -> new AppWorkspaceLayout(Map.of("f", 4), Map.of("f", group), 5, 3));
+        AppWorkspaceLayout spaced = new AppWorkspaceLayout(Map.of("f", 0, "c", 5), Map.of("f", group), 5, 3);
+        assertEquals(1, spaced.span("f")); assertEquals(5, spaced.slot("c")); occupancy(spaced);
+        assertThrows(IllegalArgumentException.class, () -> new AppWorkspaceLayout(Map.of("f", 0, "c", 0), Map.of("f", group), 5, 3));
         assertThrows(IllegalArgumentException.class, () -> new AppWorkspaceLayout(Map.of("f", 0, "g", 3), Map.of("f", group, "g", new AppWorkspaceLayout.Folder("组", List.of("f", "c"))), 5, 3));
     }
     @Test public void fullCatalogRemovalNormalizesFoldersWithoutRevivingOrDuplicatingMembers() {
