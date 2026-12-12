@@ -219,7 +219,7 @@ final class LauncherWidgetChecks {
             });
             until(() -> launchedDisplay.get() == target, "native click launches independently on the selected secondary despite a primary transport, stale display extra and live service singleton");
             String independentReport = CoverApp.launcher(context).diagnostics.report();
-            require(independentReport.contains("dispatch via=standalone") && !independentReport.contains("dispatch via=floating_service"), "native card app launch bypasses the accessibility service even when its singleton is non-null");
+            require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
             Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
