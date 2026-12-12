@@ -4,15 +4,16 @@
 
 ## 客户端流程
 
-1. 从根目录 `app-config.json` 的随包副本读取固定 catalog 地址和更新参数。
-2. 手动检查目录：严格检查协议字段、包名和正整数版本，较高 `versionCode` 才提供更新；相同或更低版本不降级，系统版本不足单独提示。
+1. 从根目录 `app-config.json` 的随包副本读取 GitHub Releases API 和备用 catalog 地址。
+2. **优先检查 GitHub Releases**：读取公开 Release 列表，跳过草稿，定位同一 Release 中的 `catalog.json` 与 APK 资产，并校验 tag 必须等于 `v<versionName>`。当前 Release 流程使用预发布标记，因此客户端直接读取 Releases 列表，不依赖只返回稳定版的 `/releases/latest`。
+3. GitHub 请求失败、限流或找不到完整有效资产时，才回退到旧更新服务器 catalog；若 GitHub 正常返回当前版本，则不会用旧服务器的较低版本覆盖结果。手动检查严格检查协议字段、包名和正整数版本，较高 `versionCode` 才提供更新；相同或更低版本不降级，系统版本不足单独提示。
 3. 用户点击“下载并安装”后串行流式写入私有更新目录，支持取消和重试；进度按百分比变化更新，不将 APK 读入内存。下载与校验完成后自动进入安装准备流程。
 4. 核验目录声明的大小、SHA-256、APK 包名、版本名称/编号、最低 SDK 和当前签名证书。签名证书比对使用 Android 包管理器；APK 签名的完整密码学验证仍由系统安装器执行。
 5. 下载完成后再次核验文件元数据、签名证书和当前已安装版本。未授权时打开系统安装来源设置，用户授权后返回更新页点击“允许安装更新”继续；随后通过只读 FileProvider URI 交给系统确认。Android 不允许普通应用静默覆盖安装，最终仍需用户在系统安装器确认。
 
 离开页面、Activity 销毁或暂停中的检查/下载会取消旧请求，清除监听和迟到回调。一个页面只持有一个串行工作线程和一个 APK 缓存，未交给安装器的文件在关闭后删除；交给安装器的文件保留，下次检查按总配置的保留期限清理。旋转后不自动重新检查、下载或重放安装动作。更新会使应用进程和服务重建，安装后需在三星真机检查无障碍、通知监听、Shizuku 和原生卡片恢复，不能保证服务始终在线。
 
-HTTPS/HTTP 重定向始终限于原协议、主机、端口和项目目录，不接受 APK 的绝对 URL、查询、片段或越界路径。若将总配置改为 HTTP，Gradle 只为该主机生成明文例外；HTTP catalog 中的哈希不能认证目录来源，APK 安装仍必须通过签名证书比对和系统验证。
+备用服务器的 HTTPS/HTTP 重定向始终限于原协议、主机、端口和项目目录。GitHub 主源仅允许固定的 GitHub API、github.com Release 资产及 GitHub Release 资产 CDN；下载重定向仍限制在这些受信主机。catalog 中的 APK 文件名必须与同一 Release 的资产名称一致。APK 下载后还会校验大小、SHA-256、包名、版本、最低 SDK 和已安装应用签名。
 
 ## 服务端 schema 1
 
@@ -69,9 +70,13 @@ debug 使用 `:app:assembleDebug` 构建后，按上表命名整理到 `dist/upd
 
 现有更新服务器：在服务器创建 APK 类型项目 `ZFlip5`、项目版本 `v1`，以 `versionCode` 为发布编号上传该目录内的两个文件，再手动发布。本机准备命令只生成产物；签名私钥不能上传到文件分发服务器。
 
-GitHub 全云端分发：推送与 Gradle versionName 一致的 `v<versionName>` 标签后，工作流自动完成检查、正式签名打包、配套文件生成和 GitHub 预发布。发布前重新核验同次 artifact 的 APK 签名、身份、源码提交及哈希；上传后再下载复核，不覆盖旧资产。凭据和恢复规则见 [云端流程](engineering-workflow.md#全云端-github-apk)。GitHub 发布不会自动切换现有更新服务器的 catalog，应用内更新地址保持不变。后续新包必须递增 versionCode。
+GitHub 全云端分发：推送与 Gradle versionName 一致的 `v<versionName>` 标签后，工作流自动完成检查、正式签名打包、配套文件生成和 GitHub 预发布。发布前重新核验同次 artifact 的 APK 签名、身份、源码提交及哈希；上传后再下载复核，不覆盖旧资产。凭据和恢复规则见 [云端流程](engineering-workflow.md#全云端-github-apk)。GitHub Release 同时就是客户端主更新源：同一 Release 中必须包含 `catalog.json`、`flipcover-<versionName>.apk`、`release-manifest.json` 和 `RELEASE.md`。客户端从 Releases API 自动发现最新有效版本并下载同一 Release 的 APK，不需要同步更新旧服务器 catalog。后续新包必须递增 versionCode。
 
-## GitHub 自动部署到现有更新服务器
+## 旧服务器备用源（可选）
+
+旧服务器 `https://pi.eternally.bid:38083/appversion/v1/ZFlip5/catalog.json` 现在只作为 GitHub 主源不可用时的备用源。即使停机，也不影响客户端从 GitHub 检查和下载更新；只有 GitHub 主源同时不可用时，备用检查才会失败。
+
+## GitHub 自动部署到旧服务器（可选）
 
 标签构建在正式签名 APK、catalog、版本清单和 GitHub 预发布全部成功后，才可选择执行 `deploy-update-server` 作业。该作业默认关闭，不会因普通 main 推送自动改动线上目录。启用后通过固定 SSH 主机密钥的 SFTP 上传 APK，再通过 SSH 校验远端 SHA-256 并原子替换 `catalog.json`；旧版本 APK 保留，版本号不可回退或复用。最后从应用配置中的 HTTPS catalog URL 重新读取线上目录，逐字段核对版本、路径、大小和哈希。
 
@@ -85,7 +90,7 @@ GitHub 全云端分发：推送与 Gradle versionName 一致的 `v<versionName>`
 
 部署器先读取现有线上 catalog，若线上版本高于待发布版本、相同 versionCode 却对应不同 APK 哈希，或 HTTPS catalog 无法读取，都会拒绝部署。APK 先上传并核对哈希，最后才切换 catalog；如果最终线上 HTTPS 回读失败，作业会失败并保留日志，需检查服务端映射/缓存，不会伪报发布成功。
 
-如果当前更新服务器只有网页管理面板、没有 SSH/SFTP 与受限目录权限，请提供服务商名称或上传 API 的官方说明；不要把网页登录密码放入 GitHub Secrets 后直接猜测接口。可以再针对该服务商的正式上传接口实现专用部署适配器。
+该部署作业只用于同步旧服务器备用源，不是 GitHub 主更新发布的必要步骤。如果当前更新服务器只有网页管理面板、没有 SSH/SFTP 与受限目录权限，可以保持该作业关闭；不要把网页登录密码放入 GitHub Secrets 后猜测接口。
 
 ## 验证入口
 
