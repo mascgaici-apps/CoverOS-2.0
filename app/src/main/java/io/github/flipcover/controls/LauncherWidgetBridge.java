@@ -212,17 +212,12 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         AppLauncher launcher = CoverApp.launcher(context); long request = launcher.diagnostics.begin("native_card_direct");
         State owner = state(widget); long generation = launchGeneration, cardGeneration = owner.launchGeneration;
         java.util.function.BooleanSupplier active = () -> generation == launchGeneration && cardGeneration == owner.launchGeneration && states.get(widget) == owner && owns(widget);
-        CoverService service = CoverService.instance;
-        if (service != null) {
-            launcher.diagnostics.event(request, "dispatch via=floating_service transport=broadcast");
-            service.launchApp(item, request, active, accepted -> { });
-        } else {
-            // A stale broadcast may arrive while the host is receiving the no-service views.
-            // Preserve the actual click; Android still decides whether this start is allowed.
-            launcher.diagnostics.event(request, "dispatch via=standalone transport=broadcast");
-            Display selected = Displays.selected(context, prefs); int target = selected == null ? -1 : selected.getDisplayId();
-            launcher.launch(context, prefs, item, target, request, active, message -> { if (selected != null && active.getAsBoolean()) notice(selected, message); }, accepted -> { });
-        }
+        // Widget app icons are an independent launch surface. Never route them through
+        // CoverService: its singleton may be stale even while accessibility is unavailable.
+        // Android performs the explicit launch directly on the currently selected cover display.
+        launcher.diagnostics.event(request, "dispatch via=standalone transport=broadcast");
+        Display selected = Displays.selected(context, prefs); int target = selected == null ? -1 : selected.getDisplayId();
+        launcher.launch(context, prefs, item, target, request, active, message -> { if (selected != null && active.getAsBoolean()) notice(selected, message); }, accepted -> { });
     }
     private void notice(Display display, String message) { cancelToast(); editToast = android.widget.Toast.makeText(context.createDisplayContext(display), message, android.widget.Toast.LENGTH_SHORT); editToast.show(); }
     private void requestTasks(int widget, int target, List<RecentTasks.Task> clearing) {

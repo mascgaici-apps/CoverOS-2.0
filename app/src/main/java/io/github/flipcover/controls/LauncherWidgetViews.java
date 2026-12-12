@@ -29,7 +29,7 @@ final class LauncherWidgetViews {
     private final Prefs prefs;
     private final AppCatalogCache cache;
     private final Display display;
-    private final boolean directApps;
+    private final boolean independentAppClicks;
     private final int widget;
     private final LauncherWidgetBridge.State state;
     private final LauncherWidgetBridge.Recents recents;
@@ -41,7 +41,8 @@ final class LauncherWidgetViews {
     LauncherWidgetViews(Context context, Prefs prefs, Display display, int widget, LauncherWidgetBridge.State state, LauncherWidgetBridge.Recents recents, Set<String> shownIcons, Set<String> requestedIcons, Map<String, Bitmap> bitmaps) {
         this.context = AppLauncherStyle.fixedFontContext(context.createDisplayContext(display)); this.prefs = prefs; this.display = display; this.widget = widget; this.state = state; this.recents = recents; this.shownIcons = shownIcons; this.requestedIcons = requestedIcons;
         this.bitmaps = bitmaps;
-        directApps = CoverService.instance != null;
+        // Application clicks must never depend on whether the accessibility service is alive.
+        independentAppClicks = true;
         cache = CoverApp.catalog(context); aliases = prefs.workspaceAliases(); badges = AppLauncherModel.badges(prefs.workspaceBadges(), CoverNotifications.ready(), CoverNotifications.snapshot());
     }
     static RemoteViews message(Context context, String text) {
@@ -196,7 +197,7 @@ final class LauncherWidgetViews {
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
         Intent gridClick = intent("launch", null);
-        PendingIntent gridTemplate = directApps
+        PendingIntent gridTemplate = independentAppClicks
                 ? PendingIntent.getBroadcast(context, 0, gridClick.setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE)
                 : PendingIntent.getActivity(context, 0, gridClick.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE, ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId()).toBundle());
         view.setPendingIntentTemplate(R.id.launcher_grid, gridTemplate);
@@ -232,7 +233,7 @@ final class LauncherWidgetViews {
         }
         // A service-backed click reaches the shared launcher without an Activity trampoline.
         Intent click = intent("side", null);
-        PendingIntent template = directApps
+        PendingIntent template = independentAppClicks
                 ? PendingIntent.getBroadcast(context, 0, click.setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE)
                 : PendingIntent.getActivity(context, 0, click.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE, ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId()).toBundle());
         view.setPendingIntentTemplate(R.id.launcher_rail, template);
@@ -361,7 +362,7 @@ final class LauncherWidgetViews {
         return PendingIntent.getBroadcast(context, 0, intent(operation, item).setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
     private PendingIntent activity(String operation, String item) {
-        if (directApps && operation.equals("launch")) return action(operation, item);
+        if (operation.equals("launch")) return action(operation, item);
         return PendingIntent.getActivity(context, 0, intent(operation, item).setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE, ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId()).toBundle());
     }
     @androidx.annotation.RequiresApi(31)

@@ -217,18 +217,19 @@ final class LauncherWidgetChecks {
                 try { android.app.PendingIntent.getActivity(context, 75, click, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle()).send(); }
                 catch (android.app.PendingIntent.CanceledException error) { throw new AssertionError(error); }
             });
-            until(() -> launchedDisplay.get() == target, "native click uses the real floating service launch method and selected secondary despite a primary transport and stale display extra");
-            require(CoverApp.launcher(context).diagnostics.report().contains("dispatch via=floating_service"), "native click delegates to the same service entry as the floating launcher");
+            until(() -> launchedDisplay.get() == target, "native click launches independently on the selected secondary despite a primary transport, stale display extra and live service singleton");
+            String independentReport = CoverApp.launcher(context).diagnostics.report();
+            require(independentReport.contains("dispatch via=standalone") && !independentReport.contains("dispatch via=floating_service"), "native card app launch bypasses the accessibility service even when its singleton is non-null");
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
             Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
             try {
                 launchedDisplay.set(-1); clickRail(card.findViewById(R.id.launcher_rail), 0);
-                until(() -> launchedDisplay.get() == target, "service-backed sidebar Broadcast PendingIntent opens the app on the selected display");
+                until(() -> launchedDisplay.get() == target, "sidebar app Broadcast PendingIntent opens independently on the selected display");
                 launchedDisplay.set(-1);
                 main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "folder member dispatches its RemoteViews click"); });
-                until(() -> launchedDisplay.get() == target, "service-backed folder Broadcast PendingIntent opens the app on the selected display");
-                require(monitor.getHits() == 0, "ordinary native app clicks never create a Samsung Activity trampoline when the service exists");
+                until(() -> launchedDisplay.get() == target, "folder member Broadcast PendingIntent opens independently on the selected display");
+                require(monitor.getHits() == 0, "native app clicks never create a Samsung Activity trampoline, regardless of service state");
                 require(CoverApp.launcher(context).diagnostics.report().contains("transport=broadcast"), "diagnostics distinguish the direct broadcast path");
             } finally { test.removeMonitor(monitor); }
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);

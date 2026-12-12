@@ -58,14 +58,12 @@ public final class LauncherWidgetActivity extends Activity {
         }
         CoverService service = CoverService.instance;
         if (application) {
-            if (service != null) {
-                diagnostics.event(request, "dispatch via=floating_service");
-                service.launchApp(item, request, this::ownerReady, accepted -> finish());
-            } else {
-                diagnostics.event(request, "dispatch via=standalone");
-                android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
-                CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> finish());
-            }
+            // A card click is a direct user-authorized app launch. Do not consult the
+            // accessibility singleton here: a stale non-null service is just as unsafe
+            // as a missing service for this path.
+            diagnostics.event(request, "dispatch via=standalone");
+            android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
+            CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> finish());
             return;
         }
         AppLauncher.Check check = AppLauncher.check(this, prefs, target);
