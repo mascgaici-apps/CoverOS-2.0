@@ -476,8 +476,10 @@ final class LauncherWidgetChecks {
                 require(previous instanceof android.widget.ImageButton && next instanceof android.widget.ImageButton, "native paging arrows use bold vector buttons instead of small text glyphs");
                 require(Math.abs(page.getLeft() + page.getWidth() / 2f - pager.getWidth() / 2f) <= 1, "page indicator stays at the center of the unchanged pager strip");
                 require(previous.getRight() == page.getLeft() && next.getLeft() == page.getRight() && previous.getWidth() == next.getWidth() && previous.getWidth() == Ui.dp(activity, 44), "paging buttons sit directly beside the indicator with their original touch width");
-                View body = (View) card.findViewById(R.id.launcher_grid).getParent();
-                require(body.getBottom() == pager.getTop() && pager.getBottom() == card.findViewById(R.id.launcher_pins).getTop(), "pager stays between the unchanged app body and Dock without overlap");
+                View body = (View) card.findViewById(R.id.launcher_grid).getParent(), dock = card.findViewById(R.id.launcher_pins);
+                android.graphics.Rect bodyBounds = new android.graphics.Rect(0, 0, body.getWidth(), body.getHeight()), pagerBounds = new android.graphics.Rect(0, 0, pager.getWidth(), pager.getHeight()), dockBounds = new android.graphics.Rect(0, 0, dock.getWidth(), dock.getHeight());
+                card.offsetDescendantRectToMyCoords(body, bodyBounds); card.offsetDescendantRectToMyCoords(pager, pagerBounds); card.offsetDescendantRectToMyCoords(dock, dockBounds);
+                require(bodyBounds.bottom == pagerBounds.top && pagerBounds.bottom == dockBounds.top, "pager stays between the unchanged app body and Dock without overlap (body=" + bodyBounds + ", pager=" + pagerBounds + ", dock=" + dockBounds + ")");
                 require(!previous.isEnabled() && next.isEnabled() && previous.getAlpha() < next.getAlpha(), "first page distinguishes unavailable previous action from bright next action");
                 require(card.findViewById(R.id.launcher_grid).getHeight() > Ui.dp(activity, 185), "compacted chrome returns vertical space without adding rows"); fixedGrid(prefs);
             });
