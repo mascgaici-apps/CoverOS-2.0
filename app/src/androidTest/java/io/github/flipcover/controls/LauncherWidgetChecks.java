@@ -161,7 +161,7 @@ final class LauncherWidgetChecks {
     }
     private void fixedGrid(Prefs prefs) {
         ViewGroup grid = card.findViewById(R.id.launcher_grid); AppWorkspaceLayout layout = prefs.workspace().project(6, 5); int index = 0;
-        require(grid instanceof android.widget.GridLayout, "native app tiles use static GridLayout children rather than a Samsung-host RemoteViews collection");
+        require(grid instanceof android.widget.FrameLayout, "native app tiles use fixed-position FrameLayout children rather than auto-flow or a Samsung-host RemoteViews collection");
         require(grid.getParent() instanceof android.widget.FrameLayout, "static app tiles use a RemoteViews-supported frame instead of ScrollView");
         for (String id : layout.ordered()) {
             int slot = layout.slot(id); if (slot >= 30) continue;
