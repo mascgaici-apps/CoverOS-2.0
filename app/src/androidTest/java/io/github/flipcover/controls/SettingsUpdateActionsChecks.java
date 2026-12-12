@@ -47,7 +47,15 @@ final class SettingsUpdateActionsChecks {
             UpdateCatalog next = UpdateCatalog.parse(json.toString(), config, activity.getPackageName());
             main(() -> { listener.catalog(next); buttons("下载并安装", "重新检查"); require(tag("update-primary").isEnabled(), "new compatible version downloadable"); }); capture("update-available");
             main(() -> { tag("update-primary").performClick(); buttons("下载中…", "取消"); require(!tag("update-primary").isEnabled(), "duplicate download disabled"); listener.progress(25, 100); require(((android.widget.ProgressBar) tag("update-progress")).getProgress() == 25, "visible download progress"); listener.verifying(); buttons("校验中…", "取消"); tag("update-secondary").performClick(); buttons("下载并安装", "重新检查"); require(tag("update-progress").getVisibility() == View.INVISIBLE, "cancel resets progress"); });
-            main(() -> { listener.ready(new File(activity.getApplicationInfo().sourceDir)); buttons(activity.getPackageManager().canRequestPackageInstalls() ? "安装更新" : "允许安装更新", "重新检查"); require(tag("update-primary").isEnabled(), "verified callback offers installation"); }); capture("update-ready");
+            main(() -> {
+                listener.ready(new File(activity.getApplicationInfo().sourceDir));
+                buttons(activity.getPackageManager().canRequestPackageInstalls() ? "安装更新" : "允许安装更新", "重新检查");
+                require(tag("update-primary").isEnabled(), "verified callback offers installation");
+                set(owner, "awaitingInstallPermission", true);
+                ((UpdateSettings) owner).resumeAfterInstallPermission(false);
+                require(!(boolean) field(owner, "awaitingInstallPermission"), "permission denial clears pending auto-resume");
+                require(((SettingsUi.ValueRow) tag("update-status")).value.getText().toString().contains("尚未授予"), "permission denial explains how to retry");
+            }); capture("update-ready");
             main(() -> { set(owner, "busy", true); set(owner, "preparingInstall", true); ((UpdateSettings) owner).refresh(); buttons("校验中…", "取消"); listener.failed("测试失败，可重试"); buttons("下载并安装", "重新检查"); require(tag("update-primary").isEnabled(), "failure allows download retry"); });
             UpdateCatalog same = UpdateCatalog.parse(new JSONObject(json.toString()).put("versionCode", BuildConfig.VERSION_CODE).put("versionName", BuildConfig.VERSION_NAME).toString(), config, activity.getPackageName());
             UpdateCatalog highSdk = UpdateCatalog.parse(new JSONObject(json.toString()).put("minSdk", android.os.Build.VERSION.SDK_INT + 1).toString(), config, activity.getPackageName());

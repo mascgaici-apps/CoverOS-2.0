@@ -115,7 +115,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume(); main.removeCallbacks(statusRefresh); main.post(statusRefresh); CoverApp.bridge(this).connect();
         prefs.data.registerOnSharedPreferenceChangeListener(modeChanged); syncDockModeSetting();
-        if (updateSettings != null) updateSettings.refresh();
+        if (updateSettings != null) updateSettings.resume();
         if (appDisplaySettings != null) appDisplaySettings.resume();
         if (safeAreaSettings != null) safeAreaSettings.resume();
         if (statusPreview != null && statusPreviewHost != null && statusPreview.getParent() == null) statusPreviewHost.addView(statusPreview, new LinearLayout.LayoutParams(-1, statusPreview.heightPixels()));

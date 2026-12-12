@@ -29,7 +29,7 @@ final class UpdateSettings implements AutoCloseable {
     private AppUpdater updater;
     private UpdateCatalog catalog;
     private File apk;
-    private boolean busy, preparingInstall, installAfterDownload, handedToInstaller;
+    private boolean busy, preparingInstall, installAfterDownload, handedToInstaller, awaitingInstallPermission;
     UpdateSettings(Activity activity, Runnable back) {
         this.activity = activity; this.back = back; view = SettingsUi.group(activity); view.setTag("about-update");
         status = SettingsUi.valueRow(activity, "在线更新", "手动检查更新，确认后下载和安装", null); status.setTag("update-status"); status.value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); view.addView(status);
@@ -66,27 +66,51 @@ final class UpdateSettings implements AutoCloseable {
     }
     void check() {
         if (updater == null || busy || handedToInstaller) return;
-        busy = true; preparingInstall = false; installAfterDownload = false; catalog = null; apk = null; status.value("正在检查更新…"); details.setText("正在连接更新服务器"); progress.setVisibility(View.INVISIBLE); refresh(); updater.check(listener);
+        busy = true; preparingInstall = false; installAfterDownload = false; awaitingInstallPermission = false; catalog = null; apk = null; status.value("正在检查更新…"); details.setText("正在连接更新服务器"); progress.setVisibility(View.INVISIBLE); refresh(); updater.check(listener);
     }
     private void download() {
         if (updater == null || busy || handedToInstaller || catalog == null) return;
-        busy = true; preparingInstall = false; installAfterDownload = true; apk = null; status.value("正在下载更新…"); progress.setProgress(0); progress.setVisibility(View.VISIBLE); refresh(); updater.download(catalog, listener);
+        busy = true; preparingInstall = false; installAfterDownload = true; awaitingInstallPermission = false; apk = null; status.value("正在下载更新…"); progress.setProgress(0); progress.setVisibility(View.VISIBLE); refresh(); updater.download(catalog, listener);
     }
     private void install() {
         if (updater == null || busy || handedToInstaller || apk == null || catalog == null) return;
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             try {
-                status.value("请在系统设置允许本应用安装更新；返回后点击“允许安装更新”继续");
+                awaitingInstallPermission = true;
+                status.value("请在系统设置允许本应用安装更新；授权成功后返回此页将自动继续安装");
                 launch(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())));
                 refresh();
-            } catch (RuntimeException error) { status.value("无法打开安装授权页面，请在系统设置中操作"); }
+            } catch (RuntimeException error) { awaitingInstallPermission = false; status.value("无法打开安装授权页面，请在系统设置中手动允许本应用安装未知应用"); refresh(); }
             return;
         }
         busy = preparingInstall = true; status.value("正在核验安装包…"); refresh(); updater.prepareInstall(apk, catalog, listener);
     }
     private void launch(Intent intent) {
-        if (activity.getDisplay() == null) throw new IllegalStateException("当前显示器不可用");
-        activity.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(activity.getDisplay().getDisplayId()).toBundle());
+        android.view.Display display = activity.getDisplay();
+        if (display == null) { activity.startActivity(intent); return; }
+        try {
+            activity.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId()).toBundle());
+        } catch (RuntimeException displayLaunchError) {
+            // Some Samsung system settings / package-installer builds refuse a
+            // secondary-display launch. Retry without display routing.
+            try { activity.startActivity(intent); }
+            catch (RuntimeException fallbackError) {
+                fallbackError.addSuppressed(displayLaunchError);
+                throw fallbackError;
+            }
+        }
+    }
+    void resume() { resumeAfterInstallPermission(activity.getPackageManager().canRequestPackageInstalls()); }
+    void resumeAfterInstallPermission(boolean allowed) {
+        if (!awaitingInstallPermission) { refresh(); return; }
+        awaitingInstallPermission = false;
+        if (allowed) {
+            status.value("安装授权已开启，正在自动继续核验并安装更新…");
+            install();
+        } else {
+            status.value("尚未授予安装权限；授权后返回本页，或点击“允许安装更新”重试");
+            refresh();
+        }
     }
     private final AppUpdater.Listener listener = new AppUpdater.Listener() {
         @Override public void catalog(UpdateCatalog value) {
@@ -123,8 +147,8 @@ final class UpdateSettings implements AutoCloseable {
             } catch (RuntimeException error) { status.value("无法打开系统安装器，请检查安装权限后重试"); Toast.makeText(activity, "无法打开系统安装器", Toast.LENGTH_LONG).show(); }
             refresh();
         }
-        @Override public void failed(String message) { busy = preparingInstall = installAfterDownload = false; apk = null; progress.setVisibility(View.INVISIBLE); status.value(message); refresh(); }
+        @Override public void failed(String message) { busy = preparingInstall = installAfterDownload = false; awaitingInstallPermission = false; apk = null; progress.setVisibility(View.INVISIBLE); status.value(message); refresh(); }
     };
-    void pause() { if (busy && updater != null) { updater.cancel(); busy = preparingInstall = installAfterDownload = false; progress.setVisibility(View.INVISIBLE); status.value("已取消，可重新检查或下载"); refresh(); } }
-    @Override public void close() { if (updater != null) updater.close(); updater = null; busy = false; }
+    void pause() { if (busy && updater != null) { updater.cancel(); busy = preparingInstall = installAfterDownload = false; awaitingInstallPermission = false; progress.setVisibility(View.INVISIBLE); status.value("已取消，可重新检查或下载"); refresh(); } }
+    @Override public void close() { if (updater != null) updater.close(); updater = null; busy = false; awaitingInstallPermission = false; }
 }
