@@ -359,7 +359,7 @@ final class LauncherWidgetViews {
         intent.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
         // targetSdk 35+ no longer delegates the creator's BAL privilege by default.
-        if (Build.VERSION.SDK_INT >= 35) options.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        if (Build.VERSION.SDK_INT >= 34) options.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE, options.toBundle());
     }
     private PendingIntent action(String operation, String item) {
