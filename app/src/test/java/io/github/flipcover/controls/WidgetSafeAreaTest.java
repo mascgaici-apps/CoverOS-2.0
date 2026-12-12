@@ -9,6 +9,17 @@ public class WidgetSafeAreaTest {
         var safe = new WidgetSafeArea.Frame(0, 24, 300, 264);
         assertEquals(safe, WidgetSafeArea.preferUsable(collapsed, safe, 80, 60));
     }
+    @Test public void disjointLauncherBoundsNeverOverrideTheMeasuredSafeViewport() {
+        var staleLauncher = new WidgetSafeArea.Frame(240, 160, 100, 80);
+        var safe = new WidgetSafeArea.Frame(80, 30, 230, 210);
+        var intersection = WidgetSafeArea.intersect(staleLauncher, safe);
+        assertEquals(new WidgetSafeArea.Frame(240, 160, 70, 80), intersection);
+        var disjoint = new WidgetSafeArea.Frame(400, 300, 100, 80);
+        var empty = WidgetSafeArea.intersect(disjoint, safe);
+        assertEquals(0, empty.width(), 0);
+        assertEquals(0, empty.height(), 0);
+        assertEquals(safe, WidgetSafeArea.preferUsable(safe, disjoint, 80, 60));
+    }
     @Test public void usableLauncherBoundsRemainPreferredOverFallback() {
         var launcher = new WidgetSafeArea.Frame(12, 18, 280, 250);
         var safe = new WidgetSafeArea.Frame(0, 24, 300, 264);
