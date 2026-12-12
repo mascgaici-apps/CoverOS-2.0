@@ -52,17 +52,18 @@ final class AppUpdater implements AutoCloseable {
         task = worker.submit(() -> {
             try {
                 cleanExpired();
-                UpdateCatalog catalog;
+                UpdateCatalog resolvedCatalog;
                 try {
-                    catalog = checkGitHub(ticket);
+                    resolvedCatalog = checkGitHub(ticket);
                 } catch (Exception primaryError) {
                     if (!active(ticket)) return;
-                    try { catalog = checkBackupServer(ticket); }
+                    try { resolvedCatalog = checkBackupServer(ticket); }
                     catch (Exception backupError) {
                         backupError.addSuppressed(primaryError);
                         throw new IOException("GitHub 更新源暂不可用，备用更新源也无法连接：" + backupError.getMessage(), backupError);
                     }
                 }
+                final UpdateCatalog catalog = resolvedCatalog;
                 post(ticket, current -> current.catalog(catalog));
             } catch (Exception error) { failure(ticket, error); }
             finally { disconnect(); }
