@@ -495,60 +495,28 @@ final class LauncherWidgetChecks {
             main(this::filledBackground);
             main(() -> { ViewGroup.LayoutParams params = card.getLayoutParams(); params.height = Ui.dp(activity, 280); card.setLayoutParams(params); manager.updateAppWidgetOptions(ids[0], originalOptions); bridge.refresh(); });
             until(() -> card.findViewById(R.id.launcher_grid).getHeight() == originalGridHeight, "native host restores original height"); main(() -> fixedGrid(prefs));
-            require(describedCount(card.findViewById(R.id.launcher_pins), "常用：") == prefs.hubPins().size(), "native fixed row uses shared Dock membership");
-            require(described(card, "侧栏：旋转方向") != null, "native sidebar reads floating favorites");
-            android.widget.ListView rail = card.findViewById(R.id.launcher_rail);
-            main(() -> {
-                int full = 0; for (int i = 0; i < rail.getChildCount(); i++) {
-                    View row = rail.getChildAt(i); if (row.getTop() >= rail.getPaddingTop() && row.getBottom() <= rail.getHeight() - rail.getPaddingBottom()) full++;
-                    TextView label = row.findViewById(R.id.launcher_label); View icon = row.findViewById(R.id.launcher_icon);
-                    require(label.getTop() >= icon.getBottom() && label.getBottom() <= row.getHeight() && label.getLayout().getHeight() <= label.getHeight(), "compact sidebar icon and label stay separate without clipping");
-                    require(Math.abs(label.getTextSize() / activity.getResources().getDisplayMetrics().density - AppLauncherStyle.RAIL_LABEL_SP) < .1f, "native sidebar font stays fixed when host font scale changes");
-                }
-                int rowHeight = rail.getChildAt(0).getHeight(), available = rail.getHeight() - rail.getPaddingTop() - rail.getPaddingBottom();
-                require(full == Math.min(rail.getAdapter().getCount(), available / rowHeight), "sidebar fills the padded viewport with complete compact items and retains overflow for scrolling");
-                require(rail.getAdapter().getCount() == prefs.actions("favorites").size(), "scrolling sidebar retains every configured item");
-                require(described(card, "上一页侧栏") == null && described(card, "下一页侧栏") == null, "sidebar arrow row is removed");
-            });
-            scrollRail(rail);
-            until(() -> rail.getFirstVisiblePosition() > 0, "native sidebar accepts vertical drag to overflow items");
-            SystemClock.sleep(300); int scrolled = rail.getFirstVisiblePosition(); main(bridge::refresh); SystemClock.sleep(150);
-            require(rail.getFirstVisiblePosition() == scrolled, "card content refresh retains sidebar scroll position");
-            main(() -> rail.setSelection(0));
-            until(() -> rail.getFirstVisiblePosition() == 0, "sidebar can return to the first item");
-            require(before.equals(prefs.data.getAll()), "sidebar navigation keeps shared data read only");
-            main(() -> {
-                View appsButton = described(card, "全部应用（固定显示）"), icon = appsButton.findViewById(R.id.launcher_icon), mark = appsButton.findViewById(R.id.launcher_disabled_mark);
-                require(!appsButton.isEnabled(), "native Dock grid icon is not an action");
-                require(mark.getVisibility() == View.VISIBLE && Math.abs(mark.getWidth() * 2 - icon.getWidth()) <= 1 && mark.getHeight() == mark.getWidth() && Math.abs(mark.getLeft() * 2 + mark.getWidth() - icon.getLeft() * 2 - icon.getWidth()) <= 1 && Math.abs(mark.getTop() * 2 + mark.getHeight() - icon.getTop() * 2 - icon.getHeight()) <= 1 && Math.abs(mark.getAlpha() - .7f) < .01f, "Material block mark is centered at half size and 70 percent opacity");
-                appsButton.performClick(); bridge.action(ids[0], target, "apps", "");
-            });
-            require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE && card.findViewById(R.id.launcher_rail).getVisibility() == View.VISIBLE, "disabled grid icon and stale toggle intents cannot collapse the native card");
+            View nativePins = card.findViewById(R.id.launcher_pins), nativeRail = card.findViewById(R.id.launcher_rail_panel);
+            require(nativePins.getVisibility() == View.GONE && describedCount(nativePins, "常用：") == 0, "app-first native card keeps the collapsed floating Dock hidden");
+            require(nativeRail.getVisibility() == View.GONE && described(card, "侧栏：旋转方向") == null, "app-first native card keeps the floating favorites sidebar hidden");
+            List<String> sharedPins = new ArrayList<>(prefs.hubPins()), sharedFavorites = new ArrayList<>(prefs.actions("favorites"));
+            View appsButton = described(card, "全部应用（固定显示）");
+            require(appsButton == null, "collapsed Dock actions are not exposed inside the app-first native card");
+            main(() -> { bridge.action(ids[0], target, "apps", ""); bridge.refresh(); });
+            require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE && nativePins.getVisibility() == View.GONE && nativeRail.getVisibility() == View.GONE, "stale Dock and sidebar toggle intents cannot collapse or reflow the native app-first card");
+            require(sharedPins.equals(prefs.hubPins()) && sharedFavorites.equals(prefs.actions("favorites")), "hidden Dock and sidebar retain the shared floating configuration unchanged");
             main(this::filledBackground);
             List<RecentTasks.Task> tasks = new ArrayList<>();
             for (int i = 0; i < 6; i++) { String pkg = "fixture.recent" + i; tasks.add(new RecentTasks.Task(100 + i, target, android.os.Process.myUid() / 100000, new ComponentName(pkg, pkg + ".Main").flattenToString(), pkg, i == 0)); }
             require(AppRecentTasks.tasks(new org.json.JSONArray(AppRecentTasks.encode(tasks)), target).equals(tasks), "native pending task payload preserves canonical system identity");
             main(() -> bridge.recent(tasks, true, true));
-            until(() -> describedCount(card, "最近任务：") == 4, "native Dock renders at most four recent app groups");
-            main(() -> {
-                View dock = card.findViewById(R.id.launcher_dock_row), appsButton = described(dock, "全部应用（固定显示）"), clearButton = described(dock, "清理可见最近应用");
-                require(appsButton.getWidth() == clearButton.getWidth() && appsButton.getWidth() == Ui.dp(activity, 24), "native Dock side actions share a compact 24dp width");
-                require(Math.abs(appsButton.getLeft() + appsButton.getWidth() / 2f - (dock.getWidth() - clearButton.getLeft() - clearButton.getWidth() / 2f)) <= 1, "native Dock action centers mirror around the row center");
-                require(Math.abs(appsButton.getLeft() - (dock.getWidth() - clearButton.getRight())) <= 1, "native Dock has matching left and right outer spacing");
-                View icon = appsButton.findViewById(R.id.launcher_icon); require(icon.getLeft() >= 0 && icon.getRight() <= appsButton.getWidth() && icon.getWidth() == Ui.dp(activity, 24), "narrow apps action preserves the full icon without clipping");
-            }); frame("dock-symmetric");
-            require(described(card, "清理可见最近应用").isEnabled(), "native Dock exposes usable clear action for eligible targets");
+            require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0 && described(card, "清理可见最近应用") == null, "recent-task snapshots do not reintroduce Dock controls into the app-first card");
             RecentTasks.Locks locks = CoverApp.taskLocks(context); locks.toggle(tasks.get(1));
             require(AppDockLayout.clearTargets(tasks, prefs.hubPins(), tasks.subList(0, 4), locks).equals(tasks.subList(2, 4)), "shared clear policy excludes visible, locked and offscreen recent apps"); locks.clear();
-            main(() -> { for (RecentTasks.Task task : tasks.subList(1, 4)) locks.toggle(task); described(card, "清理可见最近应用").performClick(); });
-            until(() -> !described(card, "清理可见最近应用").isEnabled(), "late locks turn stale clear click into a harmless no-op");
-            require(described(card, "最近任务：").isEnabled(), "no-op clear retains a usable recent snapshot"); locks.clear();
             AppDockLayout.Geometry narrow = AppDockLayout.fit(200, 4, 4, 1); require(narrow.recentCount() < 4 && narrow.chrome() + (4 + narrow.recentCount()) * narrow.cell() <= 200, "shared Dock reduces recent slots at narrow widths");
             main(() -> bridge.recentFailure("fixture disconnected"));
-            until(() -> !described(card, "最近任务：").isEnabled(), "failed synchronization disables stale recent task launch");
-            require(!described(card, "清理可见最近应用").isEnabled(), "failed synchronization disables stale clear");
+            require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "recent synchronization failures cannot expose stale native Dock actions");
             main(() -> bridge.recent(List.of(), false, false));
-            until(() -> described(card, "最近任务：") == null, "empty result clears old native recent icons");
+            require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "empty recent snapshots leave the app-first native card unchanged");
             main(() -> card.findViewById(R.id.launcher_next).performClick());
             until(() -> ((TextView) card.findViewById(R.id.launcher_page)).getText().toString().startsWith("2 / "), "native next-page button browses projected saved layout");
             require(card.findViewById(R.id.launcher_previous).isEnabled() && card.findViewById(R.id.launcher_previous).getAlpha() == 1f, "previous arrow becomes bright and enabled after moving forward");
