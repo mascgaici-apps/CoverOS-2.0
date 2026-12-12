@@ -35,6 +35,10 @@ final class NativeWidgetChecks {
     NativeWidgetChecks(Instrumentation test, int width, int height) { this(test, width, height, 340); }
     NativeWidgetChecks(Instrumentation test, int width, int height, int density) { this.test = test; screenWidth = width; screenHeight = height; screenDensity = density; }
     private void require(boolean value, String why) { assertions++; if (!value) throw new AssertionError(why); }
+    private Object field(Object target, String name) {
+        try { var value = target.getClass().getDeclaredField(name); value.setAccessible(true); return value.get(target); }
+        catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+    }
     private void main(Runnable action) {
         Throwable[] error = {null}; test.runOnMainSync(() -> { try { action.run(); } catch (Throwable e) { error[0] = e; } });
         if (error[0] != null) throw new AssertionError(error[0]); test.waitForIdleSync();
@@ -69,7 +73,18 @@ final class NativeWidgetChecks {
             activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             main(() -> {
-                bridge = CoverApp.widgets(context); outerHost = new AppWidgetHost(context, 0x54455354); outerHost.deleteHost();
+                bridge = CoverApp.widgets(context);
+                bridge.schedule();
+                android.content.BroadcastReceiver screen = (android.content.BroadcastReceiver) field(bridge, "screenReceiver");
+                screen.onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
+                require((boolean) field(bridge, "screenSuspended"), "screen-off event suspends native widget relay");
+                android.os.Handler handler = (android.os.Handler) field(bridge, "main");
+                require(!handler.hasCallbacks((Runnable) field(bridge, "reconcile")), "screen-off cancels a queued display reconcile");
+                bridge.schedule(); bridge.refresh();
+                require(!((boolean) field(bridge, "listening")), "a late reconcile cannot restart widget listening while suspended");
+                screen.onReceive(context, new Intent(Intent.ACTION_SCREEN_ON));
+                require(!((boolean) field(bridge, "screenSuspended")), "screen-on clears relay suspension");
+                outerHost = new AppWidgetHost(context, 0x54455354); outerHost.deleteHost();
                 outer = outerHost.allocateAppWidgetId(); Bundle size = new Bundle();
                 size.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300); size.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 300);
                 size.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300); size.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300);

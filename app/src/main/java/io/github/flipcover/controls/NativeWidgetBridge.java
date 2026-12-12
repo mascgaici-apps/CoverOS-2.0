@@ -63,7 +63,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     private final SparseArray<RelayView> views = new SparseArray<>();
     private final Set<IntConsumer> observers = new HashSet<>();
     private final Set<Integer> dirty = new HashSet<>();
-    private boolean observing, listening, restoreBeforePublish;
+    private boolean observing, listening, restoreBeforePublish, screenSuspended;
     private int displayId = -1;
     private record ChromeArea(int displayId, int rotation, int width, int height, DockGeometry.Box safe) { }
     private ChromeArea chromeArea;
@@ -71,7 +71,10 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     private final Runnable publishDirty = () -> { Set<Integer> pending = Set.copyOf(dirty); dirty.clear(); for (int outer : pending) publish(outer); };
     private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener = (p, key) -> { if ("display".equals(key) || key != null && key.startsWith("safe_area_")) geometryChanged(); };
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent intent) { if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) stop(); else schedule(); }
+        @Override public void onReceive(Context c, Intent intent) {
+            screenSuspended = Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
+            if (screenSuspended) stop(); else schedule();
+        }
     };
     NativeWidgetBridge(Context context) {
         this.context = context.getApplicationContext(); prefs = new Prefs(context); data = context.getSharedPreferences("native_widgets", Context.MODE_PRIVATE);
@@ -211,6 +214,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         } else { displays.unregisterDisplayListener(this); prefs.data.unregisterOnSharedPreferenceChangeListener(preferenceListener); context.unregisterReceiver(screenReceiver); main.removeCallbacks(reconcile); }
     }
     void refresh() {
+        if (screenSuspended) { stop(); return; }
         try {
             int[] cards = cards(); Set<Integer> active = new HashSet<>(), retained = new HashSet<>(); main.removeCallbacks(expireDraft); long next = DRAFT_LIFETIME; boolean drafts = false;
             for (int outer : cards) {
@@ -390,7 +394,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
             main.removeCallbacks(publishDirty); main.post(publishDirty); for (IntConsumer observer : List.copyOf(observers)) observer.accept(id);
         }
     }
-    private void stop() { inputVisible.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); restoreBeforePublish = false; if (listening) try { host.stopListening(); } catch (RuntimeException ignored) { } listening = false; host.releaseViews(); views.clear(); displayId = -1; main.removeCallbacks(publishDirty); dirty.clear(); }
+    private void stop() { main.removeCallbacks(reconcile); main.removeCallbacks(expireDraft); inputVisible.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); restoreBeforePublish = false; if (listening) try { host.stopListening(); } catch (RuntimeException ignored) { } listening = false; host.releaseViews(); views.clear(); displayId = -1; main.removeCallbacks(publishDirty); dirty.clear(); }
     private void schedule() { main.removeCallbacks(reconcile); main.post(reconcile); }
     @Override public void onDisplayAdded(int id) { schedule(); }
     @Override public void onDisplayRemoved(int id) { schedule(); }
