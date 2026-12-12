@@ -23,7 +23,7 @@ function run(command, args, input) {
 }
 async function deploy() {
   const versionCode = process.argv[2];
-  if (!/^\\d+$/.test(versionCode || '')) throw new Error('Usage: node deploy-update-server.mjs <versionCode>');
+  if (!/^\d+$/.test(versionCode || '')) throw new Error('Usage: node deploy-update-server.mjs <versionCode>');
   const directory = path.resolve('dist/update-release', versionCode);
   const identity = await verifyRelease(directory);
   const catalogPath = path.join(directory, 'catalog.json');
@@ -33,11 +33,11 @@ async function deploy() {
   const host = required('UPDATE_SERVER_HOST');
   const user = required('UPDATE_SERVER_USER');
   const port = Number(required('UPDATE_SERVER_PORT'));
-  const root = required('UPDATE_SERVER_ROOT').replace(/\\/$/, '');
+  const root = required('UPDATE_SERVER_ROOT').replace(/\/$/, '');
   const keyFile = required('UPDATE_SERVER_SSH_KEY_FILE');
   const knownHosts = required('UPDATE_SERVER_KNOWN_HOSTS_FILE');
   if (!/^[A-Za-z0-9.-]+$/.test(host) || !/^[A-Za-z0-9._-]+$/.test(user) || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid SSH host, username or port');
-  if (!root.startsWith('/') || root === '' || root === '/' || root.split('/').includes('..') || !/^\\/[A-Za-z0-9._/-]+$/.test(root)) throw new Error('UPDATE_SERVER_ROOT must be a safe absolute POSIX directory');
+  if (!root.startsWith('/') || root === '' || root === '/' || root.split('/').includes('..') || !/^\/[A-Za-z0-9._/-]+$/.test(root)) throw new Error('UPDATE_SERVER_ROOT must be a safe absolute POSIX directory');
   if (!fs.statSync(keyFile).isFile() || !fs.statSync(knownHosts).isFile()) throw new Error('SSH key or pinned known_hosts file is missing');
   const target = `${user}@${host}`;
   const sshBase = ['-i', keyFile, '-p', String(port), '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', `UserKnownHostsFile=${knownHosts}`, '-o', 'ConnectTimeout=15'];
