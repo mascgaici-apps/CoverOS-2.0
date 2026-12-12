@@ -123,7 +123,7 @@ public final class UiSmokeInstrumentation extends Instrumentation {
             if (scenario.equals("native-widgets-wide")) { result.putString("result", new NativeWidgetChecks(this, 800, 748).run()); finish(Activity.RESULT_OK, result); return; }
             if (scenario.equals("native-widgets-landscape")) { result.putString("result", new NativeWidgetChecks(this, 748, 640).run()); finish(Activity.RESULT_OK, result); return; }
             if (scenario.equals("native-widgets")) { result.putString("result", new NativeWidgetChecks(this).run()); finish(Activity.RESULT_OK, result); return; }
-            if (scenario.equals("launcher-widget")) { result.putString("result", new LauncherWidgetGridChecks(this).run()); finish(Activity.RESULT_OK, result); return; }
+            if (scenario.equals("launcher-widget")) { result.putString("result", new LauncherWidgetChecks(this).run()); finish(Activity.RESULT_OK, result); return; }
             if (scenario.equals("compact-restore")) { checkCompactRestore(); result.putString("result", "PASS: compact restoration; " + assertions + " assertions"); finish(Activity.RESULT_OK, result); return; }
             if (scenario.equals("panel-entry")) { result.putString("result", new PanelEntryChecks(this).run()); finish(Activity.RESULT_OK, result); return; }
             if (scenario.equals("dock-input")) { result.putString("result", new DockInputChecks(this).run()); finish(Activity.RESULT_OK, result); return; }
