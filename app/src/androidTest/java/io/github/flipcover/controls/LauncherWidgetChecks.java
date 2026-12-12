@@ -230,13 +230,11 @@ final class LauncherWidgetChecks {
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
             Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
             try {
-                launchedDisplay.set(-1); clickRail(card.findViewById(R.id.launcher_rail), 0);
-                until(() -> launchedDisplay.get() == target, "sidebar app Activity PendingIntent opens independently on the selected display");
                 launchedDisplay.set(-1);
-                main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "folder member dispatches its RemoteViews click"); });
-                until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
-                require(monitor.getHits() >= 2, "native app and folder clicks use the user-authorized Activity entry, regardless of service state");
-    require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
+                main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "native app tile dispatches its direct Activity PendingIntent without a sidebar or AccessibilityService"); });
+                until(() -> launchedDisplay.get() == target, "native app tile Activity PendingIntent opens independently on the selected display");
+                require(monitor.getHits() >= 1, "native app tile uses the user-authorized Activity entry, regardless of service state");
+                require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
             } finally { test.removeMonitor(monitor); }
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
@@ -569,7 +567,9 @@ final class LauncherWidgetChecks {
             android.content.BroadcastReceiver launched = new android.content.BroadcastReceiver() { public void onReceive(Context c, Intent intent) { launchedDisplay.set(intent.getIntExtra("display", -1)); } };
             context.registerReceiver(launched, new android.content.IntentFilter("fixture.LAUNCHER_RESULT"), Context.RECEIVER_EXPORTED);
             try {
-                clickRail(card.findViewById(R.id.launcher_rail), 0); until(() -> launchedDisplay.get() == target, "collection fill-in click launches favorite app on selected secondary display"); launchedDisplay.set(-1);
+                main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "app tile click remains available while the native favorites sidebar is intentionally hidden"); });
+                until(() -> launchedDisplay.get() == target, "app tile click launches on selected secondary display without sidebar or AccessibilityService");
+                launchedDisplay.set(-1);
                 main(() -> {
                     android.view.ViewGroup grid = card.findViewById(R.id.launcher_grid); View member = described(grid, "修改后别名"); android.graphics.Rect hit = new android.graphics.Rect(); member.getDrawingRect(hit); grid.offsetDescendantRectToMyCoords(member, hit); long down = SystemClock.uptimeMillis();
                     for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + (action == android.view.MotionEvent.ACTION_UP ? 50 : 0), action, hit.centerX(), hit.centerY(), 0); grid.dispatchTouchEvent(event); event.recycle(); }
@@ -581,15 +581,8 @@ final class LauncherWidgetChecks {
             }
             finally { context.unregisterReceiver(launched); }
             main(() -> prefs.saveActions("favorites", List.of("app_dock", all.get(0))));
-            until(() -> described(card, "侧栏：应用 Dock") != null, "collection updates configured system shortcuts");
-            Instrumentation.ActivityMonitor dockSettingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
-            try {
-                clickRail(card.findViewById(R.id.launcher_rail), 0);
-                Activity dockSettings = dockSettingsMonitor.waitForActivityWithTimeout(6000);
-                require(dockSettings instanceof MainActivity, "sidebar Dock shortcut opens its standalone settings destination without AccessibilityService");
-                require(dockSettings.getDisplay() != null && dockSettings.getDisplay().getDisplayId() == target && "dock".equals(dockSettings.getIntent().getStringExtra("section")), "sidebar shortcut opens the Dock settings section on the selected cover display");
-                main(dockSettings::finish);
-            } finally { test.removeMonitor(dockSettingsMonitor); }
+            until(() -> prefs.actions("favorites").equals(List.of("app_dock", all.get(0))) && card.findViewById(R.id.launcher_rail_panel).getVisibility() == View.GONE,
+                    "legacy favorites configuration persists without exposing the intentionally hidden native-card sidebar");
             require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE, "native folder remains visible when the floating service is unavailable");
             main(() -> card.findViewById(R.id.launcher_back).performClick());
             until(() -> text(card, "共享文件夹") != null, "back returns to workspace");
