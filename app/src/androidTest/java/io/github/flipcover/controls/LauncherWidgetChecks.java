@@ -518,7 +518,7 @@ final class LauncherWidgetChecks {
             main(() -> bridge.recent(List.of(), false, false));
             require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "empty recent snapshots leave the app-first native card unchanged");
             main(() -> card.findViewById(R.id.launcher_next).performClick());
-            until(() -> ((TextView) card.findViewById(R.id.launcher_page)).getText().toString().startsWith("2 / "), "native next-page button browses projected saved layout");
+            until(() -> { CharSequence page = card.findViewById(R.id.launcher_page).getContentDescription(); return page != null && page.toString().startsWith("第2页，共"); }, "native next-page button browses projected saved layout");
             require(card.findViewById(R.id.launcher_previous).isEnabled() && card.findViewById(R.id.launcher_previous).getAlpha() == 1f, "previous arrow becomes bright and enabled after moving forward");
             java.util.Map<String, Object> afterPaging = new java.util.HashMap<>(prefs.data.getAll()); java.util.Map<String, Object> beforePaging = new java.util.HashMap<>(before);
             for (String key : new String[]{"launcher_page", "launcher_page_boot"}) { afterPaging.remove(key); beforePaging.remove(key); }
