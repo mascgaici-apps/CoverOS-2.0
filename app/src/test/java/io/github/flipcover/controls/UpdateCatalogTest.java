@@ -47,7 +47,8 @@ public final class UpdateCatalogTest {
 
     @Test public void rejectsPackageMismatchAndMalformedCatalogAddress() throws Exception {
         JSONObject wrong = new JSONObject(catalog("releases/110/CoverOS.apk")).put("packageName", "other.package");
-        assertThrows(IllegalArgumentException.class, () -> UpdateCatalog.parse(wrong.toString(), CONFIG, PACKAGE));
+        assertThrows("package mismatch", IllegalArgumentException.class,
+                () -> UpdateCatalog.parse(wrong.toString(), CONFIG, PACKAGE));
         for (String address : new String[] {
                 "ftp://updates.example.test/catalog.json",
                 "https://user:pass@updates.example.test/catalog.json",
