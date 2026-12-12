@@ -107,7 +107,7 @@ final class LauncherWidgetViews {
             headerHeight = AppLauncherStyle.FOLDER_RETURN_HEIGHT;
         }
         float gridHeight = height;
-        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex());
+        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
         AppWorkspaceLayout layout;
         if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
