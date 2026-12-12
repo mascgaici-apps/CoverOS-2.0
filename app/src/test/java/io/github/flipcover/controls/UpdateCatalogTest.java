@@ -1,6 +1,5 @@
 package io.github.flipcover.controls;
 
-import org.json.JSONObject;
 import org.junit.Test;
 import java.net.URI;
 import static org.junit.Assert.*;
@@ -11,18 +10,11 @@ public final class UpdateCatalogTest {
             URI.create("https://updates.example.test/appversion/v1/ZFlip5/catalog.json"),
             15000, 30000, 262144, 536870912L, 3, 24);
 
-    private static String catalog(String path) throws Exception {
-        return new JSONObject()
-                .put("schemaVersion", 1)
-                .put("packageName", PACKAGE)
-                .put("versionCode", 110)
-                .put("versionName", "0.18.51")
-                .put("minSdk", 30)
-                .put("changelog", "Stability improvements")
-                .put("apkPath", path)
-                .put("apkSize", 1024)
-                .put("sha256", "a".repeat(64))
-                .toString();
+    private static String catalog(String path) {
+        return "{\"schemaVersion\":1,\"packageName\":\"" + PACKAGE
+                + "\",\"versionCode\":110,\"versionName\":\"0.18.51\",\"minSdk\":30"
+                + ",\"changelog\":\"Stability improvements\",\"apkPath\":\"" + path
+                + "\",\"apkSize\":1024,\"sha256\":\"" + "a".repeat(64) + "\"}";
     }
 
     @Test public void resolvesOnlyRelativeFilesInsideConfiguredProject() throws Exception {
@@ -46,9 +38,9 @@ public final class UpdateCatalogTest {
     }
 
     @Test public void rejectsPackageMismatchAndMalformedCatalogAddress() throws Exception {
-        JSONObject wrong = new JSONObject(catalog("releases/110/CoverOS.apk")).put("packageName", "other.package");
+        String wrong = catalog("releases/110/CoverOS.apk").replace(PACKAGE, "other.package");
         assertThrows("package mismatch", IllegalArgumentException.class,
-                () -> UpdateCatalog.parse(wrong.toString(), CONFIG, PACKAGE));
+                () -> UpdateCatalog.parse(wrong, CONFIG, PACKAGE));
         for (String address : new String[] {
                 "ftp://updates.example.test/catalog.json",
                 "https://user:pass@updates.example.test/catalog.json",
