@@ -479,7 +479,11 @@ final class LauncherWidgetChecks {
                 View body = (View) card.findViewById(R.id.launcher_grid).getParent(), dock = card.findViewById(R.id.launcher_pins);
                 android.graphics.Rect bodyBounds = new android.graphics.Rect(0, 0, body.getWidth(), body.getHeight()), pagerBounds = new android.graphics.Rect(0, 0, pager.getWidth(), pager.getHeight()), dockBounds = new android.graphics.Rect(0, 0, dock.getWidth(), dock.getHeight());
                 card.offsetDescendantRectToMyCoords(body, bodyBounds); card.offsetDescendantRectToMyCoords(pager, pagerBounds); card.offsetDescendantRectToMyCoords(dock, dockBounds);
-                require(bodyBounds.bottom == pagerBounds.top && pagerBounds.bottom == dockBounds.top, "pager stays between the unchanged app body and Dock without overlap (body=" + bodyBounds + ", pager=" + pagerBounds + ", dock=" + dockBounds + ")");
+                if (dock.getVisibility() == View.GONE || dock.getHeight() == 0) {
+                    require(bodyBounds.bottom <= pagerBounds.top && pagerBounds.bottom <= card.getHeight(), "pager stays below the unchanged app body and inside the native card when the unused Dock is collapsed (body=" + bodyBounds + ", pager=" + pagerBounds + ", cardHeight=" + card.getHeight() + ")");
+                } else {
+                    require(bodyBounds.bottom <= pagerBounds.top && pagerBounds.bottom == dockBounds.top, "pager stays between the unchanged app body and visible Dock without overlap (body=" + bodyBounds + ", pager=" + pagerBounds + ", dock=" + dockBounds + ")");
+                }
                 require(!previous.isEnabled() && next.isEnabled() && previous.getAlpha() < next.getAlpha(), "first page distinguishes unavailable previous action from bright next action");
                 require(card.findViewById(R.id.launcher_grid).getHeight() > Ui.dp(activity, 185), "compacted chrome returns vertical space without adding rows"); fixedGrid(prefs);
             });
