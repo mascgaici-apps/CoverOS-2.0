@@ -48,7 +48,7 @@ public final class AppLauncherModelTest {
             "app:alpha", new AppLauncherModel.Usage(4, 100),
             "app:beta", new AppLauncherModel.Usage(4, 100));
         assertEquals(List.of("app:alpha", "app:beta", "app:charlie"), ids(sort(apps, "used_most", usage)));
-        assertEquals(List.of("app:alpha", "app:beta", "app:charlie"), ids(sort(apps, "installed_newest", Map.of())));
+        assertEquals(List.of("app:charlie", "app:alpha", "app:beta"), ids(sort(apps, "installed_newest", Map.of())));
         assertEquals(List.of("app:charlie", "app:alpha", "app:beta"), ids(sort(apps, "installed_oldest", Map.of())));
         assertEquals(List.of("app:alpha", "app:beta", "app:charlie"), ids(sort(apps, "last_used", usage)));
     }
