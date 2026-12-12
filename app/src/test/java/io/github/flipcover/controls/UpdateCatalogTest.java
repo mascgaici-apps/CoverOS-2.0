@@ -72,6 +72,37 @@ public final class UpdateCatalogTest {
         UpdateCatalog.inProject(CONFIG.catalogUri(), candidate);
     }
 
+
+    @Test public void validatesGitHubReleaseApiAndAssetOrigins() throws Exception {
+        assertEquals("api.github.com", UpdateCatalog.githubReleasesApi(
+                "https://api.github.com/repos/mascgaici-apps/CoverOS-2.0/releases?per_page=20").getHost());
+        for (String address : new String[] {
+                "http://api.github.com/repos/mascgaici-apps/CoverOS-2.0/releases?per_page=20",
+                "https://api.github.com/repos/other/repo/releases?per_page=20",
+                "https://api.github.com/repos/mascgaici-apps/CoverOS-2.0/releases",
+                "https://api.github.com.evil.test/repos/mascgaici-apps/CoverOS-2.0/releases?per_page=20"
+        }) assertThrows(address, IllegalArgumentException.class, () -> UpdateCatalog.githubReleasesApi(address));
+        UpdateCatalog.validateGitHubAsset(URI.create("https://github.com/mascgaici-apps/CoverOS-2.0/releases/download/v0.18.62/flipcover-0.18.62.apk"));
+        UpdateCatalog.validateGitHubAsset(URI.create("https://release-assets.githubusercontent.com/asset/123?token=signed"));
+        for (String address : new String[] {
+                "https://evil.test/releases/flipcover.apk",
+                "http://github.com/releases/flipcover.apk",
+                "https://github.com@evil.test/releases/flipcover.apk",
+                "https://release-assets.githubusercontent.com/asset/123#fragment"
+        }) assertThrows(address, IllegalArgumentException.class, () -> UpdateCatalog.validateGitHubAsset(URI.create(address)));
+    }
+
+    @Test public void resolvesCatalogToMatchingGitHubReleaseAsset() throws Exception {
+        String encoded = catalog("releases/110/CoverOS.apk");
+        URI asset = URI.create("https://github.com/mascgaici-apps/CoverOS-2.0/releases/download/v0.18.51/CoverOS.apk");
+        UpdateCatalog parsed = UpdateCatalog.parse(encoded, CONFIG, PACKAGE,
+                URI.create("https://github.com/mascgaici-apps/CoverOS-2.0/releases/download/v0.18.51/catalog.json"), asset);
+        assertEquals(asset, parsed.apkUri());
+        URI wrong = URI.create("https://github.com/mascgaici-apps/CoverOS-2.0/releases/download/v0.18.51/other.apk");
+        assertThrows("asset name mismatch", IllegalArgumentException.class,
+                () -> UpdateCatalog.parse(encoded, CONFIG, PACKAGE, URI.create("https://github.com/mascgaici-apps/CoverOS-2.0/releases/download/v0.18.51/catalog.json"), wrong));
+    }
+
     private static <T extends Throwable> void assertThrows(String message, Class<T> type, Throwing action) {
         try { action.run(); }
         catch (Throwable error) { assertTrue(message, type.isInstance(error)); return; }
