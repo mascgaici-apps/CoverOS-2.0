@@ -552,7 +552,7 @@ final class LauncherWidgetChecks {
                 floating.dispose();
             }); frame("folder");
             main(() -> { prefs.saveActions("favorites", List.of(all.get(0), "rotation")); prefs.data.edit().putString("hand_side", "right").commit(); });
-            until(() -> described(card, "侧栏：修改后别名") != null && card.findViewById(R.id.launcher_rail).getLeft() > card.findViewById(R.id.launcher_grid).getLeft(), "favorite edits and right-side preference update the native adapter");
+            until(() -> prefs.actions("favorites").equals(List.of(all.get(0), "rotation")) && prefs.handSide().equals("right") && card.findViewById(R.id.launcher_rail_panel).getVisibility() == View.GONE, "favorite and hand-side preferences persist while the app-first native card keeps its intentionally hidden sidebar");
             main(() -> {
                 try { AppRecentTasks.tasks(new org.json.JSONArray().put(SystemRecentTasks.json(tasks.get(0))).put(SystemRecentTasks.json(tasks.get(0))), target); require(false, "duplicate task must be rejected"); } catch (Exception expected) { require(true, "shared task boundary rejects duplicate identities"); }
                 try { AppRecentTasks.task(SystemRecentTasks.json(tasks.get(0)), 0); require(false, "primary task must be rejected"); } catch (Exception expected) { require(true, "shared task boundary rejects wrong display"); }
