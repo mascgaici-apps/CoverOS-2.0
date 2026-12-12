@@ -25,9 +25,9 @@ public final class LauncherWidgetActivity extends Activity {
         if (saved != null) { reject("restored_entry"); return; }
         if (!CoverApp.launcherWidgets(this).owns(widget)) { reject("widget_removed"); return; }
         registerReceiver(screenOff, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF)); observing = true;
-        // A widget click already authorizes the action. The running floating service
-        // owns the external launch; this transport Activity's display/focus is irrelevant.
-        if (application) { requested = true; launch(); }
+        // Wait until the system has resumed and focused this user-click Activity.
+        // Starting the target app from this visible Activity preserves Android's
+        // background-activity-launch authorization without AccessibilityService.
     }
     @Override protected void onResume() { super.onResume(); resumed = true; event("resume"); requestLaunch(); }
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -56,12 +56,19 @@ public final class LauncherWidgetActivity extends Activity {
         if ("side".equals(getIntent().getStringExtra("operation"))) {
             if (!ActionCatalog.valid(item) || !prefs.actions("favorites").contains(item)) { diagnostics.event(request, "rejected reason=sidebar_changed"); toast("侧栏项目已改变，请重新选择"); finish(); return; }
         }
+        if ("folder".equals(getIntent().getStringExtra("operation"))) {
+            android.view.Display selected = Displays.selected(getApplicationContext(), prefs);
+            if (selected == null || selected.getState() != android.view.Display.STATE_ON) { reject("display_missing"); return; }
+            diagnostics.event(request, "dispatch folder via=activity");
+            CoverApp.launcherWidgets(this).action(widget, selected.getDisplayId(), "folder", item);
+            finish(); return;
+        }
         CoverService service = CoverService.instance;
         if (application) {
             // A card click is a direct user-authorized app launch. Do not consult the
             // accessibility singleton here: a stale non-null service is just as unsafe
             // as a missing service for this path.
-            diagnostics.event(request, "dispatch via=standalone");
+            diagnostics.event(request, "dispatch via=standalone transport=activity");
             android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
             CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); });
             return;
