@@ -40,7 +40,7 @@ record UpdateCatalog(String packageName, long versionCode, String versionName, i
     }
     static void validateGitHubAsset(URI uri) {
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
-        if (!"https".equals(uri.getScheme()) || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null || !(host.equals("github.com") || host.equals("release-assets.githubusercontent.com"))) throw new IllegalArgumentException("GitHub 更新资产地址无效");
+        if (!"https".equals(uri.getScheme()) || uri.getUserInfo() != null || uri.getFragment() != null || !(host.equals("github.com") || host.equals("release-assets.githubusercontent.com")) || (uri.getQuery() != null && !host.equals("release-assets.githubusercontent.com"))) throw new IllegalArgumentException("GitHub 更新资产地址无效");
     }
     static URI catalogUri(String address) throws Exception {
         if (address == null || address.isBlank()) throw new IllegalArgumentException("更新目录地址无效");
