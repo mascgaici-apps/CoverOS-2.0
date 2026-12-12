@@ -8,6 +8,7 @@ public final class UpdateCatalogTest {
     private static final String PACKAGE = "io.github.flipcover.controls";
     private static final AppConfig.Update CONFIG = new AppConfig.Update(
             URI.create("https://updates.example.test/appversion/v1/ZFlip5/catalog.json"),
+            URI.create("https://api.github.com/repos/mascgaici-apps/CoverOS-2.0/releases?per_page=20"),
             15000, 30000, 262144, 536870912L, 3, 24);
 
     private static String catalog(String path) {
