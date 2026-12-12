@@ -175,6 +175,7 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_refresh_status, opened != null && !hubLayout ? View.GONE : recents.busy() || !recents.known() || !recents.error().isEmpty() ? View.VISIBLE : View.GONE);
         view.setBoolean(R.id.launcher_previous, "setEnabled", state.page > 0); view.setBoolean(R.id.launcher_next, "setEnabled", state.page + 1 < state.pages);
         view.setFloat(R.id.launcher_previous, "setAlpha", state.page > 0 ? 1f : .5f); view.setFloat(R.id.launcher_next, "setAlpha", state.page + 1 < state.pages ? 1f : .5f);
+        view.setOnClickPendingIntent(R.id.launcher_scroll, opened == null ? null : action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_refresh, action("refresh", "")); view.setBoolean(R.id.launcher_refresh, "setEnabled", !recents.busy());
         view.setOnClickPendingIntent(R.id.launcher_previous, action("previous", "")); view.setOnClickPendingIntent(R.id.launcher_next, action("next", ""));
