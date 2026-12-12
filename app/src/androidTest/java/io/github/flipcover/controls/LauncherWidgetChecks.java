@@ -468,7 +468,7 @@ final class LauncherWidgetChecks {
             main(() -> {
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
-                require(Math.abs(((TextView) title).getTextSize() - Ui.dp(activity, 12)) <= 1, "native title ignores host system font scaling");
+                require(Math.abs(((TextView) title).getTextSize() - Ui.dp(activity, AppLauncherStyle.HUB_SUMMARY_TEXT)) <= 1, "native title uses the shared fixed summary font size");
                 require(header.getHeight() == Ui.dp(activity, 24) && card.findViewById(R.id.launcher_edit).getWidth() == Ui.dp(activity, 24), "compact header and secondary actions have stable dimensions");
                 require(card.findViewById(R.id.launcher_pager).getHeight() == Ui.dp(activity, 18) && card.findViewById(R.id.launcher_pins).getHeight() == Ui.dp(activity, 36), "page and Dock strip remove spare vertical padding");
                 View pager = card.findViewById(R.id.launcher_pager), page = card.findViewById(R.id.launcher_page), previous = card.findViewById(R.id.launcher_previous), next = card.findViewById(R.id.launcher_next);
