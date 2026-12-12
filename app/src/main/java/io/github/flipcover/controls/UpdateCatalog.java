@@ -35,12 +35,12 @@ record UpdateCatalog(String packageName, long versionCode, String versionName, i
     }
     static URI githubReleasesApi(String address) throws Exception {
         URI uri = new URI(address);
-        if (!"https".equals(uri.getScheme()) || !"api.github.com".equalsIgnoreCase(uri.getHost()) || uri.getUserInfo() != null || !uri.getPath().matches("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases") || !"per_page=20".equals(uri.getQuery()) || uri.getFragment() != null) throw new IllegalArgumentException("GitHub Releases 更新地址无效");
+        if (!"https".equals(uri.getScheme()) || !"api.github.com".equalsIgnoreCase(uri.getHost()) || (uri.getPort() != -1 && uri.getPort() != 443) || uri.getUserInfo() != null || !uri.getPath().matches("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases") || !"per_page=20".equals(uri.getQuery()) || uri.getFragment() != null) throw new IllegalArgumentException("GitHub Releases 更新地址无效");
         return uri;
     }
     static void validateGitHubAsset(URI uri) {
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
-        if (!"https".equals(uri.getScheme()) || uri.getUserInfo() != null || uri.getFragment() != null || !(host.equals("github.com") || host.equals("release-assets.githubusercontent.com")) || (uri.getQuery() != null && !host.equals("release-assets.githubusercontent.com"))) throw new IllegalArgumentException("GitHub 更新资产地址无效");
+        if (!"https".equals(uri.getScheme()) || (uri.getPort() != -1 && uri.getPort() != 443) || uri.getUserInfo() != null || uri.getFragment() != null || !(host.equals("github.com") || host.equals("release-assets.githubusercontent.com")) || (uri.getQuery() != null && !host.equals("release-assets.githubusercontent.com"))) throw new IllegalArgumentException("GitHub 更新资产地址无效");
     }
     static URI catalogUri(String address) throws Exception {
         if (address == null || address.isBlank()) throw new IllegalArgumentException("更新目录地址无效");
