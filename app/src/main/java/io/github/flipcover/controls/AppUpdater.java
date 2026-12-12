@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -49,15 +51,72 @@ final class AppUpdater implements AutoCloseable {
         int ticket = begin(next);
         task = worker.submit(() -> {
             try {
-                cleanExpired(); HttpURLConnection opened = open(config.catalogUri(), ticket);
-                String type = opened.getContentType(); if (type != null && type.toLowerCase(java.util.Locale.ROOT).contains("text/html")) throw new IOException("服务器返回了网页，尚未提供更新目录，请确认 APK 更新服务已部署");
-                if (opened.getContentLengthLong() > config.maxCatalogBytes()) throw new IOException("更新目录过大");
-                String encoded; try (InputStream stream = opened.getInputStream()) { encoded = new String(UpdateTransfer.read(stream, config.maxCatalogBytes()), StandardCharsets.UTF_8); }
-                UpdateCatalog catalog = UpdateCatalog.parse(encoded, config, context.getPackageName());
+                cleanExpired();
+                UpdateCatalog catalog;
+                try {
+                    catalog = checkGitHub(ticket);
+                } catch (Exception primaryError) {
+                    if (!active(ticket)) return;
+                    try { catalog = checkBackupServer(ticket); }
+                    catch (Exception backupError) {
+                        backupError.addSuppressed(primaryError);
+                        throw new IOException("GitHub 更新源暂不可用，备用更新源也无法连接：" + backupError.getMessage(), backupError);
+                    }
+                }
                 post(ticket, current -> current.catalog(catalog));
             } catch (Exception error) { failure(ticket, error); }
             finally { disconnect(); }
         });
+    }
+    private UpdateCatalog checkBackupServer(int ticket) throws Exception {
+        HttpURLConnection opened = open(config.catalogUri(), ticket);
+        String encoded = readBody(opened, config.maxCatalogBytes(), "备用更新目录");
+        return UpdateCatalog.parse(encoded, config, context.getPackageName());
+    }
+    private UpdateCatalog checkGitHub(int ticket) throws Exception {
+        HttpURLConnection api = open(config.githubReleasesApi(), ticket);
+        String releasesText = readBody(api, config.maxCatalogBytes(), "GitHub Releases 列表");
+        JSONArray releases = new JSONArray(releasesText);
+        for (int i = 0; i < releases.length(); i++) {
+            if (!active(ticket)) throw new java.io.InterruptedIOException("已取消");
+            JSONObject release = releases.optJSONObject(i);
+            if (release == null || release.optBoolean("draft", true) || release.isNull("published_at")) continue;
+            JSONArray assets = release.optJSONArray("assets");
+            if (assets == null) continue;
+            JSONObject catalogAsset = findAsset(assets, "catalog.json");
+            if (catalogAsset == null) continue;
+            URI catalogAddress = new URI(catalogAsset.getString("browser_download_url"));
+            UpdateCatalog.validateGitHubAsset(catalogAddress);
+            HttpURLConnection catalogConnection = open(catalogAddress, ticket);
+            String encoded = readBody(catalogConnection, config.maxCatalogBytes(), "GitHub 更新目录");
+            JSONObject metadata = new JSONObject(encoded);
+            String apkPath = metadata.optString("apkPath", "");
+            int slash = apkPath.lastIndexOf('/');
+            String apkName = slash >= 0 ? apkPath.substring(slash + 1) : apkPath;
+            JSONObject apkAsset = findAsset(assets, apkName);
+            if (apkAsset == null || apkName.isBlank()) continue;
+            URI apkAddress = new URI(apkAsset.getString("browser_download_url"));
+            UpdateCatalog.validateGitHubAsset(apkAddress);
+            UpdateCatalog value = UpdateCatalog.parse(encoded, config, context.getPackageName(), catalogAddress, apkAddress);
+            if (!("v" + value.versionName()).equals(release.optString("tag_name"))) continue;
+            return value;
+        }
+        throw new IOException("GitHub Releases 中没有找到完整、匹配版本的正式签名更新包");
+    }
+    private static JSONObject findAsset(JSONArray assets, String name) {
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.optJSONObject(i);
+            if (asset != null && name.equals(asset.optString("name"))) return asset;
+        }
+        return null;
+    }
+    private String readBody(HttpURLConnection opened, int limit, String description) throws Exception {
+        String type = opened.getContentType();
+        if (type != null && type.toLowerCase(java.util.Locale.ROOT).contains("text/html")) throw new IOException(description + "返回了网页");
+        if (opened.getContentLengthLong() > limit) throw new IOException(description + "过大");
+        try (InputStream stream = opened.getInputStream()) {
+            return new String(UpdateTransfer.read(stream, limit), StandardCharsets.UTF_8);
+        }
     }
     void download(UpdateCatalog catalog, Listener next) {
         int ticket = begin(next);
@@ -106,7 +165,7 @@ final class AppUpdater implements AutoCloseable {
     private HttpURLConnection open(URI address, int ticket) throws Exception {
         for (int redirects = 0; ; redirects++) {
             if (!active(ticket)) throw new java.io.InterruptedIOException("已取消");
-            UpdateCatalog.inProject(config.catalogUri(), address);
+            if (!allowedUpdateAddress(address)) throw new IOException("更新地址不在允许的 GitHub 或备用服务器范围内");
             HttpURLConnection opened = (HttpURLConnection) address.toURL().openConnection(); connection = opened;
             opened.setInstanceFollowRedirects(false); opened.setUseCaches(false); opened.setConnectTimeout(config.connectTimeoutMs()); opened.setReadTimeout(config.readTimeoutMs());
             opened.setRequestProperty("Accept-Encoding", "identity"); opened.setRequestProperty("Cache-Control", "no-cache"); opened.setRequestProperty("User-Agent", "FlipCover-Update");
@@ -121,6 +180,13 @@ final class AppUpdater implements AutoCloseable {
             if (status == 403) throw new IOException("服务器已关闭下载或拒绝访问（403）");
             throw new IOException("更新服务器返回 HTTP " + status);
         }
+    }
+    private boolean allowedUpdateAddress(URI address) {
+        try { UpdateCatalog.inProject(config.catalogUri(), address); return true; }
+        catch (IllegalArgumentException ignored) { }
+        if (address.equals(config.githubReleasesApi())) return true;
+        try { UpdateCatalog.validateGitHubAsset(address); return true; }
+        catch (IllegalArgumentException ignored) { return false; }
     }
     private boolean active(int ticket) { return !closed && request == ticket && !Thread.currentThread().isInterrupted(); }
     private void post(int ticket, java.util.function.Consumer<Listener> action) {
