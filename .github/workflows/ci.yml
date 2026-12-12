@@ -214,6 +214,8 @@ jobs:
           grep -q "PASS: Samsung six-column app grid" "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
           timeout 300 adb shell am instrument -w -r -e scenario app-workspace io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-app-workspace-test.txt"
           grep -q "PASS: app-workspace" "$RUNNER_TEMP/coveros-app-workspace-test.txt"
+          timeout 300 adb shell am instrument -w -r -e scenario native-widgets io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-native-widgets-test.txt"
+          grep -q "PASS: .* native widget assertions" "$RUNNER_TEMP/coveros-native-widgets-test.txt"
       - name: Preserve emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -223,6 +225,7 @@ jobs:
             ${{ runner.temp }}/coveros-emulator.log
             ${{ runner.temp }}/coveros-launcher-widget-test.txt
             ${{ runner.temp }}/coveros-app-workspace-test.txt
+            ${{ runner.temp }}/coveros-native-widgets-test.txt
           if-no-files-found: ignore
           retention-days: 7
 
