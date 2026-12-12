@@ -39,6 +39,10 @@ final class NativeWidgetChecks {
         try { var value = target.getClass().getDeclaredField(name); value.setAccessible(true); return value.get(target); }
         catch (ReflectiveOperationException error) { throw new AssertionError(error); }
     }
+    private void invoke(Object target, String name) {
+        try { var method = target.getClass().getDeclaredMethod(name); method.setAccessible(true); method.invoke(target); }
+        catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+    }
     private void main(Runnable action) {
         Throwable[] error = {null}; test.runOnMainSync(() -> { try { action.run(); } catch (Throwable e) { error[0] = e; } });
         if (error[0] != null) throw new AssertionError(error[0]); test.waitForIdleSync();
@@ -74,13 +78,13 @@ final class NativeWidgetChecks {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             main(() -> {
                 bridge = CoverApp.widgets(context);
-                bridge.schedule();
+                invoke(bridge, "schedule");
                 android.content.BroadcastReceiver screen = (android.content.BroadcastReceiver) field(bridge, "screenReceiver");
                 screen.onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
                 require((boolean) field(bridge, "screenSuspended"), "screen-off event suspends native widget relay");
                 android.os.Handler handler = (android.os.Handler) field(bridge, "main");
                 require(!handler.hasCallbacks((Runnable) field(bridge, "reconcile")), "screen-off cancels a queued display reconcile");
-                bridge.schedule(); bridge.refresh();
+                invoke(bridge, "schedule"); bridge.refresh();
                 require(!((boolean) field(bridge, "listening")), "a late reconcile cannot restart widget listening while suspended");
                 screen.onReceive(context, new Intent(Intent.ACTION_SCREEN_ON));
                 require(!((boolean) field(bridge, "screenSuspended")), "screen-on clears relay suspension");
