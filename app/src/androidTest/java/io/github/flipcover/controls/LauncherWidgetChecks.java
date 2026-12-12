@@ -160,14 +160,14 @@ final class LauncherWidgetChecks {
         until(() -> test.getTargetContext().getSystemService(DisplayManager.class).getDisplay(target).getRotation() == rotation, "owned emulator display applies the requested rotation");
     }
     private void fixedGrid(Prefs prefs) {
-        ViewGroup grid = card.findViewById(R.id.launcher_grid); AppWorkspaceLayout layout = prefs.workspace().project(5, 3); int index = 0;
+        ViewGroup grid = card.findViewById(R.id.launcher_grid); AppWorkspaceLayout layout = prefs.workspace().project(6, 5); int index = 0;
         require(grid instanceof android.widget.GridLayout, "native app tiles use static GridLayout children rather than a Samsung-host RemoteViews collection");
-        require(grid.getParent() instanceof android.widget.ScrollView, "static app tiles retain vertical scrolling without collection adapters");
+        require(grid.getParent() instanceof android.widget.FrameLayout, "static app tiles use a RemoteViews-supported frame instead of ScrollView");
         for (String id : layout.ordered()) {
-            int slot = layout.slot(id); if (slot >= 15) continue;
-            View cell = grid.getChildAt(index++); require(cell != null, "each first-page item remains in the fixed 15-slot page");
+            int slot = layout.slot(id); if (slot >= 30) continue;
+            View cell = grid.getChildAt(index++); require(cell != null, "each first-page item remains in the fixed 30-slot page");
             require(cell.isClickable(), "every native app or folder tile owns a direct click target");
-            require(Math.abs(cell.getLeft() - slot % 5 * grid.getWidth() / 5f) <= Ui.dp(activity, 2) && Math.abs(cell.getTop() - slot / 5 * grid.getHeight() / 3f) <= Ui.dp(activity, 2), "native app or folder keeps its saved column and row in a 5 by 3 grid");
+            require(Math.abs(cell.getLeft() - slot % 6 * grid.getWidth() / 6f) <= Ui.dp(activity, 2) && Math.abs(cell.getTop() - slot / 6 * grid.getHeight() / 5f) <= Ui.dp(activity, 2), "native app or folder keeps its saved column and row in a 6 by 5 page");
             View icon = cell.findViewById(R.id.launcher_icon); require(icon.getWidth() == icon.getHeight(), "native application and preview images keep a square aspect ratio");
             if (layout.folder(id) != null) {
                 android.graphics.Bitmap preview = ((android.graphics.drawable.BitmapDrawable) ((android.widget.ImageView) icon).getDrawable()).getBitmap();
@@ -179,7 +179,7 @@ final class LauncherWidgetChecks {
                 TextView label = cell.findViewById(R.id.launcher_label); require(label.getTop() >= icon.getBottom() && label.getBottom() <= surface.getHeight(), "folder label stays below the preview inside the square");
             }
         }
-        require(grid.getChildCount() == index, "native page contains exactly the saved 5 by 3 projection");
+        require(grid.getChildCount() == index, "native page contains only visible cells from the current 6 by 5 projection");
     }
     private void scrollRail(android.widget.ListView list) {
         long down = SystemClock.uptimeMillis(); float x = list.getWidth() / 2f, start = list.getHeight() - 8, finish = 8;

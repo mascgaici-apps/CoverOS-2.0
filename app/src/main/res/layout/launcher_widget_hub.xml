@@ -16,9 +16,9 @@
                 </LinearLayout>
                 <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
                     <FrameLayout android:id="@+id/launcher_scroll" android:layout_width="match_parent" android:layout_height="match_parent">
-                        <ScrollView android:id="@+id/launcher_grid_scroller" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:scrollbars="none" android:overScrollMode="never" android:clipToPadding="false">
+                        <FrameLayout android:id="@+id/launcher_grid_scroller" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:focusable="false">
                             <GridLayout android:id="@+id/launcher_grid" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="6" android:orientation="horizontal" android:alignmentMode="alignBounds" android:useDefaultMargins="false" android:gravity="top|center_horizontal" android:clipToPadding="false" android:padding="0dp" />
-                        </ScrollView>
+                        </FrameLayout>
                     </FrameLayout>
                     <TextView android:id="@+id/launcher_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="13dp" android:textColor="#B3B9C3" />
                 </FrameLayout>
