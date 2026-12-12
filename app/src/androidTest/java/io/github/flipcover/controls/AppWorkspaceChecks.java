@@ -184,6 +184,9 @@ final class AppWorkspaceChecks {
             touch(MotionEvent.ACTION_CANCEL, x(destination), y(destination)); require(grid.bindingGeneration() > bindings, "cancel consumes deferred catalog updates without another touch");
             lift(first); touch(MotionEvent.ACTION_MOVE, -15, y(destination)); touch(MotionEvent.ACTION_UP, -15, y(destination)); require(before.equals(prefs.workspace()), "outside drop cannot commit a slot");
             lift(first); main(hub::back); touch(MotionEvent.ACTION_MOVE, x(destination) + grid.getWidth() / 2f, y(destination)); touch(MotionEvent.ACTION_UP, x(destination), y(destination)); require(hub.expanded() && before.equals(prefs.workspace()), "Back cancels drag and consumes the old finger sequence before collapsing the launcher");
+            // lift(first) above deliberately returns to the page containing the dragged app.
+            // Re-establish page two so this search test verifies restoration of a non-zero anchor.
+            main(() -> grid.settlePage(1, false));
             main(() -> { EditText search = hub.findViewWithTag("hub-search"); search.setText("__missing_workspace_app__"); });
             require(grid.getCount() == 0 && !grid.editable(), "search is a separate read-only result projection");
             mount(hub.workspaceState()); require(((EditText) hub.findViewWithTag("hub-search")).getText().toString().equals("__missing_workspace_app__"), "window reconstruction restores the search query");
