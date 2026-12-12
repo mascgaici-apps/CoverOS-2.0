@@ -203,9 +203,9 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         ChromeArea next = display == null || safe == null ? null : new ChromeArea(display.getDisplayId(), SafeAreaManager.rotation(display), width, height, safe);
         if (java.util.Objects.equals(chromeArea, next)) return;
         chromeArea = next;
-        // A freshly measured cover-safe viewport is authoritative. Do not let the
-        // transient-host deferral suppress the one publication that applies it.
-        if (next != null) { for (int outer : cards()) { forcedGeometry.add(outer); dirty.add(outer); } main.removeCallbacks(publishDirty); main.post(publishDirty); }
+        // A freshly measured cover-safe viewport is authoritative. Let the normal
+        // reconciliation restore host views first, then publish without transient-host deferral.
+        if (next != null) for (int outer : cards()) forcedGeometry.add(outer);
         geometryChanged();
     }
     void geometryChanged() { schedule(); CoverApp.launcherWidgets(context).schedule(); }
