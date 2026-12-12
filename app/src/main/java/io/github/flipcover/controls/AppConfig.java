@@ -8,13 +8,13 @@ import java.nio.charset.StandardCharsets;
 
 /** Immutable developer configuration packaged from the root app-config.json. */
 final class AppConfig {
-    record Update(URI catalogUri, int connectTimeoutMs, int readTimeoutMs, int maxCatalogBytes, long maxApkBytes, int maxRedirects, int cacheRetentionHours) { }
+    record Update(URI catalogUri, URI githubReleasesApi, int connectTimeoutMs, int readTimeoutMs, int maxCatalogBytes, long maxApkBytes, int maxRedirects, int cacheRetentionHours) { }
     final Update update;
     private static AppConfig current;
     private AppConfig(JSONObject source) throws Exception {
         integer(source, "schemaVersion", 1, 1);
         JSONObject value = source.getJSONObject("update");
-        update = new Update(UpdateCatalog.catalogUri(text(value, "catalogUrl")), (int) integer(value, "connectTimeoutMs", 1, 120000), (int) integer(value, "readTimeoutMs", 1, 120000), (int) integer(value, "maxCatalogBytes", 1, 1048576), integer(value, "maxApkBytes", 1, 536870912), (int) integer(value, "maxRedirects", 0, 10), (int) integer(value, "cacheRetentionHours", 1, 168));
+        update = new Update(UpdateCatalog.catalogUri(text(value, "catalogUrl")), UpdateCatalog.githubReleasesApi(text(value, "githubReleasesApi")), (int) integer(value, "connectTimeoutMs", 1, 120000), (int) integer(value, "readTimeoutMs", 1, 120000), (int) integer(value, "maxCatalogBytes", 1, 1048576), integer(value, "maxApkBytes", 1, 536870912), (int) integer(value, "maxRedirects", 0, 10), (int) integer(value, "cacheRetentionHours", 1, 168));
     }
     static synchronized AppConfig load(Context context) throws Exception {
         if (current == null) {
