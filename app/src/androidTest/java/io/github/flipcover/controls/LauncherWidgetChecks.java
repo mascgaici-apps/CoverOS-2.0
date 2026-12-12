@@ -209,6 +209,7 @@ final class LauncherWidgetChecks {
         main(() -> { service[0] = new CoverService(); service[0].prefs = prefs; service[0].screenContext = context; });
         java.lang.reflect.Method attach = android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext", Context.class); attach.setAccessible(true); attach.invoke(service[0], context);
         try {
+            long launchCountBefore = prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count();
             // Deliberately keep the transport on primary and its display extra stale.
             // Only the final app must be launched on the freshly selected secondary.
             main(() -> {
@@ -218,6 +219,7 @@ final class LauncherWidgetChecks {
                 catch (android.app.PendingIntent.CanceledException error) { throw new AssertionError(error); }
             });
             until(() -> launchedDisplay.get() == target, "native click launches independently on the selected secondary despite a primary transport, stale display extra and live service singleton");
+            require(prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count() == launchCountBefore + 1, "successful native card launch updates the shared app usage counter exactly once");
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
