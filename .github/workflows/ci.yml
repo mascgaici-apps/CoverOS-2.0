@@ -335,7 +335,7 @@ jobs:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: android-release
+    # Intentionally omit a GitHub Environment so organization-level signing secrets are not shadowed by environment secrets.
     outputs:
       versionCode: ${{ steps.identity.outputs.versionCode }}
     steps:
