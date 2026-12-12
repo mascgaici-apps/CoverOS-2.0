@@ -217,7 +217,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         // Android performs the explicit launch directly on the currently selected cover display.
         launcher.diagnostics.event(request, "dispatch via=standalone transport=broadcast");
         Display selected = Displays.selected(context, prefs); int target = selected == null ? -1 : selected.getDisplayId();
-        launcher.launch(context, prefs, item, target, request, active, message -> { if (selected != null && active.getAsBoolean()) notice(selected, message); }, accepted -> { });
+        launcher.launch(context, prefs, item, target, request, active, message -> { if (selected != null && active.getAsBoolean()) notice(selected, message); }, accepted -> { if (accepted) prefs.recordHubLaunch(item); });
     }
     private void notice(Display display, String message) { cancelToast(); editToast = android.widget.Toast.makeText(context.createDisplayContext(display), message, android.widget.Toast.LENGTH_SHORT); editToast.show(); }
     private void requestTasks(int widget, int target, List<RecentTasks.Task> clearing) {
