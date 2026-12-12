@@ -12,6 +12,13 @@ final class WidgetSafeArea {
         if (fallback.width() >= minWidth && fallback.height() >= minHeight) return fallback;
         return preferred;
     }
+    /** Intersect launcher layout with the independently measured physical safe area. */
+    static Frame intersect(Frame content, Frame safe) {
+        float left = Math.max(content.left(), safe.left()), top = Math.max(content.top(), safe.top());
+        float right = Math.min(content.left() + content.width(), safe.left() + safe.width());
+        float bottom = Math.min(content.top() + content.height(), safe.top() + safe.height());
+        return new Frame(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+    }
     static Frame canvas(float cardWidth, float cardHeight, float displayWidth, float displayHeight, boolean quarterTurn) {
         // Samsung retains the unrotated full-screen options on quarter turns. Match
         // both measured axes (options are integer dp); never stretch a smaller card.
