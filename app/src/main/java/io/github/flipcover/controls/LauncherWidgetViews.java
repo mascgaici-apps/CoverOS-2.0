@@ -60,7 +60,7 @@ final class LauncherWidgetViews {
         view.setTextColor(R.id.launcher_empty, Ui.MUTED); if (!hubLayout) view.setTextColor(R.id.launcher_page, Ui.MUTED);
         if (hubLayout && Build.VERSION.SDK_INT >= 31) {
             view.setTextColor(R.id.launcher_search, Ui.MUTED); view.setTextColor(R.id.launcher_sort, Ui.TEXT); view.setTextColor(R.id.launcher_refresh, Ui.MUTED);
-            view.setColorStateList(R.id.launcher_catalog, "setBackgroundTintList", ColorStateList.valueOf(Ui.SURFACE));
+            view.setInt(R.id.launcher_catalog, "setBackgroundColor", android.graphics.Color.TRANSPARENT);
             view.setTextViewTextSize(R.id.launcher_search, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.HUB_SEARCH_TEXT);
             view.setTextViewTextSize(R.id.launcher_sort, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.HUB_SORT_TEXT);
             view.setTextViewTextSize(R.id.launcher_title, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.HUB_SUMMARY_TEXT);
@@ -73,7 +73,8 @@ final class LauncherWidgetViews {
             view.setViewPadding(R.id.launcher_edit, button, button, button, button);
         }
         if (Build.VERSION.SDK_INT >= 31) {
-            view.setColorStateList(hubLayout ? R.id.launcher_rail_surface : R.id.launcher_rail, "setBackgroundTintList", ColorStateList.valueOf(Ui.SURFACE));
+            if (hubLayout) view.setInt(R.id.launcher_rail_surface, "setBackgroundColor", android.graphics.Color.TRANSPARENT);
+            else view.setColorStateList(R.id.launcher_rail, "setBackgroundTintList", ColorStateList.valueOf(Ui.SURFACE));
             if (!hubLayout) view.setInt(R.id.launcher_refresh, "setColorFilter", Ui.TEXT);
             for (int id : new int[]{R.id.launcher_edit, R.id.launcher_previous, R.id.launcher_next}) view.setInt(id, "setColorFilter", Ui.TEXT);
         }
