@@ -599,8 +599,14 @@ final class LauncherWidgetChecks {
             finally { context.unregisterReceiver(launched); }
             main(() -> prefs.saveActions("favorites", List.of("app_dock", all.get(0))));
             until(() -> described(card, "侧栏：应用 Dock") != null, "collection updates configured system shortcuts");
-            android.widget.Toast beforeDockShortcut = nativeToast(bridge); clickRail(card.findViewById(R.id.launcher_rail), 0);
-            until(() -> nativeToast(bridge) != beforeDockShortcut, "sidebar Dock shortcut delegates to the service instead of collapsing the native card");
+            Instrumentation.ActivityMonitor dockSettingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
+            try {
+                clickRail(card.findViewById(R.id.launcher_rail), 0);
+                Activity dockSettings = dockSettingsMonitor.waitForActivityWithTimeout(6000);
+                require(dockSettings instanceof MainActivity, "sidebar Dock shortcut opens its standalone settings destination without AccessibilityService");
+                require(dockSettings.getDisplay() != null && dockSettings.getDisplay().getDisplayId() == target && "dock".equals(dockSettings.getIntent().getStringExtra("section")), "sidebar shortcut opens the Dock settings section on the selected cover display");
+                main(dockSettings::finish);
+            } finally { test.removeMonitor(dockSettingsMonitor); }
             require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE, "native folder remains visible when the floating service is unavailable");
             main(() -> card.findViewById(R.id.launcher_back).performClick());
             until(() -> text(card, "共享文件夹") != null, "back returns to workspace");
