@@ -1,5 +1,5 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/launcher_cell"
-    android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|left" android:focusable="true">
+    android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|left" android:clickable="true" android:focusable="false">
     <FrameLayout android:id="@+id/launcher_folder_surface" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|left"
         android:background="@drawable/launcher_widget_folder" android:importantForAccessibility="no">
         <ImageView android:id="@id/launcher_icon" android:layout_width="30dp" android:layout_height="30dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
