@@ -77,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=()
-          for name in SIGNING_KEYSTORE_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_PASSWORD; do
+          for name in SIGNING_KEYSTORE_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
             if [ -z "${!name:-}" ]; then missing+=("$name"); fi
           done
           if [ "${#missing[@]}" -ne 0 ]; then
@@ -91,19 +91,19 @@ jobs:
             if [ "${#DETECTED_ALIASES[@]}" -ne 1 ]; then
               echo "::error::Expected exactly one private-key entry in the shared keystore; found ${#DETECTED_ALIASES[@]}"; exit 1
             fi
-            export SIGNING_KEY_ALIAS="${DETECTED_ALIASES[0]}"
+            if [ "${DETECTED_ALIASES[0]}" != "$SIGNING_KEY_ALIAS" ]; then
+              echo "::error::SIGNING_KEY_ALIAS does not match the private-key entry in the shared keystore"; exit 1
+            fi
             node tools/project/signing.mjs create
             KEYSTORE="Cache/build-output.nosync/project/cloud-signing/release.keystore"
             keytool -list -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" >/dev/null 2>&1 || {
               echo "::error::The shared keystore could not be opened with SIGNING_STORE_PASSWORD"; exit 1;
             }
             mapfile -t KEY_ALIASES < <(keytool -list -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" | awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}')
-            if [ "${#KEY_ALIASES[@]}" -ne 1 ]; then
-              echo "::error::Expected exactly one private-key entry in the shared keystore; found ${#KEY_ALIASES[@]}"; exit 1
+            if [ "${#KEY_ALIASES[@]}" -ne 1 ] || [ "${KEY_ALIASES[0]}" != "$SIGNING_KEY_ALIAS" ]; then
+              echo "::error::The restored keystore does not contain the configured SIGNING_KEY_ALIAS"; exit 1
             fi
-            export DETECTED_KEY_ALIAS="${KEY_ALIASES[0]}"
-            node --input-type=module -e 'import fs from "node:fs"; const p="keystore.properties"; const a=process.env.DETECTED_KEY_ALIAS; const s=fs.readFileSync(p,"utf8"); if (!/^keyAlias=.*$/m.test(s)) throw new Error("keyAlias property missing"); fs.writeFileSync(p,s.replace(/^keyAlias=.*$/m,"keyAlias="+a),{mode:0o600});'
-            keytool -certreq -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" -alias "$DETECTED_KEY_ALIAS" -keypass "$SIGNING_KEY_PASSWORD" -file "$RUNNER_TEMP/coveros-signing-check.csr" >/dev/null 2>&1 || {
+            keytool -certreq -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" -keypass "$SIGNING_KEY_PASSWORD" -file "$RUNNER_TEMP/coveros-signing-check.csr" >/dev/null 2>&1 || {
               echo "::error::The private-key password did not unlock the detected signing key"; exit 1;
             }
             rm -f "$RUNNER_TEMP/coveros-signing-check.csr"
@@ -267,10 +267,9 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PROBE"
           mapfile -t DETECTED_ALIASES < <(keytool -list -keystore "$KEYSTORE_PROBE" -storepass "$SIGNING_STORE_PASSWORD" | awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}')
           rm -f "$KEYSTORE_PROBE"
-          if [ "${#DETECTED_ALIASES[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one private-key entry in the permanent keystore"; exit 1
+          if [ "${#DETECTED_ALIASES[@]}" -ne 1 ] || [ "${DETECTED_ALIASES[0]}" != "$SIGNING_KEY_ALIAS" ]; then
+            echo "::error::The permanent keystore does not contain the configured SIGNING_KEY_ALIAS"; exit 1
           fi
-          export SIGNING_KEY_ALIAS="${DETECTED_ALIASES[0]}"
           node tools/project/signing.mjs create
           KEYSTORE="Cache/build-output.nosync/project/cloud-signing/release.keystore"
           keytool -certreq -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" -keypass "$SIGNING_KEY_PASSWORD" -file "$RUNNER_TEMP/coveros-release-check.csr" >/dev/null 2>&1
@@ -374,10 +373,9 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PROBE"
           mapfile -t DETECTED_ALIASES < <(keytool -list -keystore "$KEYSTORE_PROBE" -storepass "$SIGNING_STORE_PASSWORD" | awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}')
           rm -f "$KEYSTORE_PROBE"
-          if [ "${#DETECTED_ALIASES[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one private-key entry in the shared keystore; found ${#DETECTED_ALIASES[@]}"; exit 1
+          if [ "${#DETECTED_ALIASES[@]}" -ne 1 ] || [ "${DETECTED_ALIASES[0]}" != "$SIGNING_KEY_ALIAS" ]; then
+            echo "::error::The shared keystore does not contain the configured SIGNING_KEY_ALIAS"; exit 1
           fi
-          export SIGNING_KEY_ALIAS="${DETECTED_ALIASES[0]}"
           node tools/project/signing.mjs create
           KEYSTORE="Cache/build-output.nosync/project/cloud-signing/release.keystore"
           keytool -certreq -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" -keypass "$SIGNING_KEY_PASSWORD" -file "$RUNNER_TEMP/coveros-release-signing-check.csr" >/dev/null 2>&1
@@ -385,6 +383,7 @@ jobs:
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
       - name: Build, test, lint and prepare verified APK
         run: ./gradlew --no-daemon :app:prepareUpdateRelease
