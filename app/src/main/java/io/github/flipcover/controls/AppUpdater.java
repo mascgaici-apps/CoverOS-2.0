@@ -116,6 +116,9 @@ final class AppUpdater implements AutoCloseable {
         if (opened.getContentLengthLong() > limit) throw new IOException(description + "过大");
         try (InputStream stream = opened.getInputStream()) {
             return new String(UpdateTransfer.read(stream, limit), StandardCharsets.UTF_8);
+        } finally {
+            opened.disconnect();
+            if (connection == opened) connection = null;
         }
     }
     void download(UpdateCatalog catalog, Listener next) {
