@@ -187,7 +187,16 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         requestedIcons.retainAll(shownIcons);
     }
     void resize(int id) { cancelToast(); requestedIcons.clear(); schedule(); }
-    void remove(int id) { cancelToast(); states.remove(id); if (visibleCards.remove(id)) notifyVisibility(); if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; } schedule(); }
+    void remove(int id) {
+        cancelToast();
+        states.remove(id);
+        renderedGeometry.remove(id);
+        Runnable reveal = pendingGeometryReveals.remove(id);
+        if (reveal != null) main.removeCallbacks(reveal);
+        if (visibleCards.remove(id)) notifyVisibility();
+        if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; }
+        schedule();
+    }
     boolean inputBack(int id, int target) { State current = states.get(id); if (current == null || current.folder == null) return false; action(id, target, "back", null); return true; }
     void action(int id, int target, String operation, String item) {
         if (!owns(id) || operation == null) return;
