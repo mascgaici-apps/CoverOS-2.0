@@ -121,6 +121,10 @@ final class LauncherWidgetViews {
         // directly from the selected display's safe frame. AppWidgetHostView may retain
         // stale child measurements when only the root FrameLayout padding is changed.
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
+        // Reapplying RemoteViews can update FrameLayout.LayoutParams without causing
+        // AppWidgetHostView's already-attached child to be measured again. A harmless
+        // padding update invalidates the panel measurement after its safe-frame params.
+        view.setViewPadding(R.id.launcher_panel, 0, 0, 0, 0);
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
