@@ -34,6 +34,11 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<Integer, State> states = new HashMap<>();
     private final Set<Integer> visibleCards = new HashSet<>();
+    // A changed native-card safe frame needs a real host layout pass between
+    // hiding and revealing the panel. Track each card independently so a stale
+    // delayed reveal can never overwrite a newer RemoteViews render.
+    private final Map<Integer, String> renderedGeometry = new HashMap<>();
+    private final Map<Integer, Runnable> pendingGeometryReveals = new HashMap<>();
     private long inputEpoch;
     private long launchGeneration;
     long inputEpoch() { return inputEpoch; }
@@ -82,7 +87,17 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     void recent(List<RecentTasks.Task> value, boolean open, boolean clear) { tasks = List.copyOf(value); recentKnown = true; canOpen = open; canClear = clear; recentError = ""; schedule(); }
     void recentFailure(String reason) { recentKnown = false; recentError = reason == null ? "最近任务不可用" : reason; schedule(); }
     void trim() { recentGeneration++; pendingWidget = -1; tasks = List.of(); recentKnown = false; recentBusy = false; recentError = ""; shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
-    private void reset() { cancelToast(); states.clear(); trim(); displayId = -1; visibleCards.clear(); notifyVisibility(); }
+    private void reset() {
+        cancelToast();
+        states.clear();
+        trim();
+        for (Runnable reveal : pendingGeometryReveals.values()) main.removeCallbacks(reveal);
+        pendingGeometryReveals.clear();
+        renderedGeometry.clear();
+        displayId = -1;
+        visibleCards.clear();
+        notifyVisibility();
+    }
     boolean visible(int target) { return target != Display.DEFAULT_DISPLAY && target == displayId && !visibleCards.isEmpty(); }
     private void notifyVisibility() { inputEpoch++; if (inputViewsId != inputCard()) { inputViews = null; inputViewsId = -1; } if (CoverService.instance != null) CoverService.instance.launcherVisibilityChanged(); }
     void optionsChanged(int id, android.os.Bundle options) {
@@ -130,8 +145,44 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         for (int id : cards) {
             State state = state(id);
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
-            try { android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); manager.updateAppWidget(id, rendered); lastRenderFailure = ""; if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
-            catch (RuntimeException error) { lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()); android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error); manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸")); }
+            try {
+                android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render();
+                WidgetSafeArea.Frame frame = CoverApp.widgets(context).launcherFrame(id);
+                String geometry = Float.floatToIntBits(frame.left()) + ":" + Float.floatToIntBits(frame.top()) + ":" + Float.floatToIntBits(frame.width()) + ":" + Float.floatToIntBits(frame.height());
+                String previousGeometry = renderedGeometry.put(id, geometry);
+                Runnable previousReveal = pendingGeometryReveals.remove(id);
+                if (previousReveal != null) main.removeCallbacks(previousReveal);
+                if (previousGeometry != null && !previousGeometry.equals(geometry)) {
+                    // These must be two distinct AppWidgetManager updates. GONE and
+                    // VISIBLE actions in one RemoteViews transaction are coalesced
+                    // before AppWidgetHostView gets a measure/layout traversal.
+                    android.widget.RemoteViews hidden = new android.widget.RemoteViews(rendered);
+                    hidden.setViewVisibility(R.id.launcher_panel, android.view.View.GONE);
+                    manager.updateAppWidget(id, hidden);
+                    final android.widget.RemoteViews finalViews = rendered;
+                    final long revealGeneration = System.nanoTime();
+                    Runnable reveal = () -> {
+                        if (pendingGeometryReveals.get(id) != this || !owns(id)) return;
+                        pendingGeometryReveals.remove(id);
+                        manager.updateAppWidget(id, finalViews);
+                    };
+                    // Capture a stable token in the runnable; identity comparison
+                    // makes a newer refresh invalidate this reveal.
+                    pendingGeometryReveals.put(id, reveal);
+                    main.postDelayed(reveal, 64);
+                } else {
+                    manager.updateAppWidget(id, rendered);
+                }
+                lastRenderFailure = "";
+                if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
+            }
+            catch (RuntimeException error) {
+                lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage());
+                android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error);
+                Runnable reveal = pendingGeometryReveals.remove(id);
+                if (reveal != null) main.removeCallbacks(reveal);
+                manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸"));
+            }
         }
         visibleIcons.keySet().retainAll(shownIcons);
         requestedIcons.retainAll(shownIcons);
