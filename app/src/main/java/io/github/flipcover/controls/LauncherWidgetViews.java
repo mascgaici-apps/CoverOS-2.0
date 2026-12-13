@@ -53,7 +53,11 @@ final class LauncherWidgetViews {
         return base(context, false);
     }
     private static RemoteViews base(Context context, boolean hubLayout) {
-        RemoteViews view = new RemoteViews(context.getPackageName(), hubLayout ? R.layout.launcher_widget_hub : R.layout.launcher_widget);
+        return base(context, hubLayout, false);
+    }
+    private static RemoteViews base(Context context, boolean hubLayout, boolean alternateHubLayout) {
+        int layout = hubLayout ? (alternateHubLayout ? R.layout.launcher_widget_hub_alt : R.layout.launcher_widget_hub) : R.layout.launcher_widget;
+        RemoteViews view = new RemoteViews(context.getPackageName(), layout);
         view.setInt(R.id.launcher_background, "setBackgroundColor", hubLayout ? android.graphics.Color.TRANSPARENT : Ui.SURFACE);
         view.setViewPadding(hubLayout ? R.id.launcher_catalog : R.id.launcher_panel, Ui.dp(context, AppLauncherStyle.PANEL_PADDING_X), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_Y), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_X), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_Y));
         view.setTextColor(R.id.launcher_title, hubLayout ? Ui.MUTED : Ui.TEXT); view.setTextColor(R.id.launcher_back, Ui.TEXT);
@@ -116,7 +120,10 @@ final class LauncherWidgetViews {
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
-        RemoteViews view = base(context, hubLayout);
+        // Alternate resource IDs force AppWidgetHostView to reinflate the
+        // hierarchy after safe-frame changes; reapplying layout params alone can
+        // leave the previous measured bounds cached by some widget hosts.
+        RemoteViews view = base(context, hubLayout, state.layoutVariant);
         // Keep the background full-bleed, but position and size the content panel
         // directly from the selected display's safe frame. RemoteViews updates the
         // FrameLayout.LayoutParams in place; AppWidgetHostView can otherwise retain
