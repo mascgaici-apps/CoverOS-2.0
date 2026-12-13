@@ -117,24 +117,10 @@ final class LauncherWidgetViews {
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
         RemoteViews view = base(context, hubLayout);
-        // Keep the panel's XML MATCH_PARENT parameters intact. Mutating a child's
-        // dimensions through RemoteViews while its host container is being remeasured
-        // can leave AppWidgetHostView with new LayoutParams but stale measured bounds.
-        // Express all four safe edges on the full-size root instead: FrameLayout then
-        // measures the panel exactly to the remaining viewport on every host pass.
-        WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(widget);
-        float hostDensity = context.createDisplayContext(display).getResources().getDisplayMetrics().density;
-        int insetLeft = Math.round(frame.left() * hostDensity);
-        int insetTop = Math.round(frame.top() * hostDensity);
-        int insetRight = Math.round(Math.max(0, canvas.width() - frame.left() - frame.width()) * hostDensity);
-        int insetBottom = Math.round(Math.max(0, canvas.height() - frame.top() - frame.height()) * hostDensity);
-        view.setViewPadding(R.id.launcher_background, insetLeft, insetTop, insetRight, insetBottom);
-        // Re-submit the host root's MATCH_PARENT bounds after changing its padding.
-        // Some AppWidgetHostView implementations reapply RemoteViews properties but
-        // retain the previous child measurement when only padding changes. Updating
-        // the root LayoutParams requests a fresh measure/layout pass for the full tree.
-        view.setViewLayoutWidth(R.id.launcher_background, -1, TypedValue.COMPLEX_UNIT_PX);
-        view.setViewLayoutHeight(R.id.launcher_background, -1, TypedValue.COMPLEX_UNIT_PX);
+        // Keep the background full-bleed, but position and size the content panel
+        // directly from the selected display's safe frame. AppWidgetHostView may retain
+        // stale child measurements when only the root FrameLayout padding is changed.
+        geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
