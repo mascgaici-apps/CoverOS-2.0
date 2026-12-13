@@ -129,11 +129,9 @@ final class LauncherWidgetViews {
         // FrameLayout.LayoutParams in place; AppWidgetHostView can otherwise retain
         // the previous child bounds even though the new margins and size are present.
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
-        // A visibility transition requests a fresh measure/layout of the panel and
-        // its descendants. Both actions are applied in one RemoteViews update, before
-        // the host draws, so the panel never flashes hidden to the user.
-        view.setViewVisibility(R.id.launcher_panel, View.GONE);
-        view.setViewVisibility(R.id.launcher_panel, View.VISIBLE);
+        // Avoid enqueueing GONE and VISIBLE for the same view in one RemoteViews
+        // transaction: some AppWidgetHost implementations coalesce those actions
+        // during reinflation and leave the new hierarchy unmeasured.
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
         view.setViewLayoutHeight(R.id.launcher_pager, pageHeight, TypedValue.COMPLEX_UNIT_DIP);
