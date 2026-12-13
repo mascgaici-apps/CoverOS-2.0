@@ -607,7 +607,24 @@ final class LauncherWidgetChecks {
                 until(() -> {
                     View panel = card.findViewById(R.id.launcher_panel);
                     return safeFrameApplied(activity, ids[0], CoverApp.widgets(activity).launcherFrame(ids[0]));
-                }, "content follows the reported safe edge without moving the full background");
+                }, "content follows the reported safe edge without moving the full background", () -> {
+                    WidgetSafeArea.Frame actual = CoverApp.widgets(activity).launcherFrame(ids[0]);
+                    WidgetSafeArea.Frame canvas = CoverApp.widgets(activity).launcherCanvas(ids[0]);
+                    View bg = card.findViewById(R.id.launcher_background);
+                    View panel = card.findViewById(R.id.launcher_panel);
+                    return "frame=" + actual + " canvas=" + canvas
+                        + " card=" + card.getWidth() + "x" + card.getHeight()
+                        + " background=" + (bg == null ? "null" : bg.getLeft() + "," + bg.getTop() + "/" + bg.getWidth() + "x" + bg.getHeight()
+                            + " padding=" + bg.getPaddingLeft() + "," + bg.getPaddingTop() + "," + bg.getPaddingRight() + "," + bg.getPaddingBottom())
+                        + " panel=" + (panel == null ? "null" : panel.getLeft() + "," + panel.getTop() + "/" + panel.getWidth() + "x" + panel.getHeight()
+                            + " measured=" + panel.getMeasuredWidth() + "x" + panel.getMeasuredHeight()
+                            + " visibility=" + panel.getVisibility() + " alpha=" + panel.getAlpha())
+                        + " density=" + activity.getResources().getDisplayMetrics().density
+                        + " expectedPanel=" + Ui.dp(activity, actual.width()) + "x" + Ui.dp(activity, actual.height())
+                        + " expectedPadding=" + Ui.dp(activity, actual.left()) + "," + Ui.dp(activity, actual.top()) + ","
+                            + Ui.dp(activity, Math.max(0, canvas.width() - actual.left() - actual.width())) + ","
+                            + Ui.dp(activity, Math.max(0, canvas.height() - actual.top() - actual.height()));
+                });
                 main(() -> { filledBackground(); fixedGrid(prefs); });
             }
             main(() -> { CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, new DockGeometry.Box(160, 60, 560, 608)); bridge.action(ids[0], target, "edit", ""); });
