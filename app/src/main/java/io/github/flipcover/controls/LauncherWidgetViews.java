@@ -129,6 +129,12 @@ final class LauncherWidgetViews {
         int insetRight = Math.round(Math.max(0, canvas.width() - frame.left() - frame.width()) * hostDensity);
         int insetBottom = Math.round(Math.max(0, canvas.height() - frame.top() - frame.height()) * hostDensity);
         view.setViewPadding(R.id.launcher_background, insetLeft, insetTop, insetRight, insetBottom);
+        // Re-submit the host root's MATCH_PARENT bounds after changing its padding.
+        // Some AppWidgetHostView implementations reapply RemoteViews properties but
+        // retain the previous child measurement when only padding changes. Updating
+        // the root LayoutParams requests a fresh measure/layout pass for the full tree.
+        view.setViewLayoutWidth(R.id.launcher_background, -1, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutHeight(R.id.launcher_background, -1, TypedValue.COMPLEX_UNIT_PX);
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
