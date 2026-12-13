@@ -117,7 +117,15 @@ final class LauncherWidgetViews {
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
         RemoteViews view = base(context, hubLayout);
-        geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
+        // Apply the safe-area origin as padding on the full-size host container rather
+        // than margins on the panel. Some AppWidgetHost FrameLayouts remeasure a
+        // margin-positioned RemoteViews child to the host width and center it, ignoring
+        // the requested left/top offset. Container padding participates in measurement
+        // and keeps the panel's explicit DIP size and origin deterministic.
+        float hostDensity = context.createDisplayContext(display).getResources().getDisplayMetrics().density;
+        view.setViewPadding(R.id.launcher_background, Math.round(frame.left() * hostDensity),
+                Math.round(frame.top() * hostDensity), 0, 0);
+        geometry(view, R.id.launcher_panel, 0, 0, frame.width(), frame.height());
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
