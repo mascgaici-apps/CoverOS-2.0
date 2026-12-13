@@ -160,16 +160,15 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
                     hidden.setViewVisibility(R.id.launcher_panel, android.view.View.GONE);
                     manager.updateAppWidget(id, hidden);
                     final android.widget.RemoteViews finalViews = rendered;
-                    final long revealGeneration = System.nanoTime();
-                    Runnable reveal = () -> {
-                        if (pendingGeometryReveals.get(id) != this || !owns(id)) return;
+                    final Runnable[] revealToken = new Runnable[1];
+                    revealToken[0] = () -> {
+                        if (pendingGeometryReveals.get(id) != revealToken[0] || !owns(id)) return;
                         pendingGeometryReveals.remove(id);
                         manager.updateAppWidget(id, finalViews);
                     };
-                    // Capture a stable token in the runnable; identity comparison
-                    // makes a newer refresh invalidate this reveal.
-                    pendingGeometryReveals.put(id, reveal);
-                    main.postDelayed(reveal, 64);
+                    // Identity comparison makes a newer refresh invalidate this reveal.
+                    pendingGeometryReveals.put(id, revealToken[0]);
+                    main.postDelayed(revealToken[0], 64);
                 } else {
                     manager.updateAppWidget(id, rendered);
                 }
