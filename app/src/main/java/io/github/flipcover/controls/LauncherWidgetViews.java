@@ -120,15 +120,17 @@ final class LauncherWidgetViews {
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
-        // Alternate resource IDs force AppWidgetHostView to reinflate the
-        // hierarchy after safe-frame changes; reapplying layout params alone can
-        // leave the previous measured bounds cached by some widget hosts.
-        RemoteViews view = base(context, hubLayout, state.layoutVariant);
-        // Keep the background full-bleed, but position and size the content panel
-        // directly from the selected display's safe frame. RemoteViews updates the
-        // FrameLayout.LayoutParams in place; AppWidgetHostView can otherwise retain
-        // the previous child bounds even though the new margins and size are present.
-        geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
+        // Keep the RemoteViews root full-size and express the safe frame as root
+        // padding. The background therefore remains full-bleed while the MATCH_PARENT
+        // panel is measured by the host inside the usable area. Avoid changing the
+        // panel's width, height and margins in the same update: some widget hosts
+        // retain stale child measurements when a replacement hierarchy is inflated.
+        RemoteViews view = base(context, hubLayout);
+        WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(widget);
+        view.setViewPadding(R.id.launcher_background,
+                Ui.dp(context, frame.left()), Ui.dp(context, frame.top()),
+                Ui.dp(context, Math.max(0, canvas.width() - frame.left() - frame.width())),
+                Ui.dp(context, Math.max(0, canvas.height() - frame.top() - frame.height())));
         // Avoid enqueueing GONE and VISIBLE for the same view in one RemoteViews
         // transaction: some AppWidgetHost implementations coalesce those actions
         // during reinflation and leave the new hierarchy unmeasured.
