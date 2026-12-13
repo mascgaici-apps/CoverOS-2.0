@@ -23,6 +23,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     static final class State {
         int page, pages = 1, workspacePage, pendingPage = -1; String folder;
         long launchGeneration;
+        boolean layoutVariant;
         void openFolder(String id) { if (folder == null) workspacePage = page; folder = id; page = 0; }
         boolean closeFolder() { if (folder == null) return false; folder = null; page = workspacePage; return true; }
     }
@@ -34,11 +35,9 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<Integer, State> states = new HashMap<>();
     private final Set<Integer> visibleCards = new HashSet<>();
-    // A changed native-card safe frame needs a real host layout pass between
-    // hiding and revealing the panel. Track each card independently so a stale
-    // delayed reveal can never overwrite a newer RemoteViews render.
+    // Track the last applied safe-frame geometry. A geometry change alternates
+    // the RemoteViews layout resource ID, forcing AppWidgetHostView to reinflate.
     private final Map<Integer, String> renderedGeometry = new HashMap<>();
-    private final Map<Integer, Runnable> pendingGeometryReveals = new HashMap<>();
     private long inputEpoch;
     private long launchGeneration;
     long inputEpoch() { return inputEpoch; }
@@ -91,8 +90,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         cancelToast();
         states.clear();
         trim();
-        for (Runnable reveal : pendingGeometryReveals.values()) main.removeCallbacks(reveal);
-        pendingGeometryReveals.clear();
         renderedGeometry.clear();
         displayId = -1;
         visibleCards.clear();
@@ -146,40 +143,20 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             State state = state(id);
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
             try {
-                android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render();
                 WidgetSafeArea.Frame frame = CoverApp.widgets(context).launcherFrame(id);
                 String geometry = Float.floatToIntBits(frame.left()) + ":" + Float.floatToIntBits(frame.top()) + ":" + Float.floatToIntBits(frame.width()) + ":" + Float.floatToIntBits(frame.height());
                 String previousGeometry = renderedGeometry.put(id, geometry);
-                Runnable previousReveal = pendingGeometryReveals.remove(id);
-                if (previousReveal != null) main.removeCallbacks(previousReveal);
-                if (previousGeometry != null && !previousGeometry.equals(geometry)) {
-                    // These must be two distinct AppWidgetManager updates. GONE and
-                    // VISIBLE actions in one RemoteViews transaction are coalesced
-                    // before AppWidgetHostView gets a measure/layout traversal.
-                    android.widget.RemoteViews hidden = new android.widget.RemoteViews(rendered);
-                    hidden.setViewVisibility(R.id.launcher_panel, android.view.View.GONE);
-                    manager.updateAppWidget(id, hidden);
-                    final android.widget.RemoteViews finalViews = rendered;
-                    final Runnable[] revealToken = new Runnable[1];
-                    revealToken[0] = () -> {
-                        if (pendingGeometryReveals.get(id) != revealToken[0] || !owns(id)) return;
-                        pendingGeometryReveals.remove(id);
-                        manager.updateAppWidget(id, finalViews);
-                    };
-                    // Identity comparison makes a newer refresh invalidate this reveal.
-                    pendingGeometryReveals.put(id, revealToken[0]);
-                    main.postDelayed(revealToken[0], 64);
-                } else {
-                    manager.updateAppWidget(id, rendered);
-                }
+                // First render after process/host recreation also gets a fresh
+                // hierarchy, because the host may still retain stale measurements.
+                if (previousGeometry == null || !previousGeometry.equals(geometry)) state.layoutVariant = !state.layoutVariant;
+                android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render();
+                manager.updateAppWidget(id, rendered);
                 lastRenderFailure = "";
                 if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
             }
             catch (RuntimeException error) {
                 lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage());
                 android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error);
-                Runnable reveal = pendingGeometryReveals.remove(id);
-                if (reveal != null) main.removeCallbacks(reveal);
                 manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸"));
             }
         }
@@ -191,8 +168,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         cancelToast();
         states.remove(id);
         renderedGeometry.remove(id);
-        Runnable reveal = pendingGeometryReveals.remove(id);
-        if (reveal != null) main.removeCallbacks(reveal);
         if (visibleCards.remove(id)) notifyVisibility();
         if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; }
         schedule();
