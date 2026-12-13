@@ -257,6 +257,11 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     private SizeF canvasSize(int outer) {
         return canvasSize(outer, false);
     }
+    /** Full widget canvas in card-local dp, before applying physical safe-edge insets. */
+    WidgetSafeArea.Frame launcherCanvas(int outer) {
+        SizeF canvas = canvasSize(outer, true);
+        return new WidgetSafeArea.Frame(0, 0, canvas.getWidth(), canvas.getHeight());
+    }
     private SizeF canvasSize(int outer, boolean launcher) {
         Bundle options = manager.getAppWidgetOptions(outer); Display display = Displays.selected(context, prefs); float displayWidth = 352, displayHeight = 339;
         if (display != null) { Point pixels = SafeAreaManager.rawDisplaySize(display); float density = context.createDisplayContext(display).getResources().getDisplayMetrics().density; displayWidth = pixels.x / density; displayHeight = pixels.y / density; }
