@@ -42,7 +42,7 @@ final class LauncherWidgetChecks {
         android.graphics.drawable.Drawable drawable = view == null ? null : view.getBackground();
         return drawable == null || drawable instanceof android.graphics.drawable.ColorDrawable color && color.getColor() == android.graphics.Color.TRANSPARENT;
     }
-    private boolean safeFrameApplied(WidgetSafeArea.Frame frame) {
+    private boolean safeFrameApplied(Context context, int widget, WidgetSafeArea.Frame frame) {
         View background = card.findViewById(R.id.launcher_background);
         View panel = card.findViewById(R.id.launcher_panel);
         WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(widget);
@@ -283,7 +283,7 @@ final class LauncherWidgetChecks {
                 options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, Math.round(pixels.y / density)); options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, Math.round(pixels.y / density));
                 manager.updateAppWidgetOptions(widget, options); CoverApp.launcherWidgets(context).refresh();
             });
-            until(() -> safeFrameApplied(widgets.launcherFrame(widget)), "measured native host applies notch inset through the full-size root");
+            until(() -> safeFrameApplied(activity, widget, widgets.launcherFrame(widget)), "measured native host applies notch inset through the full-size root");
             WidgetSafeArea.Frame[] expected = {null}; DockGeometry.Box[] initial = {null};
             main(() -> {
                 expected[0] = widgets.launcherFrame(widget); View panel = card.findViewById(R.id.launcher_panel); initial[0] = new DockGeometry.Box(panel.getLeft(), panel.getTop(), panel.getWidth(), panel.getHeight());
@@ -606,7 +606,7 @@ final class LauncherWidgetChecks {
                 main(() -> CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, safe));
                 until(() -> {
                     View panel = card.findViewById(R.id.launcher_panel);
-                    return safeFrameApplied(CoverApp.widgets(context).launcherFrame(ids[0]));
+                    return safeFrameApplied(activity, ids[0], CoverApp.widgets(activity).launcherFrame(ids[0]));
                 }, "content follows the reported safe edge without moving the full background");
                 main(() -> { filledBackground(); fixedGrid(prefs); });
             }
@@ -658,7 +658,7 @@ final class LauncherWidgetChecks {
                     main(() -> {
                         View panel = card.findViewById(R.id.launcher_panel), dock = card.findViewById(R.id.launcher_pins);
                         WidgetSafeArea.Frame safe = CoverApp.widgets(context).launcherFrame(ids[0]);
-                        require(safeFrameApplied(safe), "landscape content uses the launcher safe frame through root padding");
+                        require(safeFrameApplied(activity, ids[0], safe), "landscape content uses the launcher safe frame through root padding");
                         require(dock.getBottom() == panel.getHeight(), "landscape Dock reaches the shared safe bottom");
                         filledBackground(); fixedGrid(prefs); sharedHubLayout(prefs);
                     });
