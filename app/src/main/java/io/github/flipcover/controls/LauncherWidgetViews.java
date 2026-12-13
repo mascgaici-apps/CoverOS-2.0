@@ -121,11 +121,12 @@ final class LauncherWidgetViews {
         // directly from the selected display's safe frame. AppWidgetHostView may retain
         // stale child measurements when only the root FrameLayout padding is changed.
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
-        // AppWidgetHostView may retain the panel's previous measured size after its
-        // FrameLayout.LayoutParams change. Reapplying zero padding is a no-op when the
-        // XML default is already zero, so force requestLayout with a reversible change.
-        view.setViewPadding(R.id.launcher_panel, 1, 0, 0, 0);
-        view.setViewPadding(R.id.launcher_panel, 0, 0, 0, 0);
+        // The widget host can retain the root's previous child measurement after
+        // RemoteViews changes a nested panel's FrameLayout.LayoutParams. Request layout
+        // on the root container (the panel's parent), not only on the panel itself.
+        // Use a reversible non-zero padding because the XML default is zero.
+        view.setViewPadding(R.id.launcher_background, 1, 0, 0, 0);
+        view.setViewPadding(R.id.launcher_background, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
         view.setViewLayoutHeight(R.id.launcher_pager, pageHeight, TypedValue.COMPLEX_UNIT_DIP);
