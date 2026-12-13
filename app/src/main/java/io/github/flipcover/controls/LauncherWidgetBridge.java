@@ -23,7 +23,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     static final class State {
         int page, pages = 1, workspacePage, pendingPage = -1; String folder;
         long launchGeneration;
-        boolean layoutVariant;
         void openFolder(String id) { if (folder == null) workspacePage = page; folder = id; page = 0; }
         boolean closeFolder() { if (folder == null) return false; folder = null; page = workspacePage; return true; }
     }
@@ -35,9 +34,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<Integer, State> states = new HashMap<>();
     private final Set<Integer> visibleCards = new HashSet<>();
-    // Track the last applied safe-frame geometry. A geometry change alternates
-    // the RemoteViews layout resource ID, forcing AppWidgetHostView to reinflate.
-    private final Map<Integer, String> renderedGeometry = new HashMap<>();
     private long inputEpoch;
     private long launchGeneration;
     long inputEpoch() { return inputEpoch; }
@@ -90,7 +86,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         cancelToast();
         states.clear();
         trim();
-        renderedGeometry.clear();
         displayId = -1;
         visibleCards.clear();
         notifyVisibility();
@@ -144,11 +139,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
             try {
                 WidgetSafeArea.Frame frame = CoverApp.widgets(context).launcherFrame(id);
-                String geometry = Float.floatToIntBits(frame.left()) + ":" + Float.floatToIntBits(frame.top()) + ":" + Float.floatToIntBits(frame.width()) + ":" + Float.floatToIntBits(frame.height());
-                String previousGeometry = renderedGeometry.put(id, geometry);
-                // First render after process/host recreation also gets a fresh
-                // hierarchy, because the host may still retain stale measurements.
-                if (previousGeometry == null || !previousGeometry.equals(geometry)) state.layoutVariant = !state.layoutVariant;
                 android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render();
                 manager.updateAppWidget(id, rendered);
                 lastRenderFailure = "";
@@ -167,7 +157,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     void remove(int id) {
         cancelToast();
         states.remove(id);
-        renderedGeometry.remove(id);
         if (visibleCards.remove(id)) notifyVisibility();
         if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; }
         schedule();
