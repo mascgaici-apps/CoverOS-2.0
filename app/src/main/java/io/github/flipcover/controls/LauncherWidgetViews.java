@@ -118,15 +118,15 @@ final class LauncherWidgetViews {
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
         RemoteViews view = base(context, hubLayout);
         // Keep the background full-bleed, but position and size the content panel
-        // directly from the selected display's safe frame. AppWidgetHostView may retain
-        // stale child measurements when only the root FrameLayout padding is changed.
+        // directly from the selected display's safe frame. RemoteViews updates the
+        // FrameLayout.LayoutParams in place; AppWidgetHostView can otherwise retain
+        // the previous child bounds even though the new margins and size are present.
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
-        // The widget host can retain the root's previous child measurement after
-        // RemoteViews changes a nested panel's FrameLayout.LayoutParams. Request layout
-        // on the root container (the panel's parent), not only on the panel itself.
-        // Use a reversible non-zero padding because the XML default is zero.
-        view.setViewPadding(R.id.launcher_background, 1, 0, 0, 0);
-        view.setViewPadding(R.id.launcher_background, 0, 0, 0, 0);
+        // A visibility transition requests a fresh measure/layout of the panel and
+        // its descendants. Both actions are applied in one RemoteViews update, before
+        // the host draws, so the panel never flashes hidden to the user.
+        view.setViewVisibility(R.id.launcher_panel, View.GONE);
+        view.setViewVisibility(R.id.launcher_panel, View.VISIBLE);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
         view.setViewLayoutHeight(R.id.launcher_pager, pageHeight, TypedValue.COMPLEX_UNIT_DIP);
