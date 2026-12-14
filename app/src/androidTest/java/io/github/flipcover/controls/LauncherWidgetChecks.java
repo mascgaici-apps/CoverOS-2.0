@@ -77,9 +77,9 @@ final class LauncherWidgetChecks {
             android.graphics.Rect a = new android.graphics.Rect(0, 0, grid.getWidth(), grid.getHeight()), b = new android.graphics.Rect(0, 0, nativeGrid.getWidth(), nativeGrid.getHeight());
             floating.offsetDescendantRectToMyCoords(grid, a); panel.offsetDescendantRectToMyCoords(nativeGrid, b);
             require(Math.abs(a.left - b.left) <= 2 && Math.abs(a.top - b.top) <= 2 && Math.abs(a.width() - b.width()) <= 2, "native grid starts on the same horizontal and vertical alignment as the floating workspace");
-            int pagingDifference = Ui.dp(activity, AppLauncherStyle.BUTTON_PAGER_HEIGHT) - Ui.dp(activity, AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
-            require(Math.abs(grid.gridHeight() - nativeGrid.getHeight() - pagingDifference) <= 2, "the only grid-height difference is native button paging instead of swiping");
-            require(panel.findViewById(R.id.launcher_rail).getHeight() > nativeGrid.getHeight(), "sidebar uses the whole body instead of stopping at the app grid");
+            int swipePager = Ui.dp(activity, AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
+            require(Math.abs(nativeGrid.getHeight() - grid.gridHeight() - swipePager) <= 2, "native card gives the grid the full body height and removes the floating launcher's swipe-page indicator strip");
+            require(panel.findViewById(R.id.launcher_rail).getHeight() >= nativeGrid.getHeight(), "sidebar spans at least the full vertically scrollable app grid");
         } finally { floating.dispose(); }
     }
     private void surfaceBroadcasts(LauncherWidgetBridge bridge, int widget, int target) {
