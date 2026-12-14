@@ -34,6 +34,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<Integer, State> states = new HashMap<>();
     private final Map<Integer, WidgetSafeArea.Frame> publishedFrames = new HashMap<>();
+    private final Map<Integer, WidgetSafeArea.Frame> publishedCanvases = new HashMap<>();
     private final Set<Integer> geometryRefreshPending = new HashSet<>();
     private final Set<Integer> visibleCards = new HashSet<>();
     private long inputEpoch;
@@ -88,6 +89,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         cancelToast();
         states.clear();
         publishedFrames.clear();
+        publishedCanvases.clear();
         geometryRefreshPending.clear();
         trim();
         displayId = -1;
@@ -128,6 +130,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         main.removeCallbacks(update); int[] cards = cards(); observe(cards.length > 0);
         Set<Integer> retained = new HashSet<>(); for (int id : cards) retained.add(id); states.keySet().retainAll(retained);
         publishedFrames.keySet().retainAll(retained);
+        publishedCanvases.keySet().retainAll(retained);
         geometryRefreshPending.retainAll(retained);
         if (visibleCards.retainAll(retained)) notifyVisibility();
         if (cards.length == 0) { stop(); reset(); return; }
@@ -145,14 +148,22 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
             try {
                 WidgetSafeArea.Frame frame = CoverApp.widgets(context).launcherFrame(id);
+                WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(id);
                 if (geometryRefreshPending.contains(id)) continue;
                 WidgetSafeArea.Frame previousFrame = publishedFrames.get(id);
-                if (previousFrame != null && !previousFrame.equals(frame)) {
+                WidgetSafeArea.Frame previousCanvas = publishedCanvases.get(id);
+                // A resized host already performs its own measure/layout pass. The
+                // separate GONE/VISIBLE transaction is only needed when safe insets
+                // move inside an unchanged canvas; otherwise it can hide the card
+                // while the host is reconciling its new size.
+                if (previousFrame != null && !previousFrame.equals(frame)
+                    && previousCanvas != null && previousCanvas.equals(canvas)) {
                     // Apply GONE as its own host transaction. AppWidgetHostView can
                     // retain stale child bounds when RemoteViews only changes margins
                     // and dimensions on an already-visible FrameLayout child.
                     geometryRefreshPending.add(id);
                     publishedFrames.put(id, frame);
+                    publishedCanvases.put(id, canvas);
                     manager.updateAppWidget(id, LauncherWidgetViews.geometryTransition(context));
                     main.postDelayed(() -> {
                         geometryRefreshPending.remove(id);
@@ -163,6 +174,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
                 android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render();
                 manager.updateAppWidget(id, rendered);
                 publishedFrames.put(id, frame);
+                publishedCanvases.put(id, canvas);
                 lastRenderFailure = "";
                 if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
             }
