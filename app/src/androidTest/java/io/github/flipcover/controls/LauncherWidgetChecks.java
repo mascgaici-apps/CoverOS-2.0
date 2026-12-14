@@ -467,6 +467,12 @@ final class LauncherWidgetChecks {
             } finally { test.removeMonitor(settingsMonitor); }
             require(before.equals(prefs.data.getAll()), "opening native card settings does not mutate shared content"); frame("edit-settings");
             frame("apps");
+            // RemoteViews collection updates are delivered asynchronously by the widget host.
+            // Wait for the injected 60-entry catalog before asserting its long-list behavior.
+            until(() -> {
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 30;
+            }, "native widget host receives the injected long app catalog");
             main(() -> {
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
