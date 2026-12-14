@@ -29,7 +29,6 @@ final class LauncherWidgetViews {
     private final Prefs prefs;
     private final AppCatalogCache cache;
     private final Display display;
-    private final boolean independentAppClicks;
     private final int widget;
     private final LauncherWidgetBridge.State state;
     private final LauncherWidgetBridge.Recents recents;
@@ -41,8 +40,6 @@ final class LauncherWidgetViews {
     LauncherWidgetViews(Context context, Prefs prefs, Display display, int widget, LauncherWidgetBridge.State state, LauncherWidgetBridge.Recents recents, Set<String> shownIcons, Set<String> requestedIcons, Map<String, Bitmap> bitmaps) {
         this.context = AppLauncherStyle.fixedFontContext(context.createDisplayContext(display)); this.prefs = prefs; this.display = display; this.widget = widget; this.state = state; this.recents = recents; this.shownIcons = shownIcons; this.requestedIcons = requestedIcons;
         this.bitmaps = bitmaps;
-        // Application clicks must never depend on whether the accessibility service is alive.
-        independentAppClicks = true;
         cache = CoverApp.catalog(context); aliases = prefs.workspaceAliases(); badges = AppLauncherModel.badges(prefs.workspaceBadges(), CoverNotifications.ready(), CoverNotifications.snapshot());
     }
     static RemoteViews message(Context context, String text) {
