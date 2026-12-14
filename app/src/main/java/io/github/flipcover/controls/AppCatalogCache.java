@@ -49,6 +49,9 @@ final class AppCatalogCache {
         @Override protected int sizeOf(String key, Bitmap value) { return value.getAllocationByteCount(); }
     };
     private volatile Snapshot snapshot;
+    // Instrumentation-only catalog overlay: lets UI regression tests exercise long lists
+    // without depending on how many apps happen to be installed in the CI emulator.
+    private volatile List<Entry> testEntries;
     private volatile int generation, iconGeneration;
     private volatile boolean failed;
     private volatile int scans, decodes, labelReads;
@@ -70,10 +73,11 @@ final class AppCatalogCache {
         if (Build.VERSION.SDK_INT >= 33) { this.context.registerReceiver(receiver, packages, Context.RECEIVER_NOT_EXPORTED); this.context.registerReceiver(receiver, external, Context.RECEIVER_NOT_EXPORTED); }
         else { this.context.registerReceiver(receiver, packages); this.context.registerReceiver(receiver, external); }
     }
-    List<Entry> snapshot() { Snapshot value = snapshot; return value == null ? List.of() : value.entries; }
+    List<Entry> snapshot() { List<Entry> fixture = testEntries; if (fixture != null) return fixture; Snapshot value = snapshot; return value == null ? List.of() : value.entries; }
+    void setTestEntries(List<Entry> entries) { testEntries = entries == null ? null : List.copyOf(entries); }
     boolean ready() { Snapshot value = snapshot; return value != null && value.generation == generation; }
     boolean failed() { return failed; }
-    String label(String id) { Snapshot value = snapshot; Entry entry = value == null || value.generation != generation ? null : value.byId.get(id); return entry == null ? extraLabels.get(id) : entry.label; }
+    String label(String id) { List<Entry> fixture = testEntries; if (fixture != null) for (Entry entry : fixture) if (entry.id.equals(id)) return entry.label; Snapshot value = snapshot; Entry entry = value == null || value.generation != generation ? null : value.byId.get(id); return entry == null ? extraLabels.get(id) : entry.label; }
     String launcher(String packageName) { Snapshot value = snapshot; return value == null ? null : value.launchers.get(packageName); }
     void observe(Listener listener) { listeners.add(listener); warm(); }
     void unobserve(Listener listener) { listeners.remove(listener); }
