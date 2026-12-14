@@ -164,7 +164,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
                     geometryRefreshPending.add(id);
                     publishedFrames.put(id, frame);
                     publishedCanvases.put(id, canvas);
-                    manager.updateAppWidget(id, LauncherWidgetViews.geometryTransition(context));
+                    manager.updateAppWidget(id, LauncherWidgetViews.geometryTransition(context, frame));
                     main.postDelayed(() -> {
                         geometryRefreshPending.remove(id);
                         if (owns(id)) refresh();
