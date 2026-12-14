@@ -152,6 +152,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
                     // retain stale child bounds when RemoteViews only changes margins
                     // and dimensions on an already-visible FrameLayout child.
                     geometryRefreshPending.add(id);
+                    publishedFrames.put(id, frame);
                     manager.updateAppWidget(id, LauncherWidgetViews.geometryTransition(context));
                     main.postDelayed(() -> {
                         geometryRefreshPending.remove(id);
