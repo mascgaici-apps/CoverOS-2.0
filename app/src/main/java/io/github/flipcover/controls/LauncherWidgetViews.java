@@ -46,6 +46,11 @@ final class LauncherWidgetViews {
         RemoteViews view = base(context);
         view.setTextViewText(R.id.launcher_empty, text); view.setViewVisibility(R.id.launcher_pager, View.GONE); view.setViewVisibility(R.id.launcher_edit, View.GONE); return view;
     }
+    static RemoteViews geometryTransition(Context context) {
+        RemoteViews view = base(context, true);
+        view.setViewVisibility(R.id.launcher_panel, View.GONE);
+        return view;
+    }
     private static RemoteViews base(Context context) {
         return base(context, false);
     }
