@@ -464,21 +464,18 @@ final class LauncherWidgetChecks {
                 require(Math.abs(((TextView) title).getTextSize() - Ui.dp(activity, AppLauncherStyle.HUB_SUMMARY_TEXT)) <= 1, "native title uses the shared fixed summary font size");
                 View edit = card.findViewById(R.id.launcher_edit), rail = card.findViewById(R.id.launcher_rail_panel);
                 require(header.getVisibility() == View.GONE && header.getHeight() == 0 && edit.getWidth() == 0 && edit.getHeight() == 0 && rail.getVisibility() == View.GONE, "app-first native card collapses the unused header and secondary rail actions");
-                View measuredPager = card.findViewById(R.id.launcher_pager), measuredDock = card.findViewById(R.id.launcher_pins); require(measuredPager.getHeight() == Ui.dp(activity, 18) && measuredDock.getVisibility() == View.GONE && measuredDock.getHeight() == 0, "app-first native card collapses its unused Dock strip (pager=" + measuredPager.getHeight() + "/" + Ui.dp(activity, 18) + "px, dockVisibility=" + measuredDock.getVisibility() + ", dock=" + measuredDock.getHeight() + "px, density=" + activity.getResources().getDisplayMetrics().density + ")");
-                View pager = card.findViewById(R.id.launcher_pager), page = card.findViewById(R.id.launcher_page), previous = card.findViewById(R.id.launcher_previous), next = card.findViewById(R.id.launcher_next);
-                require(previous instanceof android.widget.ImageButton && next instanceof android.widget.ImageButton, "native paging arrows use bold vector buttons instead of small text glyphs");
-                require(Math.abs(page.getLeft() + page.getWidth() / 2f - pager.getWidth() / 2f) <= 1, "page indicator stays at the center of the unchanged pager strip");
-                require(previous.getRight() == page.getLeft() && next.getLeft() == page.getRight() && previous.getWidth() == next.getWidth() && previous.getWidth() == Ui.dp(activity, 44), "paging buttons sit directly beside the indicator with their original touch width");
-                View body = (View) card.findViewById(R.id.launcher_grid).getParent(), dock = card.findViewById(R.id.launcher_pins);
-                android.graphics.Rect bodyBounds = new android.graphics.Rect(0, 0, body.getWidth(), body.getHeight()), pagerBounds = new android.graphics.Rect(0, 0, pager.getWidth(), pager.getHeight()), dockBounds = new android.graphics.Rect(0, 0, dock.getWidth(), dock.getHeight());
-                card.offsetDescendantRectToMyCoords(body, bodyBounds); card.offsetDescendantRectToMyCoords(pager, pagerBounds); card.offsetDescendantRectToMyCoords(dock, dockBounds);
-                if (dock.getVisibility() == View.GONE || dock.getHeight() == 0) {
-                    require(bodyBounds.bottom <= pagerBounds.top && pagerBounds.bottom <= card.getHeight(), "pager stays below the unchanged app body and inside the native card when the unused Dock is collapsed (body=" + bodyBounds + ", pager=" + pagerBounds + ", cardHeight=" + card.getHeight() + ")");
-                } else {
-                    require(bodyBounds.bottom <= pagerBounds.top && pagerBounds.bottom == dockBounds.top, "pager stays between the unchanged app body and visible Dock without overlap (body=" + bodyBounds + ", pager=" + pagerBounds + ", dock=" + dockBounds + ")");
-                }
-                require(!previous.isEnabled() && next.isEnabled() && previous.getAlpha() < next.getAlpha(), "first page distinguishes unavailable previous action from bright next action");
-                require(card.findViewById(R.id.launcher_grid).getHeight() > Ui.dp(activity, 185), "compacted chrome returns vertical space without adding rows"); fixedGrid(prefs);
+                View pager = card.findViewById(R.id.launcher_pager), dock = card.findViewById(R.id.launcher_pins);
+                require(pager.getVisibility() == View.GONE && pager.getHeight() == 0, "continuous-scroll card removes the obsolete pagination strip");
+                require(dock.getVisibility() == View.GONE && dock.getHeight() == 0, "app-first card keeps the unused Dock collapsed");
+                require(card.findViewById(R.id.launcher_previous).getVisibility() != View.VISIBLE
+                        && card.findViewById(R.id.launcher_next).getVisibility() != View.VISIBLE,
+                        "continuous-scroll card does not expose obsolete page arrows");
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                require(grid.getNumColumns() == 6 && grid.getAdapter() != null && grid.getAdapter().getCount() > 30,
+                        "native card exposes the complete six-column app catalog beyond the first five rows");
+                require(grid.canScrollVertically(1), "native card app catalog scrolls vertically without paging");
+                require(grid.getHeight() > Ui.dp(activity, 185), "compacted chrome returns vertical space to the app grid");
+                fixedGrid(prefs);
             });
             int originalGridHeight = card.findViewById(R.id.launcher_grid).getHeight();
             Bundle originalOptions = manager.getAppWidgetOptions(ids[0]), smallerOptions = new Bundle(originalOptions);
@@ -510,14 +507,14 @@ final class LauncherWidgetChecks {
             require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "recent synchronization failures cannot expose stale native Dock actions");
             main(() -> bridge.recent(List.of(), false, false));
             require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "empty recent snapshots leave the app-first native card unchanged");
-            main(() -> card.findViewById(R.id.launcher_next).performClick());
-            until(() -> { CharSequence page = card.findViewById(R.id.launcher_page).getContentDescription(); return page != null && page.toString().startsWith("第2页，共"); }, "native next-page button browses projected saved layout");
-            require(card.findViewById(R.id.launcher_previous).isEnabled() && card.findViewById(R.id.launcher_previous).getAlpha() == 1f, "previous arrow becomes bright and enabled after moving forward");
-            java.util.Map<String, Object> afterPaging = new java.util.HashMap<>(prefs.data.getAll()); java.util.Map<String, Object> beforePaging = new java.util.HashMap<>(before);
-            for (String key : new String[]{"launcher_page", "launcher_page_boot"}) { afterPaging.remove(key); beforePaging.remove(key); }
-            require(beforePaging.equals(afterPaging) && prefs.launcherPage() == 1, "native pagination saves only navigation without rearranging the workspace or changing settings");
-            main(() -> card.findViewById(R.id.launcher_previous).performClick());
-            until(() -> text(card, "共享文件夹") != null, "previous-page button restores folder page");
+            String sharedFolderId = prefs.workspace().parent(all.get(0));
+            int sharedFolderPosition = prefs.workspace().ordered().indexOf(sharedFolderId);
+            require(sharedFolderPosition >= 0, "shared folder remains in the ordered workspace");
+            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(sharedFolderPosition));
+            until(() -> described(card.findViewById(R.id.launcher_grid), "共享文件夹，文件夹") != null,
+                    "vertical scrolling reveals the shared folder beyond the initial viewport");
+            require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
+                    "folder navigation uses continuous scroll position rather than a page index");
             main(() -> described(card, "共享文件夹，文件夹").performClick());
             until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "folder opens inside the card with shared alias");
             main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
