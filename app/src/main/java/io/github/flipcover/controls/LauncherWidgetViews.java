@@ -127,10 +127,14 @@ final class LauncherWidgetViews {
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
-        // Keep the root background full-bleed. AppWidgetHostView can retain stale
-        // MATCH_PARENT child measurements after setViewPadding on a RemoteViews root,
-        // so place the content panel with explicit pixel geometry instead.
+        // Keep the root background full-bleed and give the RemoteViews root an
+        // explicit canvas size. Some AppWidgetHostView implementations reapply a
+        // MATCH_PARENT root as 0x0 after a child safe-frame margin changes; the
+        // provider's current canvas options are the authoritative card-local bounds.
+        WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(widget);
         RemoteViews view = base(context, hubLayout, hubLayout && alternateLayout(state, frame));
+        view.setViewLayoutWidth(R.id.launcher_background, Ui.dp(context, canvas.width()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutHeight(R.id.launcher_background, Ui.dp(context, canvas.height()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewPadding(R.id.launcher_background, 0, 0, 0, 0);
         view.setViewLayoutWidth(R.id.launcher_panel, Ui.dp(context, frame.width()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutHeight(R.id.launcher_panel, Ui.dp(context, frame.height()), TypedValue.COMPLEX_UNIT_PX);
