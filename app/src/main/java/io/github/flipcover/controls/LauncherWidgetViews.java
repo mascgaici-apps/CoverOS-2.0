@@ -46,9 +46,20 @@ final class LauncherWidgetViews {
         RemoteViews view = base(context);
         view.setTextViewText(R.id.launcher_empty, text); view.setViewVisibility(R.id.launcher_pager, View.GONE); view.setViewVisibility(R.id.launcher_edit, View.GONE); return view;
     }
-    static RemoteViews geometryTransition(Context context) {
+    static RemoteViews geometryTransition(Context context, WidgetSafeArea.Frame frame) {
         RemoteViews view = base(context, true);
-        view.setViewVisibility(R.id.launcher_panel, View.GONE);
+        // Keep the panel in the measure/layout pass while temporarily suppressing
+        // drawing. GONE removes it from layout and can leave AppWidgetHostView with
+        // stale full-canvas bounds if the follow-up render is deferred by foreground
+        // navigation-inset reconciliation.
+        view.setViewLayoutWidth(R.id.launcher_panel, Ui.dp(context, frame.width()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutHeight(R.id.launcher_panel, Ui.dp(context, frame.height()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, RemoteViews.MARGIN_LEFT, Ui.dp(context, frame.left()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, RemoteViews.MARGIN_TOP, Ui.dp(context, frame.top()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, RemoteViews.MARGIN_RIGHT, 0, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, RemoteViews.MARGIN_BOTTOM, 0, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewPadding(R.id.launcher_panel, 0, 0, 0, 0);
+        view.setViewVisibility(R.id.launcher_panel, View.INVISIBLE);
         return view;
     }
     private static RemoteViews base(Context context) {
