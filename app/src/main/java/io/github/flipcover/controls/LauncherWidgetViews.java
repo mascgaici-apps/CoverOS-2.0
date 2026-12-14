@@ -37,6 +37,16 @@ final class LauncherWidgetViews {
     private final Map<String, Bitmap> bitmaps;
     private final JSONObject aliases;
     private final Map<String, Integer> badges;
+    // AppWidgetHostView may reapply RemoteViews without remeasuring a child whose
+    // explicit safe-frame bounds changed. Alternate equivalent layout resources only
+    // when the frame changes, forcing a clean host reinflation for geometry updates.
+    private static final Map<LauncherWidgetBridge.State, WidgetSafeArea.Frame> lastFrames = new java.util.WeakHashMap<>();
+    private static final Map<LauncherWidgetBridge.State, Boolean> alternateLayouts = new java.util.WeakHashMap<>();
+    private static synchronized boolean alternateLayout(LauncherWidgetBridge.State state, WidgetSafeArea.Frame frame) {
+        WidgetSafeArea.Frame previous = lastFrames.put(state, frame);
+        if (previous != null && !previous.equals(frame)) alternateLayouts.put(state, !alternateLayouts.getOrDefault(state, false));
+        return alternateLayouts.getOrDefault(state, false);
+    }
     LauncherWidgetViews(Context context, Prefs prefs, Display display, int widget, LauncherWidgetBridge.State state, LauncherWidgetBridge.Recents recents, Set<String> shownIcons, Set<String> requestedIcons, Map<String, Bitmap> bitmaps) {
         this.context = AppLauncherStyle.fixedFontContext(context.createDisplayContext(display)); this.prefs = prefs; this.display = display; this.widget = widget; this.state = state; this.recents = recents; this.shownIcons = shownIcons; this.requestedIcons = requestedIcons;
         this.bitmaps = bitmaps;
@@ -120,7 +130,7 @@ final class LauncherWidgetViews {
         // Keep the root background full-bleed. AppWidgetHostView can retain stale
         // MATCH_PARENT child measurements after setViewPadding on a RemoteViews root,
         // so place the content panel with explicit pixel geometry instead.
-        RemoteViews view = base(context, hubLayout);
+        RemoteViews view = base(context, hubLayout, hubLayout && alternateLayout(state, frame));
         view.setViewPadding(R.id.launcher_background, 0, 0, 0, 0);
         view.setViewLayoutWidth(R.id.launcher_panel, Ui.dp(context, frame.width()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutHeight(R.id.launcher_panel, Ui.dp(context, frame.height()), TypedValue.COMPLEX_UNIT_PX);
