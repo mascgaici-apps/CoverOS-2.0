@@ -132,10 +132,6 @@ final class LauncherWidgetViews {
         // so place the content panel with explicit pixel geometry instead.
         RemoteViews view = base(context, hubLayout, hubLayout && alternateLayout(state, frame));
         view.setViewPadding(R.id.launcher_background, 0, 0, 0, 0);
-        // Keep the full-bleed RemoteViews root measurable when AppWidgetHost reapplies
-        // a resized card; child safe-frame bounds are relative to this full-size canvas.
-        view.setViewLayoutWidth(R.id.launcher_background, -1, TypedValue.COMPLEX_UNIT_PX);
-        view.setViewLayoutHeight(R.id.launcher_background, -1, TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutWidth(R.id.launcher_panel, Ui.dp(context, frame.width()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutHeight(R.id.launcher_panel, Ui.dp(context, frame.height()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_LEFT, Ui.dp(context, frame.left()), TypedValue.COMPLEX_UNIT_PX);
