@@ -439,6 +439,7 @@ final class LauncherWidgetChecks {
                 FrameLayout root = new FrameLayout(activity); root.setBackgroundColor(Ui.BACKGROUND); root.addView(card, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280), android.view.Gravity.CENTER)); activity.setContentView(root); activity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars()); host.startListening(); bridge.refresh();
             });
             // The host may attach the RemoteViews collection after the initial card update.
+            // The populated-adapter and scrolled-folder assertions below are authoritative.
             // The populated-adapter and scrolled-folder assertions below are the authoritative checks.
             main(() -> {
                 Bundle shown = new Bundle(), hidden = new Bundle(); shown.putBoolean("visible", true); hidden.putBoolean("visible", false);
