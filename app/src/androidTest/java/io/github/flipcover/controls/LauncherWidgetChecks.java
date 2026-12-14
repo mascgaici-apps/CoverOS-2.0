@@ -117,6 +117,7 @@ final class LauncherWidgetChecks {
             until(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹") != null, "vertical scrolling reveals the folder beyond the first five rows");
             main(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹").performClick());
             until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "folder opens from a scrolled collection item");
+            until(() -> card.findViewById(R.id.launcher_grid_scroller).isClickable(), "folder mode enables the scroller only as the blank-area return target");
             main(() -> {
                 View back = card.findViewById(R.id.launcher_back), header = card.findViewById(R.id.launcher_header);
                 require(back.getWidth() == header.getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "whole return row remains the folder return target");
@@ -149,6 +150,8 @@ final class LauncherWidgetChecks {
         android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
         require(grid != null, "native cover app catalog uses a scrollable GridView collection");
         require(grid.getNumColumns() == 6, "native cover app catalog retains six columns");
+        View scroller = card.findViewById(R.id.launcher_grid_scroller);
+        require(scroller != null && !scroller.isClickable(), "normal app catalog leaves the empty parent scroller non-clickable so collection taps reach app tiles");
         require(grid.getAdapter() != null && grid.getAdapter().getCount() > 30, "native app collection includes entries beyond the five visible rows");
         require(grid.canScrollVertically(1), "native app catalog scrolls vertically beyond its initial five visible rows");
         require(grid.getChildCount() > 0 && grid.getChildCount() <= 48, "GridView only inflates the visible window and a small row buffer");
