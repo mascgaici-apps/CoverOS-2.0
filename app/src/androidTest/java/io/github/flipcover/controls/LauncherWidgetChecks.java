@@ -581,9 +581,19 @@ final class LauncherWidgetChecks {
             until(() -> text(card, "修改后别名") != null, "card is hosted on the actual selected secondary display for launch verification");
             android.content.BroadcastReceiver launched = new android.content.BroadcastReceiver() { public void onReceive(Context c, Intent intent) { launchedDisplay.set(intent.getIntExtra("display", -1)); } };
             context.registerReceiver(launched, new android.content.IntentFilter("fixture.LAUNCHER_RESULT"), Context.RECEIVER_EXPORTED);
+            CoverService originalService = CoverService.instance;
             try {
-                main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "app tile click remains available while the native favorites sidebar is intentionally hidden"); });
-                until(() -> launchedDisplay.get() == target, "app tile click launches on selected secondary display without sidebar or AccessibilityService");
+                // Force the accessibility singleton to be absent at the exact moment
+                // the native tile PendingIntent is dispatched. This catches accidental
+                // regressions where a click silently routes through CoverService.
+                main(() -> {
+                    CoverService.instance = null;
+                    require(CoverService.instance == null, "accessibility service is explicitly absent for native tile launch");
+                    View member = described(card.findViewById(R.id.launcher_grid), "修改后别名");
+                    require(member != null && member.performClick(), "app tile click remains available while the native favorites sidebar is intentionally hidden");
+                });
+                until(() -> launchedDisplay.get() == target, "native app tile Activity PendingIntent launches on selected secondary display with AccessibilityService absent");
+                main(() -> CoverService.instance = originalService);
                 launchedDisplay.set(-1);
                 main(() -> {
                     android.view.ViewGroup grid = card.findViewById(R.id.launcher_grid); View member = described(grid, "修改后别名"); android.graphics.Rect hit = new android.graphics.Rect(); member.getDrawingRect(hit); grid.offsetDescendantRectToMyCoords(member, hit); long down = SystemClock.uptimeMillis();
@@ -594,7 +604,7 @@ final class LauncherWidgetChecks {
                 require(!launchReport.contains(all.get(0)), "native launch diagnostics exclude application identity");
                 sharedServiceLaunch(context, prefs, ids[0], target, all.get(0), launchedDisplay);
             }
-            finally { context.unregisterReceiver(launched); }
+            finally { main(() -> CoverService.instance = originalService); context.unregisterReceiver(launched); }
             main(() -> prefs.saveActions("favorites", List.of("app_dock", all.get(0))));
             until(() -> prefs.actions("favorites").equals(List.of("app_dock", all.get(0))) && card.findViewById(R.id.launcher_rail_panel).getVisibility() == View.GONE,
                     "legacy favorites configuration persists without exposing the intentionally hidden native-card sidebar");
