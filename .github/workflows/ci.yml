@@ -2,7 +2,7 @@ name: Project checks, Pages and APK release
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/native-card-click-rotation-layout]
     tags: ['v*']
   workflow_dispatch:
 
