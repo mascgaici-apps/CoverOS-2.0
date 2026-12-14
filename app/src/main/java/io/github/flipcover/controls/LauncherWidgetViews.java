@@ -29,7 +29,6 @@ final class LauncherWidgetViews {
     private final Prefs prefs;
     private final AppCatalogCache cache;
     private final Display display;
-    private final boolean independentAppClicks;
     private final int widget;
     private final LauncherWidgetBridge.State state;
     private final LauncherWidgetBridge.Recents recents;
@@ -41,8 +40,6 @@ final class LauncherWidgetViews {
     LauncherWidgetViews(Context context, Prefs prefs, Display display, int widget, LauncherWidgetBridge.State state, LauncherWidgetBridge.Recents recents, Set<String> shownIcons, Set<String> requestedIcons, Map<String, Bitmap> bitmaps) {
         this.context = AppLauncherStyle.fixedFontContext(context.createDisplayContext(display)); this.prefs = prefs; this.display = display; this.widget = widget; this.state = state; this.recents = recents; this.shownIcons = shownIcons; this.requestedIcons = requestedIcons;
         this.bitmaps = bitmaps;
-        // Application clicks must never depend on whether the accessibility service is alive.
-        independentAppClicks = true;
         cache = CoverApp.catalog(context); aliases = prefs.workspaceAliases(); badges = AppLauncherModel.badges(prefs.workspaceBadges(), CoverNotifications.ready(), CoverNotifications.snapshot());
     }
     static RemoteViews message(Context context, String text) {
@@ -93,12 +90,12 @@ final class LauncherWidgetViews {
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
         float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
-        float pageHeight = AppLauncherStyle.BUTTON_PAGER_HEIGHT;
+        float pageHeight = 0;
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
-        // RemoteViews does not support ScrollView. Keep direct per-icon Activity
-        // PendingIntents and expose a bounded 6x5 page with native pager controls.
+        // Samsung's native widget host supports a RemoteViews GridView collection.
+        // Keep five rows visible while the collection itself scrolls vertically.
         int columns = AppLauncherStyle.GRID_COLUMNS, rows = 5;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
@@ -115,7 +112,7 @@ final class LauncherWidgetViews {
         if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
-        int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
+        int capacity = columns * rows; state.pages = 1; state.page = 0;
         RemoteViews view = base(context, hubLayout);
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
@@ -130,7 +127,10 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_rail_tools, View.GONE);
         view.setViewVisibility(R.id.launcher_back, opened == null ? View.GONE : View.VISIBLE);
         geometry(view, R.id.launcher_catalog, 0, 0, frame.width(), frame.height());
-        float contentLeft = 0;
+        // Keep the card's left and right safety margins symmetric. Previously the
+        // width reserved two insets but the origin stayed at zero, making the right
+        // gutter twice as wide as the left on the cover-screen card.
+        float contentLeft = AppLauncherStyle.SURFACE_INSET;
         geometry(view, R.id.launcher_scroll, contentLeft, 0, width, gridHeight);
         geometry(view, R.id.launcher_empty, contentLeft, 0, width, height);
         if (hubLayout) {
@@ -170,51 +170,46 @@ final class LauncherWidgetViews {
             AppLauncherStyle.drawPageDots(new Canvas(dots), dotsWidth, dotsHeight, state.page, state.pages, density, new Paint(Paint.ANTI_ALIAS_FLAG)); view.setImageViewBitmap(R.id.launcher_page, dots);
             view.setViewLayoutWidth(R.id.launcher_page, dotsWidth / density, TypedValue.COMPLEX_UNIT_DIP);
         } else view.setTextViewText(R.id.launcher_page, (state.page + 1) + " / " + state.pages);
-        view.setContentDescription(R.id.launcher_page, "第" + (state.page + 1) + "页，共" + state.pages + "页");
+        view.setContentDescription(R.id.launcher_page, "应用列表可上下滑动");
         String status = recents.busy() ? "正在刷新最近应用" : !recents.error().isEmpty() ? "最近应用不可用，点击重试" : !recents.known() ? "最近应用待刷新，点击刷新" : "刷新最近应用";
         view.setContentDescription(R.id.launcher_refresh, status);
         view.setTextViewText(R.id.launcher_refresh_status, recents.busy() ? "…" : !recents.error().isEmpty() ? "!" : "·");
         view.setViewVisibility(R.id.launcher_refresh_status, opened != null && !hubLayout ? View.GONE : recents.busy() || !recents.known() || !recents.error().isEmpty() ? View.VISIBLE : View.GONE);
-        view.setBoolean(R.id.launcher_previous, "setEnabled", state.page > 0); view.setBoolean(R.id.launcher_next, "setEnabled", state.page + 1 < state.pages);
-        view.setFloat(R.id.launcher_previous, "setAlpha", state.page > 0 ? 1f : .5f); view.setFloat(R.id.launcher_next, "setAlpha", state.page + 1 < state.pages ? 1f : .5f);
+        view.setBoolean(R.id.launcher_previous, "setEnabled", false); view.setBoolean(R.id.launcher_next, "setEnabled", false);
+        view.setFloat(R.id.launcher_previous, "setAlpha", .5f); view.setFloat(R.id.launcher_next, "setAlpha", .5f);
         view.setOnClickPendingIntent(R.id.launcher_grid_scroller, opened == null ? null : action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_refresh, action("refresh", "")); view.setBoolean(R.id.launcher_refresh, "setEnabled", !recents.busy());
-        view.setOnClickPendingIntent(R.id.launcher_previous, action("previous", "")); view.setOnClickPendingIntent(R.id.launcher_next, action("next", ""));
+        view.setOnClickPendingIntent(R.id.launcher_previous, null); view.setOnClickPendingIntent(R.id.launcher_next, null);
         view.removeAllViews(R.id.launcher_dock_row);
-        view.setContentDescription(R.id.launcher_grid, opened == null ? "应用列表，六列，共" + state.pages + "页，使用底部按钮翻页" : "文件夹，六列，共" + state.pages + "页");
+        view.setContentDescription(R.id.launcher_grid, opened == null ? "应用列表，六列，向上或向下滑动查看更多" : "文件夹，六列，向上或向下滑动查看更多");
         view.setOnClickPendingIntent(R.id.launcher_pager, opened == null ? null : action("back", ""));
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
-        float cellHeight = gridHeight / 5f;
+        float cellHeight = Math.max(44f, gridHeight / 5f);
         float cellWidth = width / columns;
-        // The native workspace is a fixed-position surface, not an auto-flow grid:
-        // each saved slot must remain in its own row and column, including gaps.
-        // Samsung's cover-screen widget host can render RemoteViews collections but
-        // does not reliably dispatch their PendingIntent templates. Use ordinary
-        // RemoteViews children with one immutable, item-specific Activity PendingIntent
-        // per tile. This removes the collection fill-in hop from the app launch path.
+        view.setInt(R.id.launcher_grid, "setNumColumns", columns);
+        view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
+        view.setInt(R.id.launcher_grid, "setVerticalSpacing", 0);
+        view.setInt(R.id.launcher_grid, "setHorizontalSpacing", 0);
+        view.setViewPadding(R.id.launcher_grid, 0, 0, 0, 0);
         view.setViewLayoutWidth(R.id.launcher_grid, width, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewLayoutHeight(R.id.launcher_grid, gridHeight, TypedValue.COMPLEX_UNIT_DIP);
-        view.removeAllViews(R.id.launcher_grid);
+        RemoteViews.RemoteCollectionItems.Builder gridItems = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2);
         for (String id : layout.ordered()) {
-            int slot = layout.slot(id);
-            if (slot < state.page * capacity || slot >= (state.page + 1) * capacity) continue;
             AppWorkspaceLayout.Folder folder = layout.folder(id);
-            RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, false);
+            RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
             item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
-            int pageSlot = slot - state.page * capacity;
-            item.setViewLayoutMargin(R.id.launcher_cell, RemoteViews.MARGIN_LEFT, pageSlot % columns * cellWidth, TypedValue.COMPLEX_UNIT_DIP);
-            item.setViewLayoutMargin(R.id.launcher_cell, RemoteViews.MARGIN_TOP, pageSlot / columns * cellHeight, TypedValue.COMPLEX_UNIT_DIP);
-            item.setOnClickPendingIntent(R.id.launcher_cell, activity(folder == null ? "launch" : "folder", id));
-            view.addView(R.id.launcher_grid, item);
+            item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
+            gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
+        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(intent("launch", null)));
+        view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
-        boolean paging = state.pages > 1;
-        view.setViewVisibility(R.id.launcher_pager, paging ? View.VISIBLE : View.GONE);
-        view.setViewVisibility(R.id.launcher_previous, paging ? View.VISIBLE : View.INVISIBLE);
-        view.setViewVisibility(R.id.launcher_page, paging ? View.VISIBLE : View.INVISIBLE);
-        view.setViewVisibility(R.id.launcher_next, paging ? View.VISIBLE : View.INVISIBLE);
+        view.setViewVisibility(R.id.launcher_pager, View.GONE);
+        view.setViewVisibility(R.id.launcher_previous, View.GONE);
+        view.setViewVisibility(R.id.launcher_page, View.GONE);
+        view.setViewVisibility(R.id.launcher_next, View.GONE);
         if (!hubLayout) { renderRail(view); renderDock(view, dockWidth, pins); }
         return view;
     }

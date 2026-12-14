@@ -74,12 +74,17 @@ final class LauncherWidgetChecks {
             require(search.getLeft() == expectedSearch.left && search.getWidth() == expectedSearch.width() && Math.abs(nativeSearch.getLeft() - expectedNativeSearch.left) <= 1 && Math.abs(nativeSearch.getWidth() - expectedNativeSearch.width()) <= 1, "both hosts center the shorter search by the shared geometry of their measured headers");
             require(search.getRight() < floating.findViewWithTag("hub-sort").getLeft() && nativeSearch.getRight() < panel.findViewById(R.id.launcher_sort).getLeft(), "both hosts keep sorting separate from the compact search");
             AppWorkspaceView grid = floating.findViewWithTag("hub-grid"); View nativeGrid = panel.findViewById(R.id.launcher_grid);
+            View nativeScroll = panel.findViewById(R.id.launcher_scroll);
+            int expectedInset = Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
+            require(Math.abs(nativeScroll.getLeft() - expectedInset) <= 1
+                    && Math.abs(panel.getWidth() - nativeScroll.getRight() - expectedInset) <= 1,
+                    "native card keeps equal left and right content margins instead of a doubled right gutter");
             android.graphics.Rect a = new android.graphics.Rect(0, 0, grid.getWidth(), grid.getHeight()), b = new android.graphics.Rect(0, 0, nativeGrid.getWidth(), nativeGrid.getHeight());
             floating.offsetDescendantRectToMyCoords(grid, a); panel.offsetDescendantRectToMyCoords(nativeGrid, b);
             require(Math.abs(a.left - b.left) <= 2 && Math.abs(a.top - b.top) <= 2 && Math.abs(a.width() - b.width()) <= 2, "native grid starts on the same horizontal and vertical alignment as the floating workspace");
-            int pagingDifference = Ui.dp(activity, AppLauncherStyle.BUTTON_PAGER_HEIGHT) - Ui.dp(activity, AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
-            require(Math.abs(grid.gridHeight() - nativeGrid.getHeight() - pagingDifference) <= 2, "the only grid-height difference is native button paging instead of swiping");
-            require(panel.findViewById(R.id.launcher_rail).getHeight() > nativeGrid.getHeight(), "sidebar uses the whole body instead of stopping at the app grid");
+            int swipePager = Ui.dp(activity, AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
+            require(Math.abs(nativeGrid.getHeight() - grid.gridHeight() - swipePager) <= 2, "native card gives the grid the full body height and removes the floating launcher's swipe-page indicator strip");
+            require(panel.findViewById(R.id.launcher_rail).getHeight() >= nativeGrid.getHeight(), "sidebar spans at least the full vertically scrollable app grid");
         } finally { floating.dispose(); }
     }
     private void surfaceBroadcasts(LauncherWidgetBridge bridge, int widget, int target) {
@@ -104,54 +109,35 @@ final class LauncherWidgetChecks {
         AppWorkspaceLayout original = prefs.workspace();
         try {
             main(() -> prefs.saveWorkspace(original.move(folder, 45, false), false));
-            until(() -> card.findViewById(R.id.launcher_page).getContentDescription().toString().contains("共4页"), "folder fixture is on a later application page");
-            for (int page = 2; page <= 4; page++) { int expected = page; main(() -> bridge.action(widget, target, "next", "")); until(() -> card.findViewById(R.id.launcher_page).getContentDescription().toString().startsWith("第" + expected + "页"), "native page advances to the folder origin"); }
-            require(prefs.launcherPage() == 3, "native paging persists the shared workspace page");
-            main(() -> { bridge.onDisplayRemoved(target); bridge.refresh(); });
-            until(() -> card.findViewById(R.id.launcher_page).getContentDescription().toString().startsWith("第4页"), "native lifecycle reset restores its page from shared preferences");
-            int[] top = {0}; main(() -> { top[0] = nativeGridTop(); described(card, "同步改名，文件夹").performClick(); });
-            until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "later-page folder shows its return bar");
-            require(prefs.launcherPage() == 3, "folder page zero does not overwrite the remembered workspace page");
+            until(() -> {
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 45;
+            }, "folder fixture is present in the vertically scrollable catalog");
+            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(45));
+            until(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹") != null, "vertical scrolling reveals the folder beyond the first five rows");
+            main(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹").performClick());
+            until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "folder opens from a scrolled collection item");
             main(() -> {
                 View back = card.findViewById(R.id.launcher_back), header = card.findViewById(R.id.launcher_header);
-                require(back.getWidth() == header.getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "whole 44dp title row is the folder return target");
-                require(card.findViewById(R.id.launcher_summary).getVisibility() == View.GONE && card.findViewById(R.id.launcher_search_field).getVisibility() == View.GONE, "return bar borrows existing search and summary height");
-                require(Math.abs(nativeGridTop() - top[0]) <= 1, "return bar does not push down the member grid");
-                View apps = described(card, "全部应用（固定显示）"); require(!apps.isEnabled(), "Dock grid icon remains disabled inside folders"); apps.performClick(); bridge.action(widget, target, "apps", "");
-                require(back.getVisibility() == View.VISIBLE && card.findViewById(R.id.launcher_body).getVisibility() == View.VISIBLE, "disabled or stale Dock click neither exits the folder nor hides the native body");
+                require(back.getWidth() == header.getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "whole return row remains the folder return target");
+                require(card.findViewById(R.id.launcher_summary).getVisibility() == View.GONE && card.findViewById(R.id.launcher_search_field).getVisibility() == View.GONE, "folder return bar uses the reserved header area");
+                View apps = described(card, "全部应用（固定显示）");
+                if (apps != null) require(!apps.isEnabled(), "disabled Dock grid icon cannot steal the folder return action");
+                require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE, "folder members remain visible in the native grid");
             });
-            cardFrame("folder-return-180");
+            cardFrame("folder-return");
+            main(() -> card.findViewById(R.id.launcher_back).performClick());
+            until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.GONE, "folder return bar closes the folder");
+            until(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹") != null, "return restores the folder in the scrollable app catalog");
             main(() -> {
-                android.view.ViewGroup grid = card.findViewById(R.id.launcher_grid); View surface = grid.findViewById(R.id.launcher_folder_backplate), first = grid.getChildAt(1), last = grid.getChildAt(grid.getChildCount() - 1);
-                require(surface == grid.getChildAt(0) && !surface.isClickable() && !surface.isFocusable(), "folder background is behind members and does not consume blank touches");
-                require(surface.getWidth() == surface.getHeight() && Math.abs(surface.getWidth() - (3 * first.getWidth() + 2 * Ui.dp(activity, AppLauncherStyle.FOLDER_PADDING))) <= 2, "two-member folder retains a full three-by-three square background");
-                require(surface.getLeft() < first.getLeft() && surface.getTop() < first.getTop() && surface.getRight() > last.getRight() && surface.getBottom() > last.getBottom(), "rounded folder background encloses the compact member block with padding");
-                require(first.getWidth() <= Ui.dp(activity, AppLauncherStyle.FOLDER_MEMBER_HEIGHT) && first.getHeight() == first.getWidth(), "folder members use compact square hit targets");
-                require(Math.abs(first.getLeft() + last.getRight() - grid.getWidth()) <= 2 && Math.abs(first.getTop() + last.getBottom() - grid.getHeight()) <= 2, "two-member folder is centered in both axes: dx=" + (first.getLeft() + last.getRight() - grid.getWidth()) + ", dy=" + (first.getTop() + last.getBottom() - grid.getHeight()));
-                require(card.findViewById(R.id.launcher_previous).getVisibility() == View.INVISIBLE && card.findViewById(R.id.launcher_next).getVisibility() == View.INVISIBLE, "single-page folder has no redundant paging buttons");
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                require(grid.getNumColumns() == 6, "folder return preserves six-column grid geometry");
+                require(grid.getAdapter().getCount() > 45, "folder return preserves the complete scrollable catalog");
             });
-            for (int blank : new int[]{0, 1, 2}) {
-                main(() -> {
-                    View grid = card.findViewById(R.id.launcher_grid), scroller = card.findViewById(R.id.launcher_grid_scroller); long down = SystemClock.uptimeMillis();
-                    View surface = grid.findViewById(R.id.launcher_folder_backplate); float x = blank == 2 ? surface.getLeft() + 1 : blank == 1 ? grid.getWidth() - 2 : 2, y = blank == 2 ? surface.getTop() + surface.getHeight() / 2f : blank == 1 ? grid.getHeight() - 2 : 2;
-                    require(scroller.isClickable(), "folder blank-area dismissal belongs to the scroll viewport, not the tile grid");
-                    for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + (action == android.view.MotionEvent.ACTION_UP ? 50 : 0), action, x, y, 0); scroller.dispatchTouchEvent(event); event.recycle(); }
-                });
-                until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.GONE && card.findViewById(R.id.launcher_page).getContentDescription().toString().startsWith("第4页"), "blank corner closes the folder and restores its originating page");
-                main(() -> { require(!card.findViewById(R.id.launcher_grid).hasOnClickListeners(), "workspace blank area does not keep a folder-dismiss listener"); described(card, "同步改名，文件夹").performClick(); });
-                until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "folder can reopen after blank-area dismissal");
-            }
-            main(() -> {
-                View back = card.findViewById(R.id.launcher_back); long down = SystemClock.uptimeMillis();
-                for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + (action == android.view.MotionEvent.ACTION_UP ? 50 : 0), action, back.getWidth() - Ui.dp(activity, 8), back.getHeight() / 2f, 0); back.dispatchTouchEvent(event); event.recycle(); }
-            });
-            until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.GONE && card.findViewById(R.id.launcher_page).getContentDescription().toString().startsWith("第4页"), "tapping the far end of the return bar restores the original fourth page");
-            main(() -> bridge.action(widget, target, "back", ""));
-            require(card.findViewById(R.id.launcher_page).getContentDescription().toString().startsWith("第4页"), "repeated stale back does not reset the workspace to page one");
         } finally {
-            main(() -> { bridge.action(widget, target, "back", ""); prefs.saveWorkspace(original, false); for (int i = 0; i < 4; i++) bridge.action(widget, target, "previous", ""); });
+            main(() -> { bridge.action(widget, target, "back", ""); prefs.saveWorkspace(original, false); });
         }
-        until(() -> text(card, "同步改名") != null, "folder fixture restores the original workspace");
+        until(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹") != null, "folder fixture restores the original workspace");
     }
     private void rotateDisplay(int target, int rotation) throws Exception {
         try (java.io.InputStream output = new android.os.ParcelFileDescriptor.AutoCloseInputStream(test.getUiAutomation().executeShellCommand("wm user-rotation -d " + target + " lock " + rotation))) {
@@ -160,26 +146,23 @@ final class LauncherWidgetChecks {
         until(() -> test.getTargetContext().getSystemService(DisplayManager.class).getDisplay(target).getRotation() == rotation, "owned emulator display applies the requested rotation");
     }
     private void fixedGrid(Prefs prefs) {
-        ViewGroup grid = card.findViewById(R.id.launcher_grid); AppWorkspaceLayout layout = prefs.workspace().project(6, 5); int index = 0;
-        require(grid instanceof android.widget.FrameLayout, "native app tiles use fixed-position FrameLayout children rather than auto-flow or a Samsung-host RemoteViews collection");
-        require(grid.getParent() instanceof android.widget.FrameLayout, "static app tiles use a RemoteViews-supported frame instead of ScrollView");
-        for (String id : layout.ordered()) {
-            int slot = layout.slot(id); if (slot >= 30) continue;
-            View cell = grid.getChildAt(index++); require(cell != null, "each first-page item remains in the fixed 30-slot page");
-            require(cell.isClickable(), "every native app or folder tile owns a direct click target");
-            require(Math.abs(cell.getLeft() - slot % 6 * grid.getWidth() / 6f) <= Ui.dp(activity, 2) && Math.abs(cell.getTop() - slot / 6 * grid.getHeight() / 5f) <= Ui.dp(activity, 2), "native app or folder keeps its saved column and row in a 6 by 5 page");
-            View icon = cell.findViewById(R.id.launcher_icon); require(icon.getWidth() == icon.getHeight(), "native application and preview images keep a square aspect ratio");
-            if (layout.folder(id) != null) {
-                android.graphics.Bitmap preview = ((android.graphics.drawable.BitmapDrawable) ((android.widget.ImageView) icon).getDrawable()).getBitmap();
-                float targetDensity = activity.createDisplayContext(Displays.selected(activity, prefs)).getResources().getDisplayMetrics().density;
-                int expectedPixels = Math.round(icon.getWidth() * targetDensity / activity.getResources().getDisplayMetrics().density);
-                require(Math.abs(preview.getWidth() - expectedPixels) <= 2 && preview.getHeight() == preview.getWidth(), "native folder preview retains target-display pixels without thumbnail upscaling");
-                View surface = cell.findViewById(R.id.launcher_folder_surface); require(surface != null && surface.getWidth() == surface.getHeight(), "native folder background stays square inside its two-by-two occupied area");
-                require(surface.getLeft() >= 0 && surface.getTop() >= 0 && surface.getRight() <= cell.getWidth() && surface.getBottom() <= cell.getHeight(), "square folder stays within its saved occupied area: surface=" + surface.getLeft() + "," + surface.getTop() + "," + surface.getRight() + "," + surface.getBottom() + "; cell=" + cell.getWidth() + "x" + cell.getHeight());
-                TextView label = cell.findViewById(R.id.launcher_label); require(label.getTop() >= icon.getBottom() && label.getBottom() <= surface.getHeight(), "folder label stays below the preview inside the square");
+        android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+        require(grid != null, "native cover app catalog uses a scrollable GridView collection");
+        require(grid.getNumColumns() == 6, "native cover app catalog retains six columns");
+        require(grid.getAdapter() != null && grid.getAdapter().getCount() > 30, "native app collection includes entries beyond the five visible rows");
+        require(grid.canScrollVertically(1), "native app catalog scrolls vertically beyond its initial five visible rows");
+        require(grid.getChildCount() > 0 && grid.getChildCount() <= 48, "GridView only inflates the visible window and a small row buffer");
+        for (int index = 0; index < grid.getChildCount(); index++) {
+            View cell = grid.getChildAt(index);
+            require(cell.isClickable(), "every native app or folder collection item has a click target");
+            View icon = cell.findViewById(R.id.launcher_icon);
+            require(icon != null && icon.getWidth() == icon.getHeight(), "native application and preview images keep a square aspect ratio");
+            View folderSurface = cell.findViewById(R.id.launcher_folder_surface);
+            if (folderSurface != null && folderSurface.getVisibility() == View.VISIBLE) {
+                require(folderSurface.getWidth() == folderSurface.getHeight(), "folder preview surface remains square while scrolling");
+                require(folderSurface.getLeft() >= 0 && folderSurface.getTop() >= 0 && folderSurface.getRight() <= cell.getWidth() && folderSurface.getBottom() <= cell.getHeight(), "folder surface stays inside its collection cell");
             }
         }
-        require(grid.getChildCount() == index, "native page contains only visible cells from the current 6 by 5 projection");
     }
     private void scrollRail(android.widget.ListView list) {
         long down = SystemClock.uptimeMillis(); float x = list.getWidth() / 2f, start = list.getHeight() - 8, finish = 8;
@@ -226,6 +209,16 @@ final class LauncherWidgetChecks {
             require(prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count() == launchCountBefore + 1, "successful native card launch updates the shared app usage counter exactly once");
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
+            // Exercise the actual GridView collection fill-in click with no AccessibilityService singleton.
+            main(() -> {
+                CoverService.instance = null; launchedDisplay.set(-1);
+                String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
+                View tile = described(card.findViewById(R.id.launcher_grid), label);
+                require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
+            });
+            until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
+            require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+            main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
             Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
