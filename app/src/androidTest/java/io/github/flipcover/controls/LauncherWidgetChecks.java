@@ -204,20 +204,14 @@ final class LauncherWidgetChecks {
             require(prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count() == launchCountBefore + 1, "successful native card launch updates the shared app usage counter exactly once");
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
-            // Repeat the same card-entry path with no AccessibilityService singleton at all.
+            // Exercise the actual GridView collection fill-in click with no AccessibilityService singleton.
             main(() -> {
                 CoverService.instance = null; launchedDisplay.set(-1);
-                Intent click = new Intent(context, LauncherWidgetActivity.class)
-                        .setData(android.net.Uri.parse("flipcover://launcher-widget/" + widget + "/" + target + "/launch/no-service"))
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
-                        .putExtra("display", 0).putExtra("operation", "launch").putExtra("item", app)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try { android.app.PendingIntent.getActivity(context, 76, click,
-                        android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE,
-                        android.app.ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle()).send(); }
-                catch (android.app.PendingIntent.CanceledException error) { throw new AssertionError(error); }
+                String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
+                View tile = described(card.findViewById(R.id.launcher_grid), label);
+                require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
             });
-            until(() -> launchedDisplay.get() == target, "native card app click launches on the selected cover display when AccessibilityService is completely absent");
+            until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
             require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
             main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
