@@ -33,6 +33,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final AppWidgetManager manager;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<Integer, State> states = new HashMap<>();
+    private final Map<Integer, WidgetSafeArea.Frame> publishedFrames = new HashMap<>();
+    private final Set<Integer> geometryRefreshPending = new HashSet<>();
     private final Set<Integer> visibleCards = new HashSet<>();
     private long inputEpoch;
     private long launchGeneration;
@@ -85,6 +87,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private void reset() {
         cancelToast();
         states.clear();
+        publishedFrames.clear();
+        geometryRefreshPending.clear();
         trim();
         displayId = -1;
         visibleCards.clear();
@@ -123,6 +127,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     void refresh() {
         main.removeCallbacks(update); int[] cards = cards(); observe(cards.length > 0);
         Set<Integer> retained = new HashSet<>(); for (int id : cards) retained.add(id); states.keySet().retainAll(retained);
+        publishedFrames.keySet().retainAll(retained);
+        geometryRefreshPending.retainAll(retained);
         if (visibleCards.retainAll(retained)) notifyVisibility();
         if (cards.length == 0) { stop(); reset(); return; }
         Display selected = Displays.selected(context, prefs);
@@ -139,8 +145,23 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
             try {
                 WidgetSafeArea.Frame frame = CoverApp.widgets(context).launcherFrame(id);
+                if (geometryRefreshPending.contains(id)) continue;
+                WidgetSafeArea.Frame previousFrame = publishedFrames.get(id);
+                if (previousFrame != null && !previousFrame.equals(frame)) {
+                    // Apply GONE as its own host transaction. AppWidgetHostView can
+                    // retain stale child bounds when RemoteViews only changes margins
+                    // and dimensions on an already-visible FrameLayout child.
+                    geometryRefreshPending.add(id);
+                    manager.updateAppWidget(id, LauncherWidgetViews.geometryTransition(context));
+                    main.postDelayed(() -> {
+                        geometryRefreshPending.remove(id);
+                        if (owns(id)) refresh();
+                    }, 100);
+                    continue;
+                }
                 android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render();
                 manager.updateAppWidget(id, rendered);
+                publishedFrames.put(id, frame);
                 lastRenderFailure = "";
                 if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
             }
