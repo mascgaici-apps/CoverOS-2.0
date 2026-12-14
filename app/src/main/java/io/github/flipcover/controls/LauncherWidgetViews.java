@@ -120,17 +120,17 @@ final class LauncherWidgetViews {
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
-        // Keep the RemoteViews root full-size and express the safe frame as root
-        // padding. The background therefore remains full-bleed while the MATCH_PARENT
-        // panel is measured by the host inside the usable area. Avoid changing the
-        // panel's width, height and margins in the same update: some widget hosts
-        // retain stale child measurements when a replacement hierarchy is inflated.
+        // Keep the root background full-bleed. AppWidgetHostView can retain stale
+        // MATCH_PARENT child measurements after setViewPadding on a RemoteViews root,
+        // so place the content panel with explicit pixel geometry instead.
         RemoteViews view = base(context, hubLayout);
-        WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(widget);
-        view.setViewPadding(R.id.launcher_background,
-                Ui.dp(context, frame.left()), Ui.dp(context, frame.top()),
-                Ui.dp(context, Math.max(0, canvas.width() - frame.left() - frame.width())),
-                Ui.dp(context, Math.max(0, canvas.height() - frame.top() - frame.height())));
+        view.setViewPadding(R.id.launcher_background, 0, 0, 0, 0);
+        view.setViewLayoutWidth(R.id.launcher_panel, Ui.dp(context, frame.width()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutHeight(R.id.launcher_panel, Ui.dp(context, frame.height()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_LEFT, Ui.dp(context, frame.left()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_TOP, Ui.dp(context, frame.top()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_RIGHT, 0, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_BOTTOM, 0, TypedValue.COMPLEX_UNIT_PX);
         // Avoid enqueueing GONE and VISIBLE for the same view in one RemoteViews
         // transaction: some AppWidgetHost implementations coalesce those actions
         // during reinflation and leave the new hierarchy unmeasured.
