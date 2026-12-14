@@ -127,7 +127,10 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_rail_tools, View.GONE);
         view.setViewVisibility(R.id.launcher_back, opened == null ? View.GONE : View.VISIBLE);
         geometry(view, R.id.launcher_catalog, 0, 0, frame.width(), frame.height());
-        float contentLeft = 0;
+        // Keep the card's left and right safety margins symmetric. Previously the
+        // width reserved two insets but the origin stayed at zero, making the right
+        // gutter twice as wide as the left on the cover-screen card.
+        float contentLeft = AppLauncherStyle.SURFACE_INSET;
         geometry(view, R.id.launcher_scroll, contentLeft, 0, width, gridHeight);
         geometry(view, R.id.launcher_empty, contentLeft, 0, width, height);
         if (hubLayout) {
