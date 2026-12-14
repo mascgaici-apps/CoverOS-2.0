@@ -701,6 +701,7 @@ final class LauncherWidgetChecks {
             main(() -> { host.deleteHost(); bridge.refresh(); }); require(bridge.cards().length == 0, "last card deletion removes provider instances");
             return "PASS: " + assertions + " launcher widget checks; Android host verified, Samsung firmware pending";
         } finally {
+            cache.setTestEntries(null);
             main(() -> { if (host != null) { host.stopListening(); host.deleteHost(); } bridge.refresh(); if (activity != null) activity.finish(); });
             prefs.data.edit().clear().commit(); test.getUiAutomation().dropShellPermissionIdentity(); display.release(); surface.release(); texture.release();
         }
