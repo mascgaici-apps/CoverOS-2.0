@@ -411,7 +411,16 @@ final class LauncherWidgetChecks {
         require(display != null, "secondary display created"); int target = display.getDisplay().getDisplayId(); int[] ids = new int[2]; LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
         try {
             prefs.data.edit().clear().putInt("display", target).putString("hub_sort", "manual").commit();
-            List<String> all = new ArrayList<>(); for (AppCatalogCache.Entry app : apps) all.add(app.id());
+            List<AppCatalogCache.Entry> testCatalog = new ArrayList<>(apps);
+            // Stable long-list fixture, independent of the emulator's installed-app count.
+            for (int i = 0; i < 60; i++) {
+                String component = new ComponentName(context.getPackageName(), context.getPackageName() + ".SyntheticLauncherEntry" + i).flattenToString();
+                String id = "app:" + component;
+                String label = "测试应用 " + (i + 1);
+                testCatalog.add(new AppCatalogCache.Entry(id, label, context.getPackageName(), label.toLowerCase(java.util.Locale.ROOT)));
+            }
+            cache.setTestEntries(testCatalog);
+            List<String> all = new ArrayList<>(); for (AppCatalogCache.Entry app : testCatalog) all.add(app.id());
             String fixture = "app:" + new ComponentName(test.getContext(), LauncherLaunchFixtureActivity.class).flattenToString(); require(all.remove(fixture), "launch target discovered through shared app catalog"); all.add(0, fixture);
             AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(all).create(List.of(all.get(0), all.get(1)), "共享文件夹", 0).move(all.get(4), 35, false);
             prefs.saveWorkspace(layout, false); prefs.saveHubPins(List.of(all.get(2))); prefs.workspaceAlias(all.get(0), "共享别名");
