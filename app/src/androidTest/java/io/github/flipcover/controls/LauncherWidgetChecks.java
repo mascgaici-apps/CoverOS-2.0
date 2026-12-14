@@ -47,7 +47,10 @@ final class LauncherWidgetChecks {
         View panel = card.findViewById(R.id.launcher_panel);
         WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(widget);
         return panel != null && background != null
-            && panel.getLeft() == 0 && panel.getTop() == 0
+            // FrameLayout lays MATCH_PARENT children inside its padded content
+            // area, so the panel's host coordinates must equal the root safe inset.
+            && panel.getLeft() == background.getPaddingLeft()
+            && panel.getTop() == background.getPaddingTop()
             && Math.abs(panel.getWidth() - Ui.dp(activity, frame.width())) <= 1
             && Math.abs(panel.getHeight() - Ui.dp(activity, frame.height())) <= 1
             && Math.abs(background.getPaddingLeft() - Ui.dp(activity, frame.left())) <= 1
