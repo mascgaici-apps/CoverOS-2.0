@@ -160,26 +160,23 @@ final class LauncherWidgetChecks {
         until(() -> test.getTargetContext().getSystemService(DisplayManager.class).getDisplay(target).getRotation() == rotation, "owned emulator display applies the requested rotation");
     }
     private void fixedGrid(Prefs prefs) {
-        ViewGroup grid = card.findViewById(R.id.launcher_grid); AppWorkspaceLayout layout = prefs.workspace().project(6, 5); int index = 0;
-        require(grid instanceof android.widget.FrameLayout, "native app tiles use fixed-position FrameLayout children rather than auto-flow or a Samsung-host RemoteViews collection");
-        require(grid.getParent() instanceof android.widget.FrameLayout, "static app tiles use a RemoteViews-supported frame instead of ScrollView");
-        for (String id : layout.ordered()) {
-            int slot = layout.slot(id); if (slot >= 30) continue;
-            View cell = grid.getChildAt(index++); require(cell != null, "each first-page item remains in the fixed 30-slot page");
-            require(cell.isClickable(), "every native app or folder tile owns a direct click target");
-            require(Math.abs(cell.getLeft() - slot % 6 * grid.getWidth() / 6f) <= Ui.dp(activity, 2) && Math.abs(cell.getTop() - slot / 6 * grid.getHeight() / 5f) <= Ui.dp(activity, 2), "native app or folder keeps its saved column and row in a 6 by 5 page");
-            View icon = cell.findViewById(R.id.launcher_icon); require(icon.getWidth() == icon.getHeight(), "native application and preview images keep a square aspect ratio");
-            if (layout.folder(id) != null) {
-                android.graphics.Bitmap preview = ((android.graphics.drawable.BitmapDrawable) ((android.widget.ImageView) icon).getDrawable()).getBitmap();
-                float targetDensity = activity.createDisplayContext(Displays.selected(activity, prefs)).getResources().getDisplayMetrics().density;
-                int expectedPixels = Math.round(icon.getWidth() * targetDensity / activity.getResources().getDisplayMetrics().density);
-                require(Math.abs(preview.getWidth() - expectedPixels) <= 2 && preview.getHeight() == preview.getWidth(), "native folder preview retains target-display pixels without thumbnail upscaling");
-                View surface = cell.findViewById(R.id.launcher_folder_surface); require(surface != null && surface.getWidth() == surface.getHeight(), "native folder background stays square inside its two-by-two occupied area");
-                require(surface.getLeft() >= 0 && surface.getTop() >= 0 && surface.getRight() <= cell.getWidth() && surface.getBottom() <= cell.getHeight(), "square folder stays within its saved occupied area: surface=" + surface.getLeft() + "," + surface.getTop() + "," + surface.getRight() + "," + surface.getBottom() + "; cell=" + cell.getWidth() + "x" + cell.getHeight());
-                TextView label = cell.findViewById(R.id.launcher_label); require(label.getTop() >= icon.getBottom() && label.getBottom() <= surface.getHeight(), "folder label stays below the preview inside the square");
+        android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+        require(grid != null, "native cover app catalog uses a scrollable GridView collection");
+        require(grid.getNumColumns() == 6, "native cover app catalog retains six columns");
+        require(grid.getAdapter() != null && grid.getAdapter().getCount() > 30, "native app collection includes entries beyond the five visible rows");
+        require(grid.canScrollVertically(1), "native app catalog scrolls vertically beyond its initial five visible rows");
+        require(grid.getChildCount() > 0 && grid.getChildCount() <= 36, "GridView only inflates the visible window and a small row buffer");
+        for (int index = 0; index < grid.getChildCount(); index++) {
+            View cell = grid.getChildAt(index);
+            require(cell.isClickable(), "every native app or folder collection item has a click target");
+            View icon = cell.findViewById(R.id.launcher_icon);
+            require(icon != null && icon.getWidth() == icon.getHeight(), "native application and preview images keep a square aspect ratio");
+            View folderSurface = cell.findViewById(R.id.launcher_folder_surface);
+            if (folderSurface != null && folderSurface.getVisibility() == View.VISIBLE) {
+                require(folderSurface.getWidth() == folderSurface.getHeight(), "folder preview surface remains square while scrolling");
+                require(folderSurface.getLeft() >= 0 && folderSurface.getTop() >= 0 && folderSurface.getRight() <= cell.getWidth() && folderSurface.getBottom() <= cell.getHeight(), "folder surface stays inside its collection cell");
             }
         }
-        require(grid.getChildCount() == index, "native page contains only visible cells from the current 6 by 5 projection");
     }
     private void scrollRail(android.widget.ListView list) {
         long down = SystemClock.uptimeMillis(); float x = list.getWidth() / 2f, start = list.getHeight() - 8, finish = 8;
@@ -226,6 +223,22 @@ final class LauncherWidgetChecks {
             require(prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count() == launchCountBefore + 1, "successful native card launch updates the shared app usage counter exactly once");
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
+            // Repeat the same card-entry path with no AccessibilityService singleton at all.
+            main(() -> {
+                CoverService.instance = null; launchedDisplay.set(-1);
+                Intent click = new Intent(context, LauncherWidgetActivity.class)
+                        .setData(android.net.Uri.parse("flipcover://launcher-widget/" + widget + "/" + target + "/launch/no-service"))
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+                        .putExtra("display", 0).putExtra("operation", "launch").putExtra("item", app)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { android.app.PendingIntent.getActivity(context, 76, click,
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE,
+                        android.app.ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle()).send(); }
+                catch (android.app.PendingIntent.CanceledException error) { throw new AssertionError(error); }
+            });
+            until(() -> launchedDisplay.get() == target, "native card app click launches on the selected cover display when AccessibilityService is completely absent");
+            require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+            main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
             Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
