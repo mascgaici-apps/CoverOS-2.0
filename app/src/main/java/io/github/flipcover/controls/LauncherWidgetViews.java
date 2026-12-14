@@ -325,9 +325,10 @@ final class LauncherWidgetViews {
             AppLauncherStyle.FolderGeometry layout = AppLauncherStyle.folderGeometry(context, Ui.dp(context, width), Ui.dp(context, height), label.getMeasuredHeight());
             float density = context.getResources().getDisplayMetrics().density; android.graphics.Rect surface = layout.surface(), preview = layout.preview(), text = layout.label();
             geometry(view, R.id.launcher_folder_surface, surface.left / density, surface.top / density, surface.width() / density, surface.height() / density);
-            // Size the preview container; its ImageView fills it with static MATCH_PARENT params.
-            // This avoids zero-sized nested ImageViews on AppWidgetHostView RemoteViews reapply.
-            geometry(view, R.id.launcher_folder_preview, (preview.left - surface.left) / density, (preview.top - surface.top) / density, preview.width() / density, preview.height() / density);
+            // Give the ImageView explicit dimensions and offsets. Nested MATCH_PARENT
+            // ImageViews can remain 0x0 when Samsung's AppWidgetHost reapplies a RemoteViews
+            // hierarchy after the parent folder surface changes size.
+            geometry(view, R.id.launcher_icon, (preview.left - surface.left) / density, (preview.top - surface.top) / density, preview.width() / density, preview.height() / density);
             geometry(view, R.id.launcher_label, (text.left - surface.left) / density, (text.top - surface.top) / density, text.width() / density, text.height() / density); icon = folderIcon(folder, preview.width());
             view.setColorStateList(R.id.launcher_folder_surface, "setBackgroundTintList", ColorStateList.valueOf(AppLauncherStyle.FOLDER_COLORS[folder.color()]));
         } else if (!packageIcon) icon = icon(id);
