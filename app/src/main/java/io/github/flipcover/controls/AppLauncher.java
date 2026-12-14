@@ -105,7 +105,14 @@ final class AppLauncher {
         };
         int rotation = prefs.appRotation(component.getPackageName());
         if (rotation < 0) { start.run(); return; }
-        CoverService service = CoverService.instance; if (service != null) service.stopAutomaticRotation();
+        // Stopping the optional accessibility-owned rotation sampler must never
+        // prevent the user's explicit app launch if the service is disabled or stale.
+        try {
+            CoverService service = CoverService.instance;
+            if (service != null) service.stopAutomaticRotation();
+        } catch (RuntimeException error) {
+            diagnostics.event(request, "optional_rotation_service_unavailable=" + error.getClass().getSimpleName());
+        }
         diagnostics.event(request, "rotation requested=" + rotation);
         busy = true; message.accept("正在应用 " + Prefs.rotationLabel(rotation));
         CoverApp.bridge(context).run(rotation == 4 ? "rotation_auto" : "rotation", target, rotation == 4 ? 0 : rotation, "", result -> {
