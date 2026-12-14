@@ -37,16 +37,6 @@ final class LauncherWidgetViews {
     private final Map<String, Bitmap> bitmaps;
     private final JSONObject aliases;
     private final Map<String, Integer> badges;
-    // AppWidgetHostView may reapply RemoteViews without remeasuring a child whose
-    // explicit safe-frame bounds changed. Alternate equivalent layout resources only
-    // when the frame changes, forcing a clean host reinflation for geometry updates.
-    private static final Map<LauncherWidgetBridge.State, WidgetSafeArea.Frame> lastFrames = new java.util.WeakHashMap<>();
-    private static final Map<LauncherWidgetBridge.State, Boolean> alternateLayouts = new java.util.WeakHashMap<>();
-    private static synchronized boolean alternateLayout(LauncherWidgetBridge.State state, WidgetSafeArea.Frame frame) {
-        WidgetSafeArea.Frame previous = lastFrames.put(state, frame);
-        if (previous != null && !previous.equals(frame)) alternateLayouts.put(state, !alternateLayouts.getOrDefault(state, false));
-        return alternateLayouts.getOrDefault(state, false);
-    }
     LauncherWidgetViews(Context context, Prefs prefs, Display display, int widget, LauncherWidgetBridge.State state, LauncherWidgetBridge.Recents recents, Set<String> shownIcons, Set<String> requestedIcons, Map<String, Bitmap> bitmaps) {
         this.context = AppLauncherStyle.fixedFontContext(context.createDisplayContext(display)); this.prefs = prefs; this.display = display; this.widget = widget; this.state = state; this.recents = recents; this.shownIcons = shownIcons; this.requestedIcons = requestedIcons;
         this.bitmaps = bitmaps;
@@ -60,10 +50,7 @@ final class LauncherWidgetViews {
         return base(context, false);
     }
     private static RemoteViews base(Context context, boolean hubLayout) {
-        return base(context, hubLayout, false);
-    }
-    private static RemoteViews base(Context context, boolean hubLayout, boolean alternateHubLayout) {
-        int layout = hubLayout ? (alternateHubLayout ? R.layout.launcher_widget_hub_alt : R.layout.launcher_widget_hub) : R.layout.launcher_widget;
+        int layout = hubLayout ? R.layout.launcher_widget_hub : R.layout.launcher_widget;
         RemoteViews view = new RemoteViews(context.getPackageName(), layout);
         view.setInt(R.id.launcher_background, "setBackgroundColor", hubLayout ? android.graphics.Color.TRANSPARENT : Ui.SURFACE);
         view.setViewPadding(hubLayout ? R.id.launcher_catalog : R.id.launcher_panel, Ui.dp(context, AppLauncherStyle.PANEL_PADDING_X), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_Y), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_X), Ui.dp(context, AppLauncherStyle.PANEL_PADDING_Y));
@@ -127,21 +114,17 @@ final class LauncherWidgetViews {
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = layout.pages(capacity); state.page = Math.max(0, Math.min(state.pages - 1, state.page));
-        // Keep the root background full-bleed and give the RemoteViews root an
-        // explicit canvas size. Some AppWidgetHostView implementations reapply a
-        // MATCH_PARENT root as 0x0 after a child safe-frame margin changes; the
-        // provider's current canvas options are the authoritative card-local bounds.
-        WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(widget);
-        RemoteViews view = base(context, hubLayout, hubLayout && alternateLayout(state, frame));
-        view.setViewLayoutWidth(R.id.launcher_background, Ui.dp(context, canvas.width()), TypedValue.COMPLEX_UNIT_PX);
-        view.setViewLayoutHeight(R.id.launcher_background, Ui.dp(context, canvas.height()), TypedValue.COMPLEX_UNIT_PX);
-        view.setViewPadding(R.id.launcher_background, 0, 0, 0, 0);
+        // Keep the root MATCH_PARENT so AppWidgetHostView owns the canvas size.
+        // Updating panel padding is a real RemoteViews setter that requests layout
+        // on the existing hierarchy, without swapping layout IDs and reinflating it.
+        RemoteViews view = base(context, hubLayout);
         view.setViewLayoutWidth(R.id.launcher_panel, Ui.dp(context, frame.width()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutHeight(R.id.launcher_panel, Ui.dp(context, frame.height()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_LEFT, Ui.dp(context, frame.left()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_TOP, Ui.dp(context, frame.top()), TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_RIGHT, 0, TypedValue.COMPLEX_UNIT_PX);
         view.setViewLayoutMargin(R.id.launcher_panel, android.widget.RemoteViews.MARGIN_BOTTOM, 0, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewPadding(R.id.launcher_panel, 0, 0, 0, 0);
         // Avoid enqueueing GONE and VISIBLE for the same view in one RemoteViews
         // transaction: some AppWidgetHost implementations coalesce those actions
         // during reinflation and leave the new hierarchy unmeasured.
