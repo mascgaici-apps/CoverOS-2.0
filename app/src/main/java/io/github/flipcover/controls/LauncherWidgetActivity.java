@@ -64,16 +64,16 @@ public final class LauncherWidgetActivity extends Activity {
             CoverApp.launcherWidgets(this).action(widget, selected.getDisplayId(), "folder", item);
             finish(); return;
         }
-        CoverService service = CoverService.instance;
         if (application) {
-            // A card click is a direct user-authorized app launch. Do not consult the
-            // accessibility singleton here: a stale non-null service is just as unsafe
-            // as a missing service for this path.
+            // This branch is intentionally isolated from CoverService: the tile's
+            // immutable Activity PendingIntent is the complete, user-authorized launch
+            // path. Accessibility may be disabled, disconnected or stale.
             diagnostics.event(request, "dispatch via=standalone transport=activity");
             android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
             CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); });
             return;
         }
+        CoverService service = CoverService.instance;
         AppLauncher.Check check = AppLauncher.check(this, prefs, target);
         diagnostics.event(request, "entry_check " + check.details() + " deviceLocked=" + getSystemService(android.app.KeyguardManager.class).isDeviceLocked());
         if (!check.ready()) { reject(check.reason()); return; }
