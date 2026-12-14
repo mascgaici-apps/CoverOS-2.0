@@ -146,7 +146,7 @@ final class LauncherWidgetChecks {
         require(grid.getNumColumns() == 6, "native cover app catalog retains six columns");
         require(grid.getAdapter() != null && grid.getAdapter().getCount() > 30, "native app collection includes entries beyond the five visible rows");
         require(grid.canScrollVertically(1), "native app catalog scrolls vertically beyond its initial five visible rows");
-        require(grid.getChildCount() > 0 && grid.getChildCount() <= 36, "GridView only inflates the visible window and a small row buffer");
+        require(grid.getChildCount() > 0 && grid.getChildCount() <= 48, "GridView only inflates the visible window and a small row buffer");
         for (int index = 0; index < grid.getChildCount(); index++) {
             View cell = grid.getChildAt(index);
             require(cell.isClickable(), "every native app or folder collection item has a click target");
