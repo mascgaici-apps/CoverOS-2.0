@@ -9,8 +9,12 @@ import android.graphics.drawable.Drawable;
 import android.service.quicksettings.TileService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public final class ActionCatalog {
+    // Package-private instrumentation fixture allowlist; cleared with AppCatalogCache test data.
+    private static volatile Set<String> testValidIds = Set.of();
+    static void setTestValidIds(Set<String> ids) { testValidIds = Set.copyOf(ids); }
     public record Action(String id, String label, int iconResource) { }
     public static final List<Action> BUILT_INS = List.of(
         new Action("app_dock", "应用 Dock", R.drawable.ic_app_dock),
@@ -43,6 +47,7 @@ public final class ActionCatalog {
     public static boolean valid(String id) {
         if (id == null) return false;
         if (BUILT_INS.stream().anyMatch(a -> a.id.equals(id))) return true;
+        if (testValidIds.contains(id)) return true;
         return (id.startsWith("tile:") || id.startsWith("app:")) && component(id) != null;
     }
     public static ComponentName component(String id) {
