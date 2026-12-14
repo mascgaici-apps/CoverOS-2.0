@@ -47,16 +47,16 @@ final class LauncherWidgetChecks {
         View panel = card.findViewById(R.id.launcher_panel);
         WidgetSafeArea.Frame canvas = CoverApp.widgets(context).launcherCanvas(widget);
         return panel != null && background != null
-            // FrameLayout lays MATCH_PARENT children inside its padded content
-            // area, so the panel's host coordinates must equal the root safe inset.
-            && panel.getLeft() == background.getPaddingLeft()
-            && panel.getTop() == background.getPaddingTop()
+            // The root remains full-bleed; the panel receives explicit safe-frame
+            // pixel bounds so a widget host cannot reuse stale MATCH_PARENT measures.
+            && Math.abs(panel.getLeft() - Ui.dp(activity, frame.left())) <= 1
+            && Math.abs(panel.getTop() - Ui.dp(activity, frame.top())) <= 1
             && Math.abs(panel.getWidth() - Ui.dp(activity, frame.width())) <= 1
             && Math.abs(panel.getHeight() - Ui.dp(activity, frame.height())) <= 1
-            && Math.abs(background.getPaddingLeft() - Ui.dp(activity, frame.left())) <= 1
-            && Math.abs(background.getPaddingTop() - Ui.dp(activity, frame.top())) <= 1
-            && Math.abs(background.getPaddingRight() - Ui.dp(activity, Math.max(0, canvas.width() - frame.left() - frame.width()))) <= 1
-            && Math.abs(background.getPaddingBottom() - Ui.dp(activity, Math.max(0, canvas.height() - frame.top() - frame.height()))) <= 1;
+            && background.getPaddingLeft() == 0
+            && background.getPaddingTop() == 0
+            && background.getPaddingRight() == 0
+            && background.getPaddingBottom() == 0;
     }
     private void filledBackground() {
         View background = card.findViewById(R.id.launcher_background), panel = card.findViewById(R.id.launcher_panel);
