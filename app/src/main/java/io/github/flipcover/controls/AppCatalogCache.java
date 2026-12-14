@@ -74,7 +74,12 @@ final class AppCatalogCache {
         else { this.context.registerReceiver(receiver, packages); this.context.registerReceiver(receiver, external); }
     }
     List<Entry> snapshot() { List<Entry> fixture = testEntries; if (fixture != null) return fixture; Snapshot value = snapshot; return value == null ? List.of() : value.entries; }
-    void setTestEntries(List<Entry> entries) { testEntries = entries == null ? null : List.copyOf(entries); }
+    void setTestEntries(List<Entry> entries) {
+        testEntries = entries == null ? null : List.copyOf(entries);
+        Set<String> validIds = new HashSet<>();
+        if (entries != null) for (Entry entry : entries) validIds.add(entry.id());
+        ActionCatalog.setTestValidIds(validIds);
+    }
     boolean ready() { Snapshot value = snapshot; return value != null && value.generation == generation; }
     boolean failed() { return failed; }
     String label(String id) { List<Entry> fixture = testEntries; if (fixture != null) for (Entry entry : fixture) if (entry.id.equals(id)) return entry.label; Snapshot value = snapshot; Entry entry = value == null || value.generation != generation ? null : value.byId.get(id); return entry == null ? extraLabels.get(id) : entry.label; }
