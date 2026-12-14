@@ -63,6 +63,18 @@ androidComponents {
 
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
 
+// Keep the legacy Error Prone annotations request from an upstream AndroidX
+// dependency resolvable on clean CI workers. The annotations API is binary
+// compatible for this consumer; newer published metadata is available in Maven Central.
+configurations.configureEach {
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'com.google.errorprone' && details.requested.name == 'error_prone_annotations' && details.requested.version == '2.3.1') {
+            details.useVersion '2.3.4'
+            details.because '2.3.1 is no longer consistently resolvable from configured repositories'
+        }
+    }
+}
+
 dependencies {
     implementation 'androidx.core:core:1.18.0'
     implementation 'io.github.kyant0:backdrop:2.0.1'
