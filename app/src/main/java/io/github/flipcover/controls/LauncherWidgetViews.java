@@ -114,7 +114,17 @@ final class LauncherWidgetViews {
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = 1; state.page = 0;
         RemoteViews view = base(context, hubLayout);
-        geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
+        // Samsung's cover host may retain the previous orientation's measured
+        // MATCH_PARENT child bounds. Pin the content panel to the freshly sampled
+        // safe frame in physical pixels so a quarter-turn cannot keep the old
+        // width/height and clip the grid to a fraction of the new card.
+        view.setViewLayoutWidth(R.id.launcher_panel, Ui.dp(context, frame.width()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutHeight(R.id.launcher_panel, Ui.dp(context, frame.height()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, RemoteViews.MARGIN_LEFT, Ui.dp(context, frame.left()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, RemoteViews.MARGIN_TOP, Ui.dp(context, frame.top()), TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, RemoteViews.MARGIN_RIGHT, 0, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(R.id.launcher_panel, RemoteViews.MARGIN_BOTTOM, 0, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewPadding(R.id.launcher_panel, 0, 0, 0, 0);
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
@@ -177,6 +187,12 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_refresh_status, opened != null && !hubLayout ? View.GONE : recents.busy() || !recents.known() || !recents.error().isEmpty() ? View.VISIBLE : View.GONE);
         view.setBoolean(R.id.launcher_previous, "setEnabled", false); view.setBoolean(R.id.launcher_next, "setEnabled", false);
         view.setFloat(R.id.launcher_previous, "setAlpha", .5f); view.setFloat(R.id.launcher_next, "setAlpha", .5f);
+        // Do not leave a clickable, actionless FrameLayout above the collection:
+        // Samsung's Subscreen host can route taps to that parent instead of the
+        // GridView's collection PendingIntent, making every app icon look inert.
+        // It becomes a click target only while a folder is open, to return to apps.
+        view.setBoolean(R.id.launcher_grid_scroller, "setClickable", opened != null);
+        view.setBoolean(R.id.launcher_grid_scroller, "setFocusable", false);
         view.setOnClickPendingIntent(R.id.launcher_grid_scroller, opened == null ? null : action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_refresh, action("refresh", "")); view.setBoolean(R.id.launcher_refresh, "setEnabled", !recents.busy());
