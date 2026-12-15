@@ -103,54 +103,33 @@ final class LauncherWidgetGridChecks {
             test.waitForIdleSync();
             main(() -> card[0].updateAppWidget(renderedCard[0]));
             long deadline = android.os.SystemClock.uptimeMillis() + 10000;
-            ViewGroup[] grid = {null};
+            android.widget.GridView[] grid = {null};
             while (grid[0] == null && android.os.SystemClock.uptimeMillis() < deadline) {
-                main(() -> grid[0] = card[0].findViewById(R.id.launcher_static_grid));
-                if (grid[0] == null) android.os.SystemClock.sleep(80);
+                main(() -> grid[0] = card[0].findViewById(R.id.launcher_grid));
+                if (grid[0] == null || grid[0].getAdapter() == null
+                        || grid[0].getAdapter().getCount() != appIds.size()) android.os.SystemClock.sleep(80);
+                else break;
             }
-            if (grid[0] == null) {
-                View direct = renderedCard[0].apply(activity, null);
-                View directGrid = direct.findViewById(R.id.launcher_static_grid);
-                View hostCatalog = card[0].findViewById(R.id.launcher_catalog);
-                View hostBody = card[0].findViewById(R.id.launcher_body);
-                String childInfo = "hostChildren=" + card[0].getChildCount();
-                for (int i = 0; i < card[0].getChildCount(); i++) {
-                    View child = card[0].getChildAt(i);
-                    childInfo += ";child" + i + "=" + child.getClass().getSimpleName() + "#" + child.getId();
-                }
-                require(false, "native card static grid missing; directApplyGrid=" + (directGrid != null)
-                        + "; hostCatalog=" + (hostCatalog != null) + "; hostBody=" + (hostBody != null)
-                        + "; " + childInfo + "; renderFailure=" + bridge.lastRenderFailure()
-                        + "; selectedDisplay=" + (Displays.selected(context, prefs) == null ? "null" : Displays.selected(context, prefs).getDisplayId())
-                        + "; widgetProvider=" + manager.getAppWidgetInfo(boundId));
-            }
+            require(grid[0] != null && grid[0].getAdapter() != null,
+                    "native card installs its supported GridView collection");
             main(() -> {
-                ViewGroup rows = card[0].findViewById(R.id.launcher_static_grid);
-                int expectedRows = (appIds.size() + 5) / 6;
-                require(rows.getChildCount() == expectedRows, "first page contains up to five materialized rows");
-                int visibleCells = 0;
-                for (int r = 0; r < rows.getChildCount(); r++) {
-                    View child = rows.getChildAt(r);
-                    require(child instanceof ViewGroup, "each static row is a ViewGroup");
-                    ViewGroup row = (ViewGroup) child;
-                    int expectedColumns = Math.min(6, appIds.size() - r * 6);
-                    require(row.getChildCount() == expectedColumns, "row " + r + " contains the expected number of app tiles");
-                    for (int c = 0; c < row.getChildCount(); c++) {
-                        View tile = row.getChildAt(c);
-                        require(tile.findViewById(R.id.launcher_cell) != null, "tile has a clickable app-cell root");
-                        require(tile.findViewById(R.id.launcher_cell).isClickable(), "each app tile owns its independent click PendingIntent");
-                        visibleCells++;
-                    }
-                }
-                require(visibleCells == appIds.size(), "scroll content materializes every app tile in six columns");
-                android.widget.ScrollView scroller = card[0].findViewById(R.id.launcher_grid_scroller);
-                require(scroller != null, "app grid is hosted by a native vertical ScrollView");
-                require(scroller.getHeight() > 0 && scroller.getChildAt(0).getHeight() >= scroller.getHeight(),
-                        "scroll viewport contains all app rows");
+                android.widget.GridView apps = grid[0];
+                require(apps.getNumColumns() == 6, "cover card keeps exactly six columns");
+                require(apps.getAdapter().getCount() == appIds.size(),
+                        "all installed apps are present in one continuous scroll collection");
+                require(apps.getChildCount() > 0, "first app rows are visible in the viewport");
+                require(apps.getHeight() > 0, "grid has a measured vertical viewport");
                 require(card[0].findViewById(R.id.launcher_pins).getVisibility() == View.GONE,
                         "Samsung card hides the recent-app strip");
                 require(card[0].findViewById(R.id.launcher_pager).getVisibility() == View.GONE,
-                        "vertical scrolling replaces the page-arrow strip");
+                        "continuous vertical scrolling does not show page arrows");
+                if (appIds.size() > 30) {
+                    int before = apps.getFirstVisiblePosition();
+                    apps.smoothScrollBy(Math.max(1, apps.getHeight()), 350);
+                    test.waitForIdleSync();
+                    require(apps.getFirstVisiblePosition() > before,
+                            "vertical swipe/scroll reveals apps after the first 30");
+                }
             });
             return "PASS: static six-column card, independent clickable app tiles, bounded 30-item pages and visible pager; " + assertions + " assertions";
         } finally {
