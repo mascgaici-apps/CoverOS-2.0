@@ -58,7 +58,7 @@ public final class LauncherWidgetActivity extends Activity {
         diagnostics = CoverApp.launcher(this).diagnostics; request = diagnostics.begin("native_card");
         event("create restored=" + (saved != null) + " operation=" + operation + " itemPresent=" + (item != null)
                 + " dataRoute=" + ("launcher-item".equals(entry.getData() == null ? "" : entry.getData().getAuthority())));
-        application = "launch".equals(operation) || item != null && item.startsWith("app:") && "side".equals(operation");
+        application = "launch".equals(operation) || item != null && item.startsWith("app:") && "side".equals(operation);
         if (saved != null) { reject("restored_entry"); return; }
         if (!CoverApp.launcherWidgets(this).owns(widget)) { reject("widget_removed"); return; }
         registerReceiver(screenOff, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF)); observing = true;
