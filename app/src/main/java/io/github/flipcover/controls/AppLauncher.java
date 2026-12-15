@@ -68,27 +68,42 @@ final class AppLauncher {
                     context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
                     diagnostics.event(request, "start_activity returned visibility=unconfirmed");
                 } else {
-                    // AccessibilityService/Service contexts are not foreground Activities.
-                    // Hand the user tap to a display-scoped PendingIntent trampoline so the
-                    // final app launch originates from a resumed Activity, not a BAL-restricted
-                    // service. Both creator and sender explicitly opt in on Android 14+.
-                    Intent handoff = new Intent(context, AppLaunchActivity.class)
-                            .putExtra(AppLaunchActivity.EXTRA_COMPONENT, component.flattenToString())
-                            .putExtra(AppLaunchActivity.EXTRA_DISPLAY, target)
-                            .putExtra(AppLaunchActivity.EXTRA_REQUEST, request)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-                    ActivityOptions creator = ActivityOptions.makeBasic().setLaunchDisplayId(target);
-                    if (android.os.Build.VERSION.SDK_INT >= 34)
-                        creator.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-                    android.app.PendingIntent pending = android.app.PendingIntent.getActivity(
-                            context, (int) (request & 0x7fffffff), handoff,
-                            android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE,
-                            creator.toBundle());
-                    ActivityOptions sender = ActivityOptions.makeBasic().setLaunchDisplayId(target);
-                    if (android.os.Build.VERSION.SDK_INT >= 34)
-                        sender.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-                    pending.send(context, 0, null, null, null, null, sender.toBundle());
-                    diagnostics.event(request, "handoff_pending_intent sent target=" + target + " visibility=unconfirmed");
+                    // Prefer a narrowly whitelisted Shizuku shell launch when its user service
+                    // is already connected. This runs as Android's shell user and asks ActivityTaskManager
+                    // directly for the selected cover display, avoiding the app-process BAL handoff.
+                    ShizukuBridge bridge = CoverApp.bridge(context);
+                    if (bridge.connected()) {
+                        bridge.run("app_launch", target, 0, component.flattenToString(),
+                                () -> ownerReady.getAsBoolean() && ready(context, prefs, target), result -> {
+                                    diagnostics.event(request, "shell_app_launch accepted=" + result.ok
+                                            + " message=" + result.message);
+                                    if (result.ok) completed.accept(true);
+                                    else {
+                                        message.accept(result.message == null || result.message.isBlank()
+                                                ? "系统未确认在外屏启动目标应用" : result.message);
+                                        completed.accept(false);
+                                    }
+                                });
+                    } else {
+                        // Without Shizuku, use the foreground Activity trampoline and Android 14+ BAL opt-in.
+                        Intent handoff = new Intent(context, AppLaunchActivity.class)
+                                .putExtra(AppLaunchActivity.EXTRA_COMPONENT, component.flattenToString())
+                                .putExtra(AppLaunchActivity.EXTRA_DISPLAY, target)
+                                .putExtra(AppLaunchActivity.EXTRA_REQUEST, request)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                        ActivityOptions creator = ActivityOptions.makeBasic().setLaunchDisplayId(target);
+                        if (android.os.Build.VERSION.SDK_INT >= 34)
+                            creator.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                        android.app.PendingIntent pending = android.app.PendingIntent.getActivity(
+                                context, (int) (request & 0x7fffffff), handoff,
+                                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE,
+                                creator.toBundle());
+                        ActivityOptions sender = ActivityOptions.makeBasic().setLaunchDisplayId(target);
+                        if (android.os.Build.VERSION.SDK_INT >= 34)
+                            sender.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                        pending.send(context, 0, null, null, null, null, sender.toBundle());
+                        diagnostics.event(request, "handoff_pending_intent sent target=" + target + " visibility=unconfirmed");
+                    }
                 }
                 completed.accept(true);
             }
