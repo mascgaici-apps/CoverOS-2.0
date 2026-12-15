@@ -70,7 +70,9 @@ public final class LauncherWidgetActivity extends Activity {
             // as a missing service for this path.
             diagnostics.event(request, "dispatch via=standalone transport=activity");
             android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
-            CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); });
+            requestAppLaunchConsent(prefs, () ->
+                    CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast,
+                            accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); }));
             return;
         }
         AppLauncher.Check check = AppLauncher.check(this, prefs, target);
@@ -96,6 +98,42 @@ public final class LauncherWidgetActivity extends Activity {
         diagnostics.event(request, "dispatch via=standalone");
         CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast,
                 accepted -> { if (accepted && CoverService.instance != null) CoverService.instance.launcherAccepted(); finish(); });
+    }
+    private void requestAppLaunchConsent(Prefs prefs, Runnable approved) {
+        android.content.ComponentName component = ActionCatalog.component(item);
+        if (component == null) { toast("应用入口已失效，请刷新应用列表"); finish(); return; }
+        String packageName = component.getPackageName();
+        if (prefs.appDisplayLaunchAllowed(packageName)) { approved.run(); return; }
+        String label = packageName;
+        try {
+            android.content.pm.ApplicationInfo info = getPackageManager().getApplicationInfo(packageName, 0);
+            CharSequence appLabel = getPackageManager().getApplicationLabel(info);
+            if (appLabel != null && !appLabel.toString().isBlank()) label = appLabel.toString();
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
+        String appLabel = label;
+        diagnostics.event(request, "consent_required package=" + packageName + " targetDisplay=" + target);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("外屏启动授权")
+                .setMessage("Flip 外屏助手请求在外屏启动“" + appLabel + "”。\n\n允许后，助手会向 Android / 三星系统提交指定外屏启动请求。系统仍可能根据应用兼容性和显示屏策略拒绝启动。")
+                .setPositiveButton("始终允许", (dialog, which) -> {
+                    prefs.appDisplayLaunchAllowed(packageName, true);
+                    diagnostics.event(request, "consent=always package=" + packageName);
+                    approved.run();
+                })
+                .setNeutralButton("仅本次允许", (dialog, which) -> {
+                    diagnostics.event(request, "consent=once package=" + packageName);
+                    approved.run();
+                })
+                .setNegativeButton("拒绝", (dialog, which) -> {
+                    diagnostics.event(request, "consent=denied package=" + packageName);
+                    toast("已取消外屏启动");
+                    finish();
+                })
+                .setOnCancelListener(dialog -> {
+                    diagnostics.event(request, "consent=cancelled package=" + packageName);
+                    finish();
+                })
+                .show();
     }
     @Override public void finish() { main.removeCallbacks(pendingLaunch); super.finish(); }
     @Override protected void onPause() { resumed = false; event("pause"); if (requested && application) finish(); super.onPause(); }
