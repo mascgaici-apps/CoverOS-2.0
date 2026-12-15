@@ -233,7 +233,9 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_previous, state.pages > 1 ? View.VISIBLE : View.GONE);
         view.setViewVisibility(R.id.launcher_page, state.pages > 1 ? View.VISIBLE : View.GONE);
         view.setViewVisibility(R.id.launcher_next, state.pages > 1 ? View.VISIBLE : View.GONE);
-        view.setTextViewText(R.id.launcher_page, (state.page + 1) + " / " + state.pages);
+        // The hub layout uses an ImageView page-dot strip; only the legacy widget
+        // layout has a TextView page counter. Do not enqueue setText against an ImageView.
+        if (!hubLayout) view.setTextViewText(R.id.launcher_page, (state.page + 1) + " / " + state.pages);
         if (!hubLayout) { renderRail(view); renderDock(view, dockWidth, pins); }
         return view;
     }
