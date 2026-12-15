@@ -252,6 +252,17 @@ public final class Prefs {
     // Device/system snapshots stay local; configuration import/export must not copy them.
     JSONObject displaySizeRules() { try { return new JSONObject(data.getString("app_display_sizes", "{}")); } catch (JSONException e) { return new JSONObject(); } }
     JSONObject displaySizeRule(String name) { return displaySizeRules().optJSONObject(name); }
+    boolean appDisplayLaunchAllowed(String packageName) {
+        if (packageName == null || !packageName.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) return false;
+        return data.getBoolean("outer_launch_allowed:" + packageName, false);
+    }
+    void appDisplayLaunchAllowed(String packageName, boolean allowed) {
+        if (packageName == null || !packageName.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) throw new IllegalArgumentException("无效应用包名");
+        SharedPreferences.Editor edit = data.edit();
+        String key = "outer_launch_allowed:" + packageName;
+        if (allowed) edit.putBoolean(key, true); else edit.remove(key);
+        edit.apply();
+    }
     boolean appPortrait(String name) { JSONObject rule = displaySizeRule(name); return rule != null && rule.optBoolean("portrait"); }
     String appPortraitRatio(String name) { JSONObject rule = displaySizeRule(name); String ratio = rule == null ? "" : rule.optString("portraitRatio"); return AppPortraitBounds.RATIOS.contains(ratio) ? ratio : AppPortraitBounds.DEFAULT_RATIO; }
     boolean hasAppPortraitRule(String name) { JSONObject rule = displaySizeRule(name); return rule != null && rule.has("portrait"); }
