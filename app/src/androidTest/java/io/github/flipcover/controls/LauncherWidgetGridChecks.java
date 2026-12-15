@@ -34,6 +34,14 @@ final class LauncherWidgetGridChecks {
     String run() throws Exception {
         require(android.os.Build.VERSION.SDK_INT >= 31, "dynamic RemoteViews layouts require Android 12 or newer");
         Context context = test.getTargetContext();
+        Intent fillInRoute = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("73").appendPath("9").appendPath("launch")
+                .appendPath("app:com.example/com.example.MainActivity").build());
+        require(LauncherWidgetActivity.resolvedWidget(fillInRoute) == 73, "collection click can recover widget ID from its unique data URI");
+        require(LauncherWidgetActivity.resolvedDisplay(fillInRoute) == 9, "collection click can recover target display from its unique data URI");
+        require("launch".equals(LauncherWidgetActivity.resolvedOperation(fillInRoute)), "collection click can recover operation from its unique data URI");
+        require("app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(fillInRoute)),
+                "collection click can recover app component even when Samsung drops fill-in extras");
         Prefs prefs = new Prefs(context);
         Activity activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AppCatalogCache catalog = CoverApp.catalog(context);
@@ -131,7 +139,7 @@ final class LauncherWidgetGridChecks {
                             "vertical swipe/scroll reveals apps after the first 30");
                 }
             });
-            return "PASS: static six-column card, independent clickable app tiles, bounded 30-item pages and visible pager; " + assertions + " assertions";
+            return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
         } finally {
             int cleanupId = widgetId;
             main(() -> {
