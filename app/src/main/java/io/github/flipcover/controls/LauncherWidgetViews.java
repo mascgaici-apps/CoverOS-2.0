@@ -90,7 +90,9 @@ final class LauncherWidgetViews {
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
         float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
-        float pageHeight = 0;
+        // Reserve the compact dot-strip height before measuring the grid. Without this,
+        // the pager was rendered with a zero-height container on multi-page catalogs.
+        float pageHeight = AppLauncherStyle.WORKSPACE_PAGER_HEIGHT;
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
