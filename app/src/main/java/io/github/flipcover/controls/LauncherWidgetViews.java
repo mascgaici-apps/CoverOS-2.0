@@ -90,16 +90,16 @@ final class LauncherWidgetViews {
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
         float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
-        // Reserve the compact dot-strip height before measuring the grid. Without this,
-        // the pager was rendered with a zero-height container on multi-page catalogs.
-        float pageHeight = AppLauncherStyle.WORKSPACE_PAGER_HEIGHT;
+        // The Samsung card uses a native vertical ScrollView. The viewport belongs
+        // entirely to the app grid; no page strip is reserved.
+        float pageHeight = 0;
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
-        // Use a bounded, fully materialized RemoteViews page instead of a remote
-        // GridView collection. Samsung's Subscreen host can omit or delay collection
-        // adapters; explicit child PendingIntents make every app tile independently
-        // clickable without a RemoteViewsService or AccessibilityService.
+        // Materialize every app row inside the native ScrollView. Samsung's Subscreen
+        // host can omit or delay collection adapters; explicit child PendingIntents
+        // keep every tile independently clickable without a RemoteViewsService or
+        // AccessibilityService, while ScrollView provides native vertical scrolling.
         int columns = AppLauncherStyle.GRID_COLUMNS, rows = 5;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
@@ -134,7 +134,8 @@ final class LauncherWidgetViews {
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
-        view.setViewLayoutHeight(R.id.launcher_pager, pageHeight, TypedValue.COMPLEX_UNIT_DIP);
+        view.setViewLayoutHeight(R.id.launcher_pager, 0, TypedValue.COMPLEX_UNIT_DIP);
+        view.setViewVisibility(R.id.launcher_pager, View.GONE);
         view.setViewVisibility(R.id.launcher_pins, View.GONE);
         view.setViewVisibility(R.id.launcher_summary, View.GONE);
         view.setViewVisibility(R.id.launcher_search_field, View.GONE);
@@ -180,13 +181,8 @@ final class LauncherWidgetViews {
         view.setContentDescription(R.id.launcher_back, opened == null ? "返回应用列表" : "返回全部应用，当前文件夹：" + opened.name());
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
         view.setTextViewText(R.id.launcher_empty, cache.ready() ? "未找到应用" : cache.failed() ? "应用目录暂不可用" : "正在读取应用…");
-        if (hubLayout) {
-            int dotsWidth = Ui.dp(context, Math.min(state.pages, AppLauncherStyle.PAGE_DOT_LIMIT) * AppLauncherStyle.PAGE_DOT_GAP), dotsHeight = Ui.dp(context, AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
-            Bitmap dots = Bitmap.createBitmap(dotsWidth, dotsHeight, Bitmap.Config.ARGB_8888); dots.setDensity(Bitmap.DENSITY_NONE);
-            AppLauncherStyle.drawPageDots(new Canvas(dots), dotsWidth, dotsHeight, state.page, state.pages, density, new Paint(Paint.ANTI_ALIAS_FLAG)); view.setImageViewBitmap(R.id.launcher_page, dots);
-            view.setViewLayoutWidth(R.id.launcher_page, dotsWidth / density, TypedValue.COMPLEX_UNIT_DIP);
-        } else view.setTextViewText(R.id.launcher_page, (state.page + 1) + " / " + state.pages);
-        view.setContentDescription(R.id.launcher_page, "应用列表可上下滑动");
+        view.setContentDescription(R.id.launcher_grid_scroller,
+                opened == null ? "应用列表，六列，可上下滑动查看更多应用" : "文件夹成员列表，可上下滑动");
         String status = recents.busy() ? "正在刷新最近应用" : !recents.error().isEmpty() ? "最近应用不可用，点击重试" : !recents.known() ? "最近应用待刷新，点击刷新" : "刷新最近应用";
         view.setContentDescription(R.id.launcher_refresh, status);
         view.setTextViewText(R.id.launcher_refresh_status, recents.busy() ? "…" : !recents.error().isEmpty() ? "!" : "·");
@@ -201,19 +197,14 @@ final class LauncherWidgetViews {
         view.setOnClickPendingIntent(R.id.launcher_grid_scroller, opened == null ? null : action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_refresh, action("refresh", "")); view.setBoolean(R.id.launcher_refresh, "setEnabled", !recents.busy());
-        view.setOnClickPendingIntent(R.id.launcher_previous, state.page > 0 ? action("previous", "") : null);
-        view.setOnClickPendingIntent(R.id.launcher_next, state.page + 1 < state.pages ? action("next", "") : null);
-        view.setBoolean(R.id.launcher_previous, "setEnabled", state.page > 0);
-        view.setBoolean(R.id.launcher_next, "setEnabled", state.page + 1 < state.pages);
-        view.setFloat(R.id.launcher_previous, "setAlpha", state.page > 0 ? 1f : .35f);
-        view.setFloat(R.id.launcher_next, "setAlpha", state.page + 1 < state.pages ? 1f : .35f);
+        // Native ScrollView owns vertical touch scrolling; no page-arrow actions.
         view.removeAllViews(R.id.launcher_static_grid);
         view.setContentDescription(R.id.launcher_static_grid, opened == null ? "应用列表，六列，" + state.pages + "页" : "文件夹，六列");
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
         float cellHeight = Math.max(44f, gridHeight / rows);
         float cellWidth = width / columns;
         List<String> ordered = layout.ordered();
-        int first = state.page * capacity, last = Math.min(ordered.size(), first + capacity);
+        int first = 0, last = ordered.size();
         for (int offset = first; offset < last; offset += columns) {
             RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.launcher_widget_row);
             row.setViewLayoutWidth(R.id.launcher_widget_row, width, TypedValue.COMPLEX_UNIT_DIP);
@@ -229,10 +220,7 @@ final class LauncherWidgetViews {
             view.addView(R.id.launcher_static_grid, row);
         }
         view.setViewVisibility(R.id.launcher_static_grid, View.VISIBLE);
-        view.setViewVisibility(R.id.launcher_pager, state.pages > 1 ? View.VISIBLE : View.GONE);
-        view.setViewVisibility(R.id.launcher_previous, state.pages > 1 ? View.VISIBLE : View.GONE);
-        view.setViewVisibility(R.id.launcher_page, state.pages > 1 ? View.VISIBLE : View.GONE);
-        view.setViewVisibility(R.id.launcher_next, state.pages > 1 ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(R.id.launcher_pager, View.GONE);
         // The hub layout uses an ImageView page-dot strip; only the legacy widget
         // layout has a TextView page counter. Do not enqueue setText against an ImageView.
         if (!hubLayout) view.setTextViewText(R.id.launcher_page, (state.page + 1) + " / " + state.pages);
