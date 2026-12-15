@@ -452,7 +452,8 @@ final class LauncherWidgetChecks {
                 bridge.onDisplayRemoved(target); bridge.optionsChanged(ids[0], shown);
                 require(bridge.visible(target), "first live visible callback restores the display session before a queued refresh"); bridge.optionsChanged(ids[0], hidden);
             });
-            main(this::filledBackground);
+            // Display removal queues a temporary unavailable-card RemoteViews update.
+            // Assert the full hub layout only after the selected display/card is restored.
             require(!java.util.Arrays.stream(CoverApp.widgets(context).cards()).anyMatch(id -> id == ids[0]), "launcher does not consume a combination slot");
             // Visibility/removal checks above invalidate the display session and queue RemoteViews.
             // Restore the actually displayed card and let its new PendingIntents reach the host.
