@@ -458,7 +458,9 @@ final class LauncherWidgetChecks {
             // Visibility/removal checks above invalidate the display session and queue RemoteViews.
             // Restore the actually displayed card and let its new PendingIntents reach the host.
             main(() -> { Bundle visible = new Bundle(); visible.putBoolean("visible", true); bridge.optionsChanged(ids[0], visible); bridge.refresh(); });
-            SystemClock.sleep(160); test.waitForIdleSync();
+            until(() -> card.findViewById(R.id.launcher_edit) != null
+                && card.findViewById(R.id.launcher_edit).getVisibility() == View.VISIBLE,
+                "restored native card has delivered its launcher controls before interaction");
             Map<String, ?> before = prefs.data.getAll();
             require(CoverService.instance == null, "settings fallback is exercised with the accessibility service unavailable");
             require("hub".equals(LauncherWidgetBridge.standaloneSection("app_hub")) && "dock".equals(LauncherWidgetBridge.standaloneSection("configure")) && "apps".equals(LauncherWidgetBridge.standaloneSection("apps")) && LauncherWidgetBridge.standaloneSection("torch") == null, "standalone widget shortcuts map only supported settings destinations");
