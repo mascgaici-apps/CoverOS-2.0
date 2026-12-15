@@ -2,6 +2,8 @@ package io.github.flipcover.controls;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.os.Binder;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
@@ -41,6 +43,7 @@ public final class ShellService extends IShellService.Stub {
                 case "location" -> location(displayId, value);
                 case "app_display_read", "app_display_write" -> appDisplay(displayId, operation.equals("app_display_write"), component);
                 case "app_portrait_open", "app_portrait_close" -> appPortrait(displayId, operation.equals("app_portrait_open"), component);
+                case "app_launch" -> appLaunch(displayId, component);
                 case "wifi_details" -> wifiDetails(value);
                 case "connectivity_states", "nfc_details", "hotspot_details", "nfc", "hotspot", "nfc_secure", "hotspot_config" -> connectivity().execute(operation, displayId, value, component);
                 case "wifi", "bluetooth", "data", "airplane", "dnd" -> switchSetting(operation, displayId, value);
@@ -165,6 +168,35 @@ public final class ShellService extends IShellService.Stub {
             portrait.open(display, request);
         } else if (portrait != null) portrait.close(request);
         return reply(true, open ? "已提交清晰竖屏启动" : "已关闭清晰竖屏区域", "");
+    }
+    /** Launch one installed, enabled app on the selected cover display as the Shizuku shell user. */
+    private String appLaunch(int display, String flattened) throws Exception {
+        activeSecondaryDisplay(display);
+        if (flattened == null || flattened.length() > 512) throw new IllegalArgumentException("Invalid app component");
+        ComponentName component = ComponentName.unflattenFromString(flattened);
+        if (component == null || component.getPackageName().equals(BuildConfig.APPLICATION_ID)
+                || component.getPackageName().equals("com.android.systemui")
+                || component.getPackageName().equals("com.sec.android.app.launcher")
+                || component.getPackageName().equals("android"))
+            throw new SecurityException("Protected or invalid app component");
+        ActivityInfo info = ownerContext.getPackageManager().getActivityInfo(component, 0);
+        if (!component.getPackageName().equals(info.packageName) || !info.enabled
+                || info.applicationInfo == null || !info.applicationInfo.enabled)
+            throw new SecurityException("App activity is disabled or unavailable");
+        int user = ownerUid / 100000;
+        Output result = run("am", "start", "-W", "--user", String.valueOf(user),
+                "--display", String.valueOf(display), "-n", component.flattenToString(),
+                "-f", "0x10000000");
+        activeSecondaryDisplay(display);
+        String activity = "";
+        for (String line : result.text.split("\\r?\\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("Activity: ")) { activity = trimmed.substring("Activity: ".length()); break; }
+        }
+        ComponentName started = ComponentName.unflattenFromString(activity);
+        boolean accepted = result.ok() && result.text.contains("Status: ok")
+                && started != null && started.equals(component);
+        return reply(accepted, accepted ? "系统已接受外屏应用启动请求" : "系统未确认在外屏启动目标应用", result.text);
     }
     private String appDisplay(int display, boolean write, String request) throws Exception {
         secondary(display);
