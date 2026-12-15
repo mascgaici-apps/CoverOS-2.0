@@ -87,7 +87,7 @@ final class LauncherWidgetGridChecks {
                 // CoverService's optional deferred-update policy: that policy is unrelated
                 // to RemoteViews inflation and can intentionally postpone a card refresh.
                 LauncherWidgetBridge.State renderState = new LauncherWidgetBridge.State();
-                LauncherWidgetViews.Recents noRecents = new LauncherWidgetBridge.Recents(
+                LauncherWidgetBridge.Recents noRecents = new LauncherWidgetBridge.Recents(
                         List.of(), false, false, false, false, "");
                 android.widget.RemoteViews rendered = new LauncherWidgetViews(
                         context, prefs, display.getDisplay(), boundId, renderState, noRecents,
