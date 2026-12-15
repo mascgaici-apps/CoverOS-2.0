@@ -71,6 +71,7 @@ final class LauncherWidgetGridChecks {
             require(manager.bindAppWidgetIdIfAllowed(widgetId, new ComponentName(context, LauncherWidgetProvider.class), options),
                     "native launcher widget binds on emulator");
             final AppWidgetHostView[] card = {null};
+            final android.widget.RemoteViews[] renderedCard = {null};
             final int boundId = widgetId;
             main(() -> {
                 host.startListening();
@@ -93,9 +94,14 @@ final class LauncherWidgetGridChecks {
                         context, prefs, display.getDisplay(), boundId, renderState, noRecents,
                         new HashSet<>(), new HashSet<>(), new HashMap<>()).render();
                 require(rendered != null, "production renderer returns a RemoteViews card");
-                manager.updateAppWidget(boundId, rendered);
-                card[0].updateAppWidget(rendered);
+                renderedCard[0] = rendered;
             });
+            // Let AppWidgetHost deliver its initial/provider update first. A late host
+            // callback can otherwise replace the manually rendered card with the
+            // provider preview layout, making the assertion race-dependent.
+            manager.updateAppWidget(boundId, renderedCard[0]);
+            test.waitForIdleSync();
+            main(() -> card[0].updateAppWidget(renderedCard[0]));
             long deadline = android.os.SystemClock.uptimeMillis() + 10000;
             ViewGroup[] grid = {null};
             while (grid[0] == null && android.os.SystemClock.uptimeMillis() < deadline) {
