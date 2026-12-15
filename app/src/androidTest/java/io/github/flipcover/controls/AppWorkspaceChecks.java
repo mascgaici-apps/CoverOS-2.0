@@ -132,7 +132,7 @@ final class AppWorkspaceChecks {
             require(grid.pageCount() >= 3, "sparse fixture provides at least three scroll regions");
             float swipeX = grid.getWidth() / 2f, swipeStart = grid.gridHeight() * .8f, swipeEnd = grid.gridHeight() * .1f;
             for (int i = 0; i < 2; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart); touch(MotionEvent.ACTION_MOVE, swipeX, swipeEnd); touch(MotionEvent.ACTION_UP, swipeX, swipeEnd); }
-            float thirdX = grid.getWidth() / (2f * grid.getNumColumns()), thirdY = y(fixtureCapacity * 2); // Hit the center of the fixture's actual first row, not row four.
+            int thirdSlot = grid.layoutSnapshot().slot(third); float thirdX = x(thirdSlot), thirdY = y(thirdSlot); // Use the reconciled slot; catalog reconciliation may move fixture entries.
             require(third.equals(grid.hit(thirdX, thirdY)), "hit testing tracks the third page after two continuous upward swipes; " + diagnostics());
             touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
             require(launches == 2, "application icons remain launchable after two continuous vertical swipes; " + diagnostics());
@@ -150,7 +150,7 @@ final class AppWorkspaceChecks {
                 touch(MotionEvent.ACTION_DOWN, swipeX, swipeEnd); touch(MotionEvent.ACTION_MOVE, swipeX, swipeStart); touch(MotionEvent.ACTION_UP, swipeX, swipeStart);
                 scrollTrace.append(" down").append(i + 1).append("={page=").append(grid.page()).append(",offset=").append(workspaceOffset()).append(",slot=").append(grid.slotAt(thirdX, thirdY)).append(",hit=").append(grid.hit(thirdX, thirdY)).append("}");
             }
-            require(third.equals(grid.hit(thirdX, thirdY)), "scrolling back from empty space restores the original application hit target; " + scrollTrace + " finalPage=" + grid.page() + " finalSlot=" + grid.slotAt(thirdX, thirdY) + " expected=" + fixtureSlots.get(third) + " offset=" + workspaceOffset() + " hit=" + grid.hit(thirdX, thirdY) + " y=" + thirdY + " height=" + grid.gridHeight());
+            require(third.equals(grid.hit(thirdX, thirdY)), "scrolling back from empty space restores the original application hit target; " + scrollTrace + " finalPage=" + grid.page() + " finalSlot=" + grid.slotAt(thirdX, thirdY) + " expected=" + grid.layoutSnapshot().slot(third) + " offset=" + workspaceOffset() + " hit=" + grid.hit(thirdX, thirdY) + " y=" + thirdY + " height=" + grid.gridHeight());
             touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
             require(launches == 3, "application remains launchable after scrolling through empty pages and returning");
             main(() -> grid.settlePage(0, false));
