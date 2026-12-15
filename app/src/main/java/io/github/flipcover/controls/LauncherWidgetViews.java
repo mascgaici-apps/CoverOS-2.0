@@ -94,8 +94,10 @@ final class LauncherWidgetViews {
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
-        // Samsung's native widget host supports a RemoteViews GridView collection.
-        // Keep five rows visible while the collection itself scrolls vertically.
+        // Use a bounded, fully materialized RemoteViews page instead of a remote
+        // GridView collection. Samsung's Subscreen host can omit or delay collection
+        // adapters; explicit child PendingIntents make every app tile independently
+        // clickable without a RemoteViewsService or AccessibilityService.
         int columns = AppLauncherStyle.GRID_COLUMNS, rows = 5;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
@@ -112,7 +114,9 @@ final class LauncherWidgetViews {
         if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
         else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
-        int capacity = columns * rows; state.pages = 1; state.page = 0;
+        int capacity = columns * rows;
+        state.pages = Math.max(1, (layout.ordered().size() + capacity - 1) / capacity);
+        state.page = Math.max(0, Math.min(state.page, state.pages - 1));
         RemoteViews view = base(context, hubLayout);
         // Samsung's cover host may retain the previous orientation's measured
         // MATCH_PARENT child bounds. Pin the content panel to the freshly sampled
@@ -187,45 +191,46 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_refresh_status, opened != null && !hubLayout ? View.GONE : recents.busy() || !recents.known() || !recents.error().isEmpty() ? View.VISIBLE : View.GONE);
         view.setBoolean(R.id.launcher_previous, "setEnabled", false); view.setBoolean(R.id.launcher_next, "setEnabled", false);
         view.setFloat(R.id.launcher_previous, "setAlpha", .5f); view.setFloat(R.id.launcher_next, "setAlpha", .5f);
-        // Do not leave a clickable, actionless FrameLayout above the collection:
-        // Samsung's Subscreen host can route taps to that parent instead of the
-        // GridView's collection PendingIntent, making every app icon look inert.
-        // It becomes a click target only while a folder is open, to return to apps.
+        // The static page avoids Samsung Subscreen's unreliable collection-adapter
+        // delivery. Each tile owns an immutable, display-targeted PendingIntent.
         view.setBoolean(R.id.launcher_grid_scroller, "setClickable", opened != null);
         view.setBoolean(R.id.launcher_grid_scroller, "setFocusable", false);
         view.setOnClickPendingIntent(R.id.launcher_grid_scroller, opened == null ? null : action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_refresh, action("refresh", "")); view.setBoolean(R.id.launcher_refresh, "setEnabled", !recents.busy());
-        view.setOnClickPendingIntent(R.id.launcher_previous, null); view.setOnClickPendingIntent(R.id.launcher_next, null);
-        view.removeAllViews(R.id.launcher_dock_row);
-        view.setContentDescription(R.id.launcher_grid, opened == null ? "应用列表，六列，向上或向下滑动查看更多" : "文件夹，六列，向上或向下滑动查看更多");
-        view.setOnClickPendingIntent(R.id.launcher_pager, opened == null ? null : action("back", ""));
+        view.setOnClickPendingIntent(R.id.launcher_previous, state.page > 0 ? action("previous", "") : null);
+        view.setOnClickPendingIntent(R.id.launcher_next, state.page + 1 < state.pages ? action("next", "") : null);
+        view.setBoolean(R.id.launcher_previous, "setEnabled", state.page > 0);
+        view.setBoolean(R.id.launcher_next, "setEnabled", state.page + 1 < state.pages);
+        view.setFloat(R.id.launcher_previous, "setAlpha", state.page > 0 ? 1f : .35f);
+        view.setFloat(R.id.launcher_next, "setAlpha", state.page + 1 < state.pages ? 1f : .35f);
+        view.removeAllViews(R.id.launcher_static_grid);
+        view.setContentDescription(R.id.launcher_static_grid, opened == null ? "应用列表，六列，" + state.pages + "页" : "文件夹，六列");
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
-        float cellHeight = Math.max(44f, gridHeight / 5f);
+        float cellHeight = Math.max(44f, gridHeight / rows);
         float cellWidth = width / columns;
-        view.setInt(R.id.launcher_grid, "setNumColumns", columns);
-        view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
-        view.setInt(R.id.launcher_grid, "setVerticalSpacing", 0);
-        view.setInt(R.id.launcher_grid, "setHorizontalSpacing", 0);
-        view.setViewPadding(R.id.launcher_grid, 0, 0, 0, 0);
-        view.setViewLayoutWidth(R.id.launcher_grid, width, TypedValue.COMPLEX_UNIT_DIP);
-        view.setViewLayoutHeight(R.id.launcher_grid, gridHeight, TypedValue.COMPLEX_UNIT_DIP);
-        RemoteViews.RemoteCollectionItems.Builder gridItems = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2);
-        for (String id : layout.ordered()) {
-            AppWorkspaceLayout.Folder folder = layout.folder(id);
-            RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
-            item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
-            item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
-            item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
-            gridItems.addItem(AppLauncherModel.itemId(id), item);
+        List<String> ordered = layout.ordered();
+        int first = state.page * capacity, last = Math.min(ordered.size(), first + capacity);
+        for (int offset = first; offset < last; offset += columns) {
+            RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.launcher_widget_row);
+            row.setViewLayoutWidth(R.id.launcher_widget_row, width, TypedValue.COMPLEX_UNIT_DIP);
+            row.setViewLayoutHeight(R.id.launcher_widget_row, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
+            for (int index = offset; index < Math.min(last, offset + columns); index++) {
+                String id = ordered.get(index);
+                AppWorkspaceLayout.Folder folder = layout.folder(id);
+                RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, false);
+                item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
+                item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
+                row.addView(R.id.launcher_widget_row, item);
+            }
+            view.addView(R.id.launcher_static_grid, row);
         }
-        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(intent("launch", null)));
-        view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
-        view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
-        view.setViewVisibility(R.id.launcher_pager, View.GONE);
-        view.setViewVisibility(R.id.launcher_previous, View.GONE);
-        view.setViewVisibility(R.id.launcher_page, View.GONE);
-        view.setViewVisibility(R.id.launcher_next, View.GONE);
+        view.setViewVisibility(R.id.launcher_static_grid, View.VISIBLE);
+        view.setViewVisibility(R.id.launcher_pager, state.pages > 1 ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(R.id.launcher_previous, state.pages > 1 ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(R.id.launcher_page, state.pages > 1 ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(R.id.launcher_next, state.pages > 1 ? View.VISIBLE : View.GONE);
+        view.setTextViewText(R.id.launcher_page, (state.page + 1) + " / " + state.pages);
         if (!hubLayout) { renderRail(view); renderDock(view, dockWidth, pins); }
         return view;
     }
