@@ -131,9 +131,18 @@ final class AppWorkspaceChecks {
             int start = grid.layoutSnapshot().slot(first); touch(MotionEvent.ACTION_DOWN, x(start), y(start)); touch(MotionEvent.ACTION_UP, x(start), y(start)); require(launches == 1, "tap launches once");
             require(grid.pageCount() >= 3, "sparse fixture provides at least three scroll regions");
             float swipeX = grid.getWidth() / 2f, swipeStart = grid.gridHeight() * .8f, swipeEnd = grid.gridHeight() * .1f;
-            for (int i = 0; i < 2; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart); touch(MotionEvent.ACTION_MOVE, swipeX, swipeEnd); touch(MotionEvent.ACTION_UP, swipeX, swipeEnd); }
+            // Each controlled swipe moves 70% of a page. Two such gestures cover only
+            // 1.4 pages, so use a shorter final 60% gesture to land exactly on page three
+            // instead of asserting a page-two hit while the pointer is still mid-scroll.
+            for (int i = 0; i < 3; i++) {
+                float end = i == 2 ? grid.gridHeight() * .2f : swipeEnd;
+                touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart);
+                touch(MotionEvent.ACTION_MOVE, swipeX, end);
+                touch(MotionEvent.ACTION_UP, swipeX, end);
+            }
             int thirdSlot = grid.layoutSnapshot().slot(third); float thirdX = x(thirdSlot), thirdY = y(thirdSlot); // Use the reconciled slot; catalog reconciliation may move fixture entries.
-            require(third.equals(grid.hit(thirdX, thirdY)), "hit testing tracks the third page after two continuous upward swipes; " + diagnostics());
+            require(grid.page() == 2 && Math.abs(workspaceOffset()) < 1f, "three controlled swipes settle on the third page; " + diagnostics());
+            require(third.equals(grid.hit(thirdX, thirdY)), "hit testing tracks the third page after continuous upward swipes; " + diagnostics());
             touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
             require(launches == 2, "application icons remain launchable after two continuous vertical swipes; " + diagnostics());
             // The workspace remains scrollable after the last occupied page. Empty slots must
