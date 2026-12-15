@@ -71,13 +71,15 @@ final class LauncherWidgetGridChecks {
             final AppWidgetHostView[] card = {null};
             final int boundId = widgetId;
             main(() -> {
-                card[0] = host.createView(activity, boundId, manager.getAppWidgetInfo(boundId));
+                host.startListening();
+                android.appwidget.AppWidgetProviderInfo provider = manager.getAppWidgetInfo(boundId);
+                require(provider != null, "bound launcher widget resolves its provider metadata");
+                card[0] = host.createView(activity, boundId, provider);
                 card[0].setPadding(0, 0, 0, 0);
                 FrameLayout root = new FrameLayout(activity);
                 root.addView(card[0], new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280)));
                 activity.setContentView(root);
                 activity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars());
-                host.startListening();
                 Bundle visible = new Bundle(); visible.putBoolean("visible", true);
                 bridge.optionsChanged(boundId, visible);
                 bridge.refresh();
@@ -88,7 +90,7 @@ final class LauncherWidgetGridChecks {
                 main(() -> grid[0] = card[0].findViewById(R.id.launcher_static_grid));
                 if (grid[0] == null) android.os.SystemClock.sleep(80);
             }
-            require(grid[0] != null, "native card inflates the materialized static grid, not a collection adapter");
+            require(grid[0] != null, "native card inflates the materialized static grid, not a collection adapter; renderFailure=" + bridge.lastRenderFailure() + "; selectedDisplay=" + (Displays.selected(context, prefs) == null ? "null" : Displays.selected(context, prefs).getDisplayId()) + "; widgetProvider=" + manager.getAppWidgetInfo(boundId));
             main(() -> {
                 ViewGroup rows = card[0].findViewById(R.id.launcher_static_grid);
                 int expectedRows = Math.min(5, (appIds.size() + 5) / 6);
