@@ -16,6 +16,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 /** Regression check for the materialized six-column Samsung cover-card page. */
@@ -80,9 +82,19 @@ final class LauncherWidgetGridChecks {
                 root.addView(card[0], new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280)));
                 activity.setContentView(root);
                 activity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars());
-                Bundle visible = new Bundle(); visible.putBoolean("visible", true);
-                bridge.optionsChanged(boundId, visible);
-                bridge.refresh();
+                // Exercise the exact production RemoteViews renderer, then deliver its
+                // result to the real AppWidgetHostView. Do not route this fixture through
+                // CoverService's optional deferred-update policy: that policy is unrelated
+                // to RemoteViews inflation and can intentionally postpone a card refresh.
+                LauncherWidgetBridge.State renderState = new LauncherWidgetBridge.State();
+                LauncherWidgetViews.Recents noRecents = new LauncherWidgetBridge.Recents(
+                        List.of(), false, false, false, false, "");
+                android.widget.RemoteViews rendered = new LauncherWidgetViews(
+                        context, prefs, display.getDisplay(), boundId, renderState, noRecents,
+                        new HashSet<>(), new HashSet<>(), new HashMap<>()).render();
+                require(rendered != null, "production renderer returns a RemoteViews card");
+                manager.updateAppWidget(boundId, rendered);
+                card[0].updateAppWidget(rendered);
             });
             long deadline = android.os.SystemClock.uptimeMillis() + 10000;
             ViewGroup[] grid = {null};
