@@ -460,11 +460,23 @@ final class LauncherWidgetChecks {
             require(!java.util.Arrays.stream(CoverApp.widgets(context).cards()).anyMatch(id -> id == ids[0]), "launcher does not consume a combination slot");
             // Keep the selected display session intact while the host exercises the populated
             // RemoteViews collection. Full display-loss/recovery is covered at the end of this run.
-            main(() -> { Bundle visible = new Bundle(); visible.putBoolean("visible", true); bridge.optionsChanged(ids[0], visible); bridge.refresh(); });
+            main(() -> {
+                Bundle visible = new Bundle(); visible.putBoolean("visible", true);
+                bridge.optionsChanged(ids[0], visible);
+                require(cache.snapshot().size() > 30, "catalog fixture contains more than thirty entries before RemoteViews rendering");
+                bridge.refresh();
+            });
             until(() -> {
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
                 return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 30;
-            }, "restored native card has delivered its populated app catalog before interaction");
+            }, "native collection delivery timed out: catalog=" + cache.snapshot().size()
+                    + ", ready=" + cache.ready()
+                    + ", renderFailure=" + bridge.lastRenderFailure()
+                    + ", grid=" + (card.findViewById(R.id.launcher_grid) == null ? "missing" : "present")
+                    + ", adapter=" + (card.findViewById(R.id.launcher_grid) instanceof android.widget.GridView g && g.getAdapter() != null
+                        ? g.getAdapter().getClass().getName() + "/" + g.getAdapter().getCount() : "null")
+                    + ", gridVisibility=" + (card.findViewById(R.id.launcher_grid) == null ? -1 : card.findViewById(R.id.launcher_grid).getVisibility())
+                    + ", hostAttached=" + card.isAttachedToWindow());
             Map<String, ?> before = prefs.data.getAll();
             require(CoverService.instance == null, "settings fallback is exercised with the accessibility service unavailable");
             require("hub".equals(LauncherWidgetBridge.standaloneSection("app_hub")) && "dock".equals(LauncherWidgetBridge.standaloneSection("configure")) && "apps".equals(LauncherWidgetBridge.standaloneSection("apps")) && LauncherWidgetBridge.standaloneSection("torch") == null, "standalone widget shortcuts map only supported settings destinations");
