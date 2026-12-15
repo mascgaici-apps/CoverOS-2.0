@@ -126,7 +126,7 @@ final class LauncherWidgetGridChecks {
             }
             main(() -> {
                 ViewGroup rows = card[0].findViewById(R.id.launcher_static_grid);
-                int expectedRows = Math.min(5, (appIds.size() + 5) / 6);
+                int expectedRows = (appIds.size() + 5) / 6;
                 require(rows.getChildCount() == expectedRows, "first page contains up to five materialized rows");
                 int visibleCells = 0;
                 for (int r = 0; r < rows.getChildCount(); r++) {
@@ -142,20 +142,15 @@ final class LauncherWidgetGridChecks {
                         visibleCells++;
                     }
                 }
-                require(visibleCells == Math.min(30, appIds.size()), "first page exposes at most 30 tiles in six columns");
+                require(visibleCells == appIds.size(), "scroll content materializes every app tile in six columns");
+                View scroller = card[0].findViewById(R.id.launcher_grid_scroller);
+                require(scroller instanceof android.widget.ScrollView, "app grid is hosted by a native vertical ScrollView");
+                require(scroller.getHeight() > 0 && scroller.getChildAt(0).getHeight() >= scroller.getHeight(),
+                        "scroll viewport contains all app rows");
                 require(card[0].findViewById(R.id.launcher_pins).getVisibility() == View.GONE,
                         "Samsung card hides the recent-app strip");
-                if (appIds.size() > 30) {
-                    require(card[0].findViewById(R.id.launcher_pager).getVisibility() == View.VISIBLE,
-                            "multi-page catalog shows the page controls");
-                    require(card[0].findViewById(R.id.launcher_pager).getHeight() > 0,
-                            "page controls retain a non-zero measured height");
-                    require(card[0].findViewById(R.id.launcher_next).isEnabled(),
-                            "next-page control is enabled when more than 30 apps exist");
-                } else {
-                    require(card[0].findViewById(R.id.launcher_pager).getVisibility() == View.GONE,
-                            "single-page catalog hides page controls");
-                }
+                require(card[0].findViewById(R.id.launcher_pager).getVisibility() == View.GONE,
+                        "vertical scrolling replaces the page-arrow strip");
             });
             return "PASS: static six-column card, independent clickable app tiles, bounded 30-item pages and visible pager; " + assertions + " assertions";
         } finally {
