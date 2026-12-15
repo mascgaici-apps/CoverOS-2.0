@@ -16,9 +16,9 @@
                 </LinearLayout>
                 <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
                     <FrameLayout android:id="@+id/launcher_scroll" android:layout_width="match_parent" android:layout_height="match_parent">
-                        <FrameLayout android:id="@+id/launcher_grid_scroller" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="false" android:focusable="false">
+                        <ScrollView android:id="@+id/launcher_grid_scroller" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:scrollbars="none" android:overScrollMode="never" android:nestedScrollingEnabled="false" android:clipToPadding="false" android:contentDescription="应用列表，六列，可上下滑动查看更多应用">
                             <LinearLayout android:id="@+id/launcher_static_grid" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false" />
-                        </FrameLayout>
+                        </ScrollView>
                     </FrameLayout>
                     <TextView android:id="@+id/launcher_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="13dp" android:textColor="#B3B9C3" />
                 </FrameLayout>
