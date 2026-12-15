@@ -195,7 +195,8 @@ final class LauncherWidgetViews {
         view.setFloat(R.id.launcher_previous, "setAlpha", .5f); view.setFloat(R.id.launcher_next, "setAlpha", .5f);
         // The static page avoids Samsung Subscreen's unreliable collection-adapter
         // delivery. Each tile owns an immutable, display-targeted PendingIntent.
-        view.setBoolean(R.id.launcher_grid_scroller, "setClickable", opened != null);
+        // RemoteViews does not permit setClickable(boolean) on FrameLayout.
+        // The optional folder-return tap is bound with setOnClickPendingIntent below.
         view.setBoolean(R.id.launcher_grid_scroller, "setFocusable", false);
         view.setOnClickPendingIntent(R.id.launcher_grid_scroller, opened == null ? null : action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
