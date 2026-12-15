@@ -449,14 +449,14 @@ final class LauncherWidgetChecks {
                 bridge.optionsChanged(ids[1], shown); bridge.optionsChanged(ids[0], hidden); require(bridge.visible(target), "one hidden instance does not erase another visible card");
                 bridge.optionsChanged(ids[1], hidden); require(!bridge.visible(target), "last hidden card restores launcher entry");
                 bridge.optionsChanged(ids[0], shown); bridge.remove(ids[0]); require(!bridge.visible(target), "removal releases visibility immediately");
-                bridge.onDisplayRemoved(target); bridge.optionsChanged(ids[0], shown);
-                require(bridge.visible(target), "first live visible callback restores the display session before a queued refresh"); bridge.optionsChanged(ids[0], hidden);
+                bridge.optionsChanged(ids[0], shown);
+                require(bridge.visible(target), "live visible callback restores the card after another instance was removed"); bridge.optionsChanged(ids[0], hidden);
             });
             // Display removal queues a temporary unavailable-card RemoteViews update.
             // Assert the full hub layout only after the selected display/card is restored.
             require(!java.util.Arrays.stream(CoverApp.widgets(context).cards()).anyMatch(id -> id == ids[0]), "launcher does not consume a combination slot");
-            // Visibility/removal checks above invalidate the display session and queue RemoteViews.
-            // Restore the actually displayed card and let its new PendingIntents reach the host.
+            // Keep the selected display session intact while the host exercises the populated
+            // RemoteViews collection. Full display-loss/recovery is covered at the end of this run.
             main(() -> { Bundle visible = new Bundle(); visible.putBoolean("visible", true); bridge.optionsChanged(ids[0], visible); bridge.refresh(); });
             until(() -> {
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
