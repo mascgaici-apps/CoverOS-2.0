@@ -92,6 +92,11 @@ final class AppLauncher {
                 }
                 completed.accept(true);
             }
+            catch (android.app.PendingIntent.CanceledException error) {
+                diagnostics.event(request, "handoff_pending_intent canceled=" + error.getClass().getSimpleName());
+                message.accept("外屏启动请求已失效，请重新点击应用");
+                completed.accept(false);
+            }
             catch (RuntimeException error) {
                 diagnostics.event(request, "start_activity exception=" + error.getClass().getSimpleName());
                 message.accept(error instanceof android.content.ActivityNotFoundException ? "应用已卸载或暂不可用" : error instanceof SecurityException ? "系统未允许在外屏打开此应用" : "暂时无法打开此应用"); completed.accept(false);
