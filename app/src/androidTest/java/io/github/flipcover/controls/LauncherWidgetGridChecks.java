@@ -143,8 +143,8 @@ final class LauncherWidgetGridChecks {
                     }
                 }
                 require(visibleCells == appIds.size(), "scroll content materializes every app tile in six columns");
-                View scroller = card[0].findViewById(R.id.launcher_grid_scroller);
-                require(scroller instanceof android.widget.ScrollView, "app grid is hosted by a native vertical ScrollView");
+                android.widget.ScrollView scroller = card[0].findViewById(R.id.launcher_grid_scroller);
+                require(scroller != null, "app grid is hosted by a native vertical ScrollView");
                 require(scroller.getHeight() > 0 && scroller.getChildAt(0).getHeight() >= scroller.getHeight(),
                         "scroll viewport contains all app rows");
                 require(card[0].findViewById(R.id.launcher_pins).getVisibility() == View.GONE,
