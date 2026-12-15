@@ -108,7 +108,22 @@ final class LauncherWidgetGridChecks {
                 main(() -> grid[0] = card[0].findViewById(R.id.launcher_static_grid));
                 if (grid[0] == null) android.os.SystemClock.sleep(80);
             }
-            require(grid[0] != null, "native card inflates the materialized static grid, not a collection adapter; renderFailure=" + bridge.lastRenderFailure() + "; selectedDisplay=" + (Displays.selected(context, prefs) == null ? "null" : Displays.selected(context, prefs).getDisplayId()) + "; widgetProvider=" + manager.getAppWidgetInfo(boundId));
+            if (grid[0] == null) {
+                View direct = renderedCard[0].apply(activity, null);
+                View directGrid = direct.findViewById(R.id.launcher_static_grid);
+                View hostCatalog = card[0].findViewById(R.id.launcher_catalog);
+                View hostBody = card[0].findViewById(R.id.launcher_body);
+                String childInfo = "hostChildren=" + card[0].getChildCount();
+                for (int i = 0; i < card[0].getChildCount(); i++) {
+                    View child = card[0].getChildAt(i);
+                    childInfo += ";child" + i + "=" + child.getClass().getSimpleName() + "#" + child.getId();
+                }
+                require(false, "native card static grid missing; directApplyGrid=" + (directGrid != null)
+                        + "; hostCatalog=" + (hostCatalog != null) + "; hostBody=" + (hostBody != null)
+                        + "; " + childInfo + "; renderFailure=" + bridge.lastRenderFailure()
+                        + "; selectedDisplay=" + (Displays.selected(context, prefs) == null ? "null" : Displays.selected(context, prefs).getDisplayId())
+                        + "; widgetProvider=" + manager.getAppWidgetInfo(boundId));
+            }
             main(() -> {
                 ViewGroup rows = card[0].findViewById(R.id.launcher_static_grid);
                 int expectedRows = Math.min(5, (appIds.size() + 5) / 6);
