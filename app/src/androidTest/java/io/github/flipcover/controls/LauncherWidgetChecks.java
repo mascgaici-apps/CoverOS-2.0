@@ -472,6 +472,12 @@ final class LauncherWidgetChecks {
             }, "native collection delivery timed out: catalog=" + cache.snapshot().size()
                     + ", ready=" + cache.ready()
                     + ", renderFailure=" + bridge.lastRenderFailure()
+                    + ", cardSize=" + card.getWidth() + "x" + card.getHeight()
+                    + ", providerLayout=" + (manager.getAppWidgetInfo(ids[0]) == null ? -1 : manager.getAppWidgetInfo(ids[0]).initialLayout)
+                    + ", background=" + (card.findViewById(R.id.launcher_background) != null)
+                    + ", panel=" + (card.findViewById(R.id.launcher_panel) != null)
+                    + ", catalogView=" + (card.findViewById(R.id.launcher_catalog) != null)
+                    + ", emptyText=" + (card.findViewById(R.id.launcher_empty) instanceof TextView empty ? empty.getText() : "missing")
                     + ", grid=" + (card.findViewById(R.id.launcher_grid) == null ? "missing" : "present")
                     + ", adapter=" + (card.findViewById(R.id.launcher_grid) instanceof android.widget.GridView g && g.getAdapter() != null
                         ? g.getAdapter().getClass().getName() + "/" + g.getAdapter().getCount() : "null")
