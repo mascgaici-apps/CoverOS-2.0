@@ -63,7 +63,35 @@ final class AppLauncher {
             // Ordinary explicit app starts use Android's lockscreen policy. Keyguard
             // visibility and display power are diagnostic observations, not extra vetoes.
             if (!current.launchable() || !active) { diagnostics.event(request, "cancelled reason=" + (!current.launchable() ? current.launchReason() : "owner_inactive")); completed.accept(false); return; }
-            try { context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle()); diagnostics.event(request, "start_activity returned visibility=unconfirmed"); completed.accept(true); }
+            try {
+                if (context instanceof android.app.Activity) {
+                    context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
+                    diagnostics.event(request, "start_activity returned visibility=unconfirmed");
+                } else {
+                    // AccessibilityService/Service contexts are not foreground Activities.
+                    // Hand the user tap to a display-scoped PendingIntent trampoline so the
+                    // final app launch originates from a resumed Activity, not a BAL-restricted
+                    // service. Both creator and sender explicitly opt in on Android 14+.
+                    Intent handoff = new Intent(context, AppLaunchActivity.class)
+                            .putExtra(AppLaunchActivity.EXTRA_COMPONENT, component.flattenToString())
+                            .putExtra(AppLaunchActivity.EXTRA_DISPLAY, target)
+                            .putExtra(AppLaunchActivity.EXTRA_REQUEST, request)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    ActivityOptions creator = ActivityOptions.makeBasic().setLaunchDisplayId(target);
+                    if (android.os.Build.VERSION.SDK_INT >= 34)
+                        creator.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                    android.app.PendingIntent pending = android.app.PendingIntent.getActivity(
+                            context, (int) (request & 0x7fffffff), handoff,
+                            android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE,
+                            creator.toBundle());
+                    ActivityOptions sender = ActivityOptions.makeBasic().setLaunchDisplayId(target);
+                    if (android.os.Build.VERSION.SDK_INT >= 34)
+                        sender.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                    pending.send(context, 0, null, null, null, null, sender.toBundle());
+                    diagnostics.event(request, "handoff_pending_intent sent target=" + target + " visibility=unconfirmed");
+                }
+                completed.accept(true);
+            }
             catch (RuntimeException error) {
                 diagnostics.event(request, "start_activity exception=" + error.getClass().getSimpleName());
                 message.accept(error instanceof android.content.ActivityNotFoundException ? "应用已卸载或暂不可用" : error instanceof SecurityException ? "系统未允许在外屏打开此应用" : "暂时无法打开此应用"); completed.accept(false);
