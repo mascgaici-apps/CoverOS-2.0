@@ -132,7 +132,7 @@ final class AppWorkspaceChecks {
             require(grid.pageCount() >= 3, "sparse fixture provides at least three scroll regions");
             float swipeX = grid.getWidth() / 2f, swipeStart = grid.gridHeight() * .8f, swipeEnd = grid.gridHeight() * .1f;
             for (int i = 0; i < 2; i++) { touch(MotionEvent.ACTION_DOWN, swipeX, swipeStart); touch(MotionEvent.ACTION_MOVE, swipeX, swipeEnd); touch(MotionEvent.ACTION_UP, swipeX, swipeEnd); }
-            float thirdX = grid.getWidth() / (2f * grid.getNumColumns()), thirdY = grid.gridHeight() * .7f;
+            float thirdX = grid.getWidth() / (2f * grid.getNumColumns()), thirdY = y(fixtureCapacity * 2); // Hit the center of the fixture's actual first row, not row four.
             require(third.equals(grid.hit(thirdX, thirdY)), "hit testing tracks the third page after two continuous upward swipes; " + diagnostics());
             touch(MotionEvent.ACTION_DOWN, thirdX, thirdY); touch(MotionEvent.ACTION_UP, thirdX, thirdY);
             require(launches == 2, "application icons remain launchable after two continuous vertical swipes; " + diagnostics());
