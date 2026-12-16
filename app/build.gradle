@@ -23,7 +23,7 @@ android {
         applicationId 'io.github.flipcover.controls'
         minSdk 30
         targetSdk 36
-        versionCode 121
+        versionCode 127
         versionName '0.18.62'
         testInstrumentationRunner 'io.github.flipcover.controls.UiSmokeInstrumentation'
     }
