@@ -47,6 +47,10 @@ final class LauncherWidgetViews {
         view.setTextViewText(R.id.launcher_empty, text); view.setViewVisibility(R.id.launcher_pager, View.GONE); view.setViewVisibility(R.id.launcher_edit, View.GONE); return view;
     }
     static RemoteViews geometryTransition(Context context, WidgetSafeArea.Frame frame) {
+        // The native cover launcher is supported from API 31. Keep the compatibility
+        // fallback safe on the declared API-30 minimum instead of invoking newer
+        // RemoteViews layout mutators on that platform.
+        if (Build.VERSION.SDK_INT < 31) return message(context, "原生启动器卡片需要 Android 12 或更新版本");
         RemoteViews view = base(context, true);
         // Keep the panel in the measure/layout pass while temporarily suppressing
         // drawing. GONE removes it from layout and can leave AppWidgetHostView with
