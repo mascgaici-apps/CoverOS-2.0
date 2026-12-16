@@ -104,8 +104,8 @@ final class AppLauncher {
             String portraitRatio = prefs.appPortraitRatio(name);
             ShizukuBridge bridge = CoverApp.bridge(context);
             if (!bridge.connected()) {
-                if (!portrait) ordinary.run();
-                else { message.accept("清晰竖屏需要连接 Shizuku"); completed.accept(false); }
+                if (portrait) message.accept("清晰竖屏不可用，将沿用当前方向打开");
+                ordinary.run();
                 return;
             }
             Check current = check(context, prefs, target);
@@ -124,12 +124,27 @@ final class AppLauncher {
                     diagnostics.event(request, "portrait=" + portrait + " accepted=" + result.ok + " active=" + active + " visibility=unconfirmed");
                     if (!active) {
                         if (portrait && result.ok) bridge.run("app_portrait_close", target, 0, body, ignored -> { });
-                        completed.accept(false); return;
+                        if (!result.ok && ownerReady.getAsBoolean()) {
+                            diagnostics.event(request, "portrait_policy_failed fallback=ordinary");
+                            message.accept("应用显示规则未应用，将沿用当前方向打开：" + result.message);
+                            ordinary.run();
+                        } else completed.accept(false);
+                        return;
                     }
-                    if (!result.ok) { message.accept(result.message); completed.accept(false); return; }
+                    if (!result.ok) {
+                        diagnostics.event(request, "portrait_policy_failed fallback=ordinary");
+                        message.accept("应用显示规则未应用，将沿用当前方向打开：" + result.message);
+                        ordinary.run();
+                        return;
+                    }
                     if (portrait) completed.accept(true); else ordinary.run();
                 });
-            } catch (Exception error) { busy = false; message.accept("清晰竖屏启动失败，请重新打开设置检查"); completed.accept(false); }
+            } catch (Exception error) {
+                busy = false;
+                diagnostics.event(request, "portrait_policy_exception fallback=ordinary type=" + error.getClass().getSimpleName());
+                message.accept("应用显示规则未应用，将沿用当前方向打开");
+                ordinary.run();
+            }
         };
         int rotation = prefs.appRotation(component.getPackageName());
         if (rotation < 0) { start.run(); return; }
