@@ -73,8 +73,11 @@ final class AppLauncher {
                     // directly for the selected cover display, avoiding the app-process BAL handoff.
                     ShizukuBridge bridge = CoverApp.bridge(context);
                     if (bridge.connected()) {
-                        bridge.run("app_launch", target, 0, component.flattenToString(),
-                                () -> ownerReady.getAsBoolean() && ready(context, prefs, target), result -> {
+                        // The UserService performs its own authoritative display/keyguard validation.
+                        // Do not gate this asynchronous shell launch on the floating owner's
+                        // lifecycle: the overlay may briefly lose ownership while the request
+                        // is queued, even though Display 1 remains valid.
+                        bridge.run("app_launch", target, 0, component.flattenToString(), result -> {
                                     diagnostics.event(request, "shell_app_launch accepted=" + result.ok
                                             + " message=" + result.message);
                                     if (result.ok) completed.accept(true);
