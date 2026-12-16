@@ -380,12 +380,16 @@ final class LauncherWidgetViews {
                 .putExtra("display", display.getDisplayId()).putExtra("operation", folder ? "folder" : "launch")
                 .putExtra("item", item);
     }
+    static Intent templateIntent(int widget, int display) {
+        // Leave data unset so the collection item's fill-in Intent can supply its
+        // unique launcher-item URI. A pre-existing template data URI blocks that
+        // fallback when Samsung's Subscreen host drops the fill-in extras.
+        return new Intent().setIdentifier("launcher-template-" + widget + "-" + display)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display);
+    }
     private Intent templateIntent() {
-        Uri data = new Uri.Builder().scheme("flipcover").authority("launcher-template")
-                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId())).build();
-        return new Intent().setData(data).setClass(context, LauncherWidgetActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display.getDisplayId());
+        return templateIntent(widget, display.getDisplayId()).setClass(context, LauncherWidgetActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
     private PendingIntent activityTemplate(Intent intent) {
         intent.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
