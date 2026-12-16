@@ -481,7 +481,9 @@ final class LauncherWidgetChecks {
                         "continuous-scroll card does not expose obsolete page arrows");
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
                 require(grid.getNumColumns() == 6 && grid.getAdapter() != null && grid.getAdapter().getCount() > 30,
-                        "native card exposes the complete six-column app catalog beyond the first five rows");
+                        "native card catalog dimensions: columns=" + grid.getNumColumns()
+                                + " adapterCount=" + (grid.getAdapter() == null ? -1 : grid.getAdapter().getCount())
+                                + " width=" + grid.getWidth() + " height=" + grid.getHeight());
                 require(grid.canScrollVertically(1), "native card app catalog scrolls vertically without paging");
                 require(grid.getHeight() > Ui.dp(activity, 185), "compacted chrome returns vertical space to the app grid");
                 fixedGrid(prefs);
