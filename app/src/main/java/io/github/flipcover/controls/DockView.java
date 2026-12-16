@@ -260,7 +260,7 @@ public final class DockView extends InputSurface {
                 if (clicked != null) { performClick(); clicked.performClick(); }
             }
             case MotionEvent.ACTION_CANCEL -> { touchActive = false; endTouch(); snap(true); }
-            case MotionEvent.ACTION_POINTER_DOWN -> { endTouch(); snap(true); }
+            case MotionEvent.ACTION_POINTER_DOWN -> { touchActive = false; endTouch(); snap(true); }
         }
         return true;
     }
