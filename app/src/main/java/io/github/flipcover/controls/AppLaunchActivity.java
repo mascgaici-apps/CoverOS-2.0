@@ -1,0 +1,79 @@
+package io.github.flipcover.controls;
+
+import android.app.Activity;
+import android.app.ActivityOptions;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Display;
+import android.widget.Toast;
+
+/**
+ * Foreground handoff for app launches initiated by the floating accessibility overlay.
+ * The overlay itself is a Service window; Android 14+ may silently deny direct BAL starts.
+ */
+public final class AppLaunchActivity extends Activity {
+    static final String EXTRA_COMPONENT = "app_handoff_component";
+    static final String EXTRA_DISPLAY = "app_handoff_display";
+    static final String EXTRA_REQUEST = "app_handoff_request";
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean dispatched;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        if (state != null) { finish(); return; }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        main.post(this::dispatch);
+    }
+
+    private void dispatch() {
+        if (dispatched || isFinishing() || isDestroyed()) return;
+        dispatched = true;
+        Intent entry = getIntent();
+        String flattened = entry.getStringExtra(EXTRA_COMPONENT);
+        int target = entry.getIntExtra(EXTRA_DISPLAY, -1);
+        long request = entry.getLongExtra(EXTRA_REQUEST, -1L);
+        AppLaunchDiagnostics diagnostics = CoverApp.launcher(this).diagnostics;
+        diagnostics.event(request, "handoff_activity resumed activityDisplay="
+                + (getDisplay() == null ? -1 : getDisplay().getDisplayId()) + " target=" + target);
+        ComponentName component = ComponentName.unflattenFromString(flattened == null ? "" : flattened);
+        Display selected = Displays.selected(getApplicationContext(), new Prefs(this));
+        String reason = component == null ? "invalid_component"
+                : target <= 0 || selected == null || selected.getDisplayId() != target ? "display_changed"
+                : getDisplay() == null || getDisplay().getDisplayId() != target ? "handoff_wrong_display" : "ready";
+        if (!"ready".equals(reason)) {
+            diagnostics.event(request, "handoff_rejected reason=" + reason);
+            Toast.makeText(this, AppLauncher.failureMessage(reason.equals("handoff_wrong_display") ? "display_changed" : reason),
+                    Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        try {
+            getPackageManager().getActivityInfo(component, 0);
+            Intent app = AppLauncher.applicationIntent(component);
+            startActivity(app, ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
+            diagnostics.event(request, "handoff_start_activity returned visibility=unconfirmed");
+        } catch (PackageManager.NameNotFoundException error) {
+            diagnostics.event(request, "handoff_component_missing");
+            Toast.makeText(this, "应用入口已失效，请刷新应用列表", Toast.LENGTH_LONG).show();
+        } catch (RuntimeException error) {
+            diagnostics.event(request, "handoff_start_activity exception=" + error.getClass().getSimpleName());
+            Toast.makeText(this, error instanceof SecurityException ? "系统未允许在外屏打开此应用"
+                    : error instanceof android.content.ActivityNotFoundException ? "应用入口已失效，请刷新应用列表"
+                    : "暂时无法打开此应用", Toast.LENGTH_LONG).show();
+        }
+        finish();
+    }
+
+    @Override public void finish() {
+        main.removeCallbacksAndMessages(null);
+        super.finish();
+    }
+}
