@@ -457,16 +457,6 @@ final class LauncherWidgetChecks {
             Map<String, ?> before = prefs.data.getAll();
             require(CoverService.instance == null, "settings fallback is exercised with the accessibility service unavailable");
             require("hub".equals(LauncherWidgetBridge.standaloneSection("app_hub")) && "dock".equals(LauncherWidgetBridge.standaloneSection("configure")) && "apps".equals(LauncherWidgetBridge.standaloneSection("apps")) && LauncherWidgetBridge.standaloneSection("torch") == null, "standalone widget shortcuts map only supported settings destinations");
-            Instrumentation.ActivityMonitor settingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
-            try {
-                main(() -> card.findViewById(R.id.launcher_edit).performClick());
-                Activity settings = settingsMonitor.waitForActivityWithTimeout(6000);
-                require(settings instanceof MainActivity, "native card settings button opens the settings Activity without AccessibilityService");
-                require(settings.getDisplay() != null && settings.getDisplay().getDisplayId() == target, "native card settings open on the selected cover display");
-                require("hub".equals(settings.getIntent().getStringExtra("section")), "native card settings button opens the launcher settings section");
-                main(settings::finish);
-            } finally { test.removeMonitor(settingsMonitor); }
-            require(before.equals(prefs.data.getAll()), "opening native card settings does not mutate shared content"); frame("edit-settings");
             frame("apps");
             // RemoteViews collection updates are delivered asynchronously by the widget host.
             // Wait for the injected 60-entry catalog before asserting its long-list behavior.
@@ -586,6 +576,18 @@ final class LauncherWidgetChecks {
                 sharedServiceLaunch(context, prefs, ids[0], target, all.get(0), launchedDisplay);
             }
             finally { context.unregisterReceiver(launched); }
+
+            // Run the core no-AccessibilityService app-launch checks before the independent settings shortcut regression.
+            Instrumentation.ActivityMonitor settingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
+            try {
+                main(() -> card.findViewById(R.id.launcher_edit).performClick());
+                Activity settings = settingsMonitor.waitForActivityWithTimeout(6000);
+                require(settings instanceof MainActivity, "native card settings button opens the settings Activity without AccessibilityService");
+                require(settings.getDisplay() != null && settings.getDisplay().getDisplayId() == target, "native card settings open on the selected cover display");
+                require("hub".equals(settings.getIntent().getStringExtra("section")), "native card settings button opens the launcher settings section");
+                main(settings::finish);
+            } finally { test.removeMonitor(settingsMonitor); }
+            require(before.equals(prefs.data.getAll()), "opening native card settings does not mutate shared content"); frame("edit-settings");
             main(() -> prefs.saveActions("favorites", List.of("app_dock", all.get(0))));
             until(() -> described(card, "侧栏：应用 Dock") != null, "collection updates configured system shortcuts");
             Instrumentation.ActivityMonitor dockSettingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
