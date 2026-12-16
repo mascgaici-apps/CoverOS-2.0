@@ -115,7 +115,7 @@ final class LauncherWidgetChecks {
             }, "folder fixture is present in the vertically scrollable catalog");
             main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(45));
             until(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹") != null, "vertical scrolling reveals the folder beyond the first five rows");
-            main(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹").performClick());
+            main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); View folderTile = described(grid, "同步改名，文件夹"); require(folderTile != null && clickGridItem(grid, folderTile), "folder collection item dispatches through GridView's item-click handler"); });
             until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "folder opens from a scrolled collection item");
             until(() -> card.findViewById(R.id.launcher_grid_scroller).isClickable(), "folder mode enables the scroller only as the blank-area return target");
             main(() -> {
@@ -146,6 +146,10 @@ final class LauncherWidgetChecks {
         }
         until(() -> test.getTargetContext().getSystemService(DisplayManager.class).getDisplay(target).getRotation() == rotation, "owned emulator display applies the requested rotation");
     }
+    private boolean clickGridItem(android.widget.GridView grid, View tile) {
+        int position = grid.getPositionForView(tile);
+        return position >= 0 && grid.performItemClick(tile, position, grid.getAdapter().getItemId(position));
+    }
     private void fixedGrid(Prefs prefs) {
         android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
         require(grid != null, "native cover app catalog uses a scrollable GridView collection");
@@ -154,10 +158,11 @@ final class LauncherWidgetChecks {
         require(scroller != null && !scroller.isClickable(), "normal app catalog leaves the empty parent scroller non-clickable so collection taps reach app tiles");
         require(grid.getAdapter() != null && grid.getAdapter().getCount() > 30, "native app collection includes entries beyond the five visible rows");
         require(grid.canScrollVertically(1), "native app catalog scrolls vertically beyond its initial five visible rows");
+        require(grid.getOnItemClickListener() != null, "native collection routes taps through GridView's host item-click handler");
         require(grid.getChildCount() > 0 && grid.getChildCount() <= 48, "GridView only inflates the visible window and a small row buffer");
         for (int index = 0; index < grid.getChildCount(); index++) {
             View cell = grid.getChildAt(index);
-            require(cell.isClickable(), "every native app or folder collection item has a click target");
+            require(cell.getContentDescription() != null, "every native collection item retains its identity for host click routing");
             View icon = cell.findViewById(R.id.launcher_icon);
             require(icon != null && icon.getWidth() == icon.getHeight(), "native application and preview images keep a square aspect ratio");
             View folderSurface = cell.findViewById(R.id.launcher_folder_surface);
@@ -216,8 +221,9 @@ final class LauncherWidgetChecks {
             main(() -> {
                 CoverService.instance = null; launchedDisplay.set(-1);
                 String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
-                View tile = described(card.findViewById(R.id.launcher_grid), label);
-                require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                View tile = described(grid, label);
+                require(tile != null && clickGridItem(grid, tile), "scrollable card tile dispatches through the collection handler with AccessibilityService absent");
             });
             until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
             require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
@@ -229,7 +235,7 @@ final class LauncherWidgetChecks {
                 launchedDisplay.set(-1); clickRail(card.findViewById(R.id.launcher_rail), 0);
                 until(() -> launchedDisplay.get() == target, "sidebar app Activity PendingIntent opens independently on the selected display");
                 launchedDisplay.set(-1);
-                main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "folder member dispatches its RemoteViews click"); });
+                main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); View member = described(grid, "修改后别名"); require(member != null && clickGridItem(grid, member), "folder member dispatches through the collection item-click handler"); });
                 until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
                 require(monitor.getHits() >= 2, "native app and folder clicks use the user-authorized Activity entry, regardless of service state");
     require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
@@ -405,6 +411,21 @@ final class LauncherWidgetChecks {
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, name + ".png"))) { image[0].compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out); } finally { image[0].recycle(); }
     }
     String run() throws Exception {
+        Intent itemRoute = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("73").appendPath("9").appendPath("launch")
+                .appendPath("app:com.example/com.example.MainActivity").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 73).putExtra("display", 9)
+                .putExtra("operation", "launch").putExtra("item", "app:com.example/com.example.MainActivity");
+        Intent templateRoute = LauncherWidgetViews.templateIntent(73, 9);
+        require(templateRoute.getData() == null, "collection template leaves data unset for item identity");
+        int filled = templateRoute.fillIn(itemRoute, 0);
+        require((filled & Intent.FILL_IN_DATA) != 0, "collection item identity URI is merged into PendingIntent template");
+        require("launcher-item".equals(templateRoute.getData().getAuthority())
+                        && LauncherWidgetActivity.resolvedWidget(templateRoute) == 73
+                        && LauncherWidgetActivity.resolvedDisplay(templateRoute) == 9
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(templateRoute))
+                        && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(templateRoute)),
+                "merged collection click retains widget, display, operation and exact app identity");
         require(android.os.Build.HARDWARE.equals("ranchu") || android.os.Build.HARDWARE.equals("goldfish"), "disposable emulator guard");
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
