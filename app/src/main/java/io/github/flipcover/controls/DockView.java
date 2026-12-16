@@ -160,6 +160,13 @@ public final class DockView extends InputSurface {
         }
     }
     String launcherEntryDiagnostics() { return "disabled=" + launcherDisabled; }
+    String touchDiagnostics() {
+        return "attached=" + isAttachedToWindow() + ", shown=" + isShown() + ", compact=" + compact
+            + ", touchActive=" + touchActive + ", mode=" + touchMode + ", pressed="
+            + (pressedButton == null ? "none" : String.valueOf(pressedButton.getContentDescription()))
+            + ", pressedState=" + (pressedButton != null && pressedButton.isPressed())
+            + ", page=" + page + ", launcherDisabled=" + launcherDisabled + ", bounds=" + placement.touch();
+    }
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         setSystemGestureExclusionRects(java.util.List.of(new android.graphics.Rect(0, 0, w, h)));
