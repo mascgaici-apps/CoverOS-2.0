@@ -405,6 +405,21 @@ final class LauncherWidgetChecks {
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, name + ".png"))) { image[0].compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out); } finally { image[0].recycle(); }
     }
     String run() throws Exception {
+        Intent itemRoute = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("73").appendPath("9").appendPath("launch")
+                .appendPath("app:com.example/com.example.MainActivity").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 73).putExtra("display", 9)
+                .putExtra("operation", "launch").putExtra("item", "app:com.example/com.example.MainActivity");
+        Intent templateRoute = LauncherWidgetViews.templateIntent(73, 9);
+        require(templateRoute.getData() == null, "collection template leaves data unset for item identity");
+        int filled = templateRoute.fillIn(itemRoute, 0);
+        require((filled & Intent.FILL_IN_DATA) != 0, "collection item identity URI is merged into PendingIntent template");
+        require("launcher-item".equals(templateRoute.getData().getAuthority())
+                        && LauncherWidgetActivity.resolvedWidget(templateRoute) == 73
+                        && LauncherWidgetActivity.resolvedDisplay(templateRoute) == 9
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(templateRoute))
+                        && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(templateRoute)),
+                "merged collection click retains widget, display, operation and exact app identity");
         require(android.os.Build.HARDWARE.equals("ranchu") || android.os.Build.HARDWARE.equals("goldfish"), "disposable emulator guard");
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
