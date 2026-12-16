@@ -50,6 +50,7 @@ public final class DockView extends InputSurface {
     private View pressedButton;
     private final Runnable hold;
     private boolean touchActive;
+    private String lastTouchTrace = "暂无触摸事件";
     private final Runnable autoReturn = this::returnToFirstPage;
     public DockView(Context context, Prefs prefs, DockGeometry.Placement placement, int initialPage, Listener listener) {
         this(context, prefs, placement, initialPage, listener, false);
@@ -165,7 +166,8 @@ public final class DockView extends InputSurface {
             + ", touchActive=" + touchActive + ", mode=" + touchMode + ", pressed="
             + (pressedButton == null ? "none" : String.valueOf(pressedButton.getContentDescription()))
             + ", pressedState=" + (pressedButton != null && pressedButton.isPressed())
-            + ", page=" + page + ", launcherDisabled=" + launcherDisabled + ", bounds=" + placement.touch();
+            + ", page=" + page + ", launcherDisabled=" + launcherDisabled + ", bounds=" + placement.touch()
+            + ", lastEvent=" + lastTouchTrace;
     }
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -242,9 +244,17 @@ public final class DockView extends InputSurface {
         return true;
     }
     @Override public boolean onTouchEvent(MotionEvent event) {
-        if (compact) return false;
+        if (compact) {
+            lastTouchTrace = "ignored(compact), action=" + MotionEvent.actionToString(event.getActionMasked())
+                + ", pointers=" + event.getPointerCount();
+            return false;
+        }
         switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN -> begin(event);
+            case MotionEvent.ACTION_DOWN -> {
+                begin(event);
+                lastTouchTrace = "DOWN(" + Math.round(event.getX()) + "," + Math.round(event.getY())
+                    + "), target=" + (pressedButton == null ? "none" : String.valueOf(pressedButton.getContentDescription()));
+            }
             case MotionEvent.ACTION_MOVE -> move(event);
             case MotionEvent.ACTION_UP -> {
                 touchActive = false;
@@ -256,11 +266,20 @@ public final class DockView extends InputSurface {
                         default -> { }
                     }
                 }
+                String result = clicked == null ? "no-click" : String.valueOf(clicked.getContentDescription());
+                lastTouchTrace = "UP(" + Math.round(event.getX()) + "," + Math.round(event.getY())
+                    + "), result=" + result + ", moved=" + touchMoved + ", pointers=" + event.getPointerCount();
                 endTouch(); snap(true);
                 if (clicked != null) { performClick(); clicked.performClick(); }
             }
-            case MotionEvent.ACTION_CANCEL -> { touchActive = false; endTouch(); snap(true); }
-            case MotionEvent.ACTION_POINTER_DOWN -> { touchActive = false; endTouch(); snap(true); }
+            case MotionEvent.ACTION_CANCEL -> {
+                lastTouchTrace = "CANCEL, pointers=" + event.getPointerCount();
+                touchActive = false; endTouch(); snap(true);
+            }
+            case MotionEvent.ACTION_POINTER_DOWN -> {
+                lastTouchTrace = "POINTER_DOWN, pointers=" + event.getPointerCount();
+                touchActive = false; endTouch(); snap(true);
+            }
         }
         return true;
     }
