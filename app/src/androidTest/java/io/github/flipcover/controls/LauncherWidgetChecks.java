@@ -154,7 +154,8 @@ final class LauncherWidgetChecks {
         require(grid.getChildCount() > 0 && grid.getChildCount() <= 48, "GridView only inflates the visible window and a small row buffer");
         for (int index = 0; index < grid.getChildCount(); index++) {
             View cell = grid.getChildAt(index);
-            require(cell.isClickable(), "every native app or folder collection item has a click target");
+            View clickTarget = cell.findViewById(R.id.launcher_cell);
+            require(clickTarget != null && clickTarget.isClickable(), "every native app or folder collection item has a click target");
             View icon = cell.findViewById(R.id.launcher_icon);
             require(icon != null && icon.getWidth() == icon.getHeight(), "native application and preview images keep a square aspect ratio");
             View folderSurface = cell.findViewById(R.id.launcher_folder_surface);
