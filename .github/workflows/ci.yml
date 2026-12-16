@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, fix/native-card-click-rotation-layout]
     tags: ['v*']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -157,7 +159,7 @@ jobs:
   android-emulator:
     name: Android emulator regression
     needs: [android]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
