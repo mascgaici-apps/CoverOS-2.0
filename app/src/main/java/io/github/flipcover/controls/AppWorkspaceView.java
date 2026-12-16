@@ -241,9 +241,16 @@ final class AppWorkspaceView extends ViewGroup {
     }
     int slotAt(float x, float y) {
         if (x < 0 || x >= getWidth() || y < 0 || y >= gridHeight()) return -1;
-        // Both taps and drag previews use the same translated content coordinate.
-        int contentRow = AppLauncherStyle.scrollRow(y, offset, gridHeight(), rows);
-        int column = AppLauncherStyle.cellIndex(x, getWidth(), columns);
+        // dispatchDraw translates the visible grid by the spring/scene force before drawing.
+        // Touch coordinates arrive in the untransformed View space, so invert that exact
+        // translation before resolving the cell; otherwise a visible icon can miss its hit slot.
+        float density = getResources().getDisplayMetrics().density;
+        float forceX = launcherForce == null ? 0 : launcherForce.x[LauncherForce.GRID] * density;
+        float forceY = launcherForce == null ? 0 : launcherForce.y[LauncherForce.GRID] * density;
+        float contentX = x - forceX, contentY = y - forceY;
+        if (contentX < 0 || contentX >= getWidth() || contentY < 0 || contentY >= gridHeight()) return -1;
+        int contentRow = AppLauncherStyle.scrollRow(contentY, offset, gridHeight(), rows);
+        int column = AppLauncherStyle.cellIndex(contentX, getWidth(), columns);
         int slot = page * capacity() + column + contentRow * columns;
         return slot < 0 || slot >= AppWorkspaceLayout.MAX_SLOTS ? -1 : slot;
     }
