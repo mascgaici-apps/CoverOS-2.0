@@ -1936,7 +1936,13 @@ public final class CoverService extends AccessibilityService implements DisplayM
     String windowDiagnostics() {
         String entry = panelEntry != null && panelEntry.isAttachedToWindow() && panelEntryPlacement != null
             ? (panelEntryPlacement.vertical() ? "上条通知／下条控制中心" : "左条通知／右条控制中心") + " · " + (panelEntryPlacement.measured() ? "系统缺口" : "校准估计，需本机确认") + " · " + panelEntryPlacement.touch() : "未挂载";
-        return "系统导航边缘：" + navigationInsetPixels + "px\n导航避让：" + prefs.avoidNavigation() + "，额外内移 " + prefs.navigationGap() + "dp\n" + "快捷栏窗口：" + (dock == null ? "未创建" : dock.isAttachedToWindow() ? "已挂载" : "已脱离，等待恢复") + "\n双白条入口：" + entry + "\n显示模式：" + (dock != null && dock.compact() ? "快捷按钮已隐藏" : "快捷按钮") + "\n外屏键盘：" + (keyboardVisible == null ? "未知" : keyboardVisible ? "已检测到" : "未检测到") + "\n最近亮屏／解锁事件：" + lastScreenEvent + "\n最近应用中心恢复检查：" + lastLauncherRecovery + "\n";
+        String dockInput = "未创建";
+        if (dock != null) {
+            String dockFlags = dock.getLayoutParams() instanceof WindowManager.LayoutParams layout ? "0x" + Integer.toHexString(layout.flags) : "未知";
+            String handleState = dockHandle == null ? "未挂载" : "attached=" + dockHandle.isAttachedToWindow() + ", alpha=" + dockHandle.getAlpha() + ", pressed=" + dockHandle.isPressed() + ", bounds=" + dockHandleBox;
+            dockInput = dock.touchDiagnostics() + ", windowFlags=" + dockFlags + ", handleMotion=" + (dockHandleMotion != null) + ", handle=" + handleState;
+        }
+        return "系统导航边缘：" + navigationInsetPixels + "px\n导航避让：" + prefs.avoidNavigation() + "，额外内移 " + prefs.navigationGap() + "dp\n" + "快捷栏窗口：" + (dock == null ? "未创建" : dock.isAttachedToWindow() ? "已挂载" : "已脱离，等待恢复") + "\n快捷栏触摸状态：" + dockInput + "\n双白条入口：" + entry + "\n显示模式：" + (dock != null && dock.compact() ? "快捷按钮已隐藏" : "快捷按钮") + "\n外屏键盘：" + (keyboardVisible == null ? "未知" : keyboardVisible ? "已检测到" : "未检测到") + "\n最近亮屏／解锁事件：" + lastScreenEvent + "\n最近应用中心恢复检查：" + lastLauncherRecovery + "\n";
     }
     /** One sample after the requested window layout, never a frame loop or background poll. */
     private void scheduleEntryGeometryCapture() {
