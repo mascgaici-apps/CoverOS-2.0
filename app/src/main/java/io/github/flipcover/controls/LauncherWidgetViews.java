@@ -113,9 +113,9 @@ final class LauncherWidgetViews {
         AppWorkspaceLayout.Folder opened = null;
         float gridHeight = height;
         List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), List.of(), aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
-        AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(
-                selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()),
-                columns, rows);
+        // Consume catalog entries directly; avoid a temporary ID list and stream
+        // pipeline on every full RemoteViews collection rebuild.
+        AppWorkspaceLayout layout = AppWorkspaceLayout.sequentialEntries(selected, columns, rows);
         int capacity = columns * rows;
         // Materialize the ordered collection once. The same sequence drives both
         // page accounting and RemoteCollectionItems, avoiding repeated key copies
