@@ -12,7 +12,27 @@ import java.util.function.Consumer;
 /** One explicit-app launch policy for the floating launcher and native card. */
 final class AppLauncher {
     private boolean busy;
+    private long handoffRequest = -1L;
+    private final android.os.Handler handoffHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     final AppLaunchDiagnostics diagnostics = new AppLaunchDiagnostics();
+
+    void finishHandoff(long request) {
+        if (handoffRequest != request) return;
+        handoffRequest = -1L;
+        busy = false;
+        diagnostics.event(request, "handoff_finished");
+    }
+
+    private void beginHandoff(long request) {
+        handoffRequest = request;
+        busy = true;
+        handoffHandler.postDelayed(() -> {
+            if (handoffRequest != request) return;
+            handoffRequest = -1L;
+            busy = false;
+            diagnostics.event(request, "handoff_timeout");
+        }, 5000L);
+    }
     record Check(int target, int selected, int state, boolean keyguard) {
         String launchReason() {
             if (target <= 0) return "invalid_target";
@@ -142,6 +162,9 @@ final class AppLauncher {
                                 context, (int) (request & 0x7fffffff), handoff,
                                 android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE,
                                 creator.toBundle());
+                        // Serialize the foreground trampoline too. If Android suppresses
+                        // the handoff entirely, the bounded timeout releases this lock.
+                        beginHandoff(request);
                         ActivityOptions sender = ActivityOptions.makeBasic().setLaunchDisplayId(target);
                         if (android.os.Build.VERSION.SDK_INT >= 34)
                             sender.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
@@ -156,6 +179,7 @@ final class AppLauncher {
                 completed.accept(true);
             }
             catch (android.app.PendingIntent.CanceledException error) {
+                finishHandoff(request);
                 diagnostics.event(request, "handoff_pending_intent canceled=" + error.getClass().getSimpleName());
                 message.accept("外屏启动请求已失效，请重新点击应用");
                 completed.accept(false);
