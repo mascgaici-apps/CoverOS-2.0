@@ -42,6 +42,25 @@ final class LauncherWidgetGridChecks {
         require("launch".equals(LauncherWidgetActivity.resolvedOperation(fillInRoute)), "collection click can recover operation from its unique data URI");
         require("app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(fillInRoute)),
                 "collection click can recover app component even when Samsung drops fill-in extras");
+        Intent malformedRoute = new Intent()
+                .setData(android.net.Uri.parse("flipcover://launcher-item/73/9/launch/app%3Acom.example%2Fcom.example.MainActivity?unexpected=1"))
+                .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 81)
+                .putExtra("display", 11)
+                .putExtra("operation", "launch")
+                .putExtra("item", "app:com.example/com.example.MainActivity");
+        require(LauncherWidgetActivity.resolvedWidget(malformedRoute) == 81
+                        && LauncherWidgetActivity.resolvedDisplay(malformedRoute) == 11,
+                "a collection URI with unexpected query data is rejected in favor of the explicit legacy extras");
+        require("launch".equals(LauncherWidgetActivity.resolvedOperation(malformedRoute))
+                        && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(malformedRoute)),
+                "malformed collection URI data cannot override the validated legacy route fields");
+        Intent malformedOnly = new Intent().setData(android.net.Uri.parse(
+                "flipcover://launcher-item/73/9/launch/app%3Acom.example%2Fcom.example.MainActivity#unexpected"));
+        require(LauncherWidgetActivity.resolvedWidget(malformedOnly) == -1
+                        && LauncherWidgetActivity.resolvedDisplay(malformedOnly) == -1
+                        && LauncherWidgetActivity.resolvedOperation(malformedOnly) == null
+                        && LauncherWidgetActivity.resolvedItem(malformedOnly) == null,
+                "a malformed collection URI without legacy extras cannot manufacture a launch route");
         Prefs prefs = new Prefs(context);
         Activity activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AppCatalogCache catalog = CoverApp.catalog(context);
