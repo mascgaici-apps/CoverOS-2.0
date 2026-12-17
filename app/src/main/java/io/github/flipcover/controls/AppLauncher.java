@@ -35,6 +35,16 @@ final class AppLauncher {
         return new Check(target, selected == null ? -1 : selected.getDisplayId(), selected == null ? Display.STATE_UNKNOWN : selected.getState(), context.getSystemService(KeyguardManager.class).isKeyguardLocked());
     }
     static boolean ready(Context context, Prefs prefs, int target) { return check(context, prefs, target).ready(); }
+    private static boolean validLaunchComponent(Context context, ComponentName component) {
+        try {
+            android.content.pm.ActivityInfo info = context.getPackageManager().getActivityInfo(component, 0);
+            return info.exported && info.enabled && info.applicationInfo != null
+                    && info.applicationInfo.enabled;
+        } catch (android.content.pm.PackageManager.NameNotFoundException
+                | RuntimeException error) {
+            return false;
+        }
+    }
     static String failureMessage(String reason) {
         return switch (reason) {
             case "invalid_component" -> "应用入口已失效，请刷新应用列表";
@@ -52,7 +62,8 @@ final class AppLauncher {
     void launch(Context context, Prefs prefs, String id, int target, long request, BooleanSupplier ownerReady, Consumer<String> message, Consumer<Boolean> completed) {
         ComponentName component = id != null && id.startsWith("app:") ? ActionCatalog.component(id) : null;
         Check initial = check(context, prefs, target); boolean owner = ownerReady.getAsBoolean();
-        String reason = component == null ? "invalid_component" : !initial.launchable() ? initial.launchReason() : !owner ? "owner_inactive" : "ready";
+        String reason = component == null || !validLaunchComponent(context, component)
+                ? "invalid_component" : !initial.launchable() ? initial.launchReason() : !owner ? "owner_inactive" : "ready";
         diagnostics.event(request, "preflight " + initial.details() + " deviceLocked=" + context.getSystemService(KeyguardManager.class).isDeviceLocked() + " owner=" + owner + " result=" + reason);
         if (!reason.equals("ready")) { if (!reason.equals("owner_inactive")) message.accept(failureMessage(reason)); completed.accept(false); return; }
         if (busy) { diagnostics.event(request, "rejected busy"); message.accept("正在打开应用，请稍候"); completed.accept(false); return; }
