@@ -16,6 +16,8 @@ final class AppLauncherModel {
     static String sortLabel(String order) { return switch (order) { case "manual" -> "手动 ▾"; case "reverse" -> "名称 ↓"; case "installed_newest" -> "安装时间 ↓"; case "installed_oldest" -> "安装时间 ↑"; case "used_most" -> "使用次数 ↓"; case "used_least" -> "使用次数 ↑"; case "last_used" -> "最近启动 ▾"; case "recent" -> "系统最近 ▾"; default -> "名称 ↑"; }; }
     static String catalogStatus(int count, boolean ready, boolean failed) { return count == 0 && !ready ? failed ? "应用目录暂不可用" : "正在读取应用…" : count == 0 ? "未找到应用" : "全部应用 · " + count; }
     static String recentStatus(int pins, int recent) { return "常用 " + pins + " · 最近任务 " + recent; }
+    static boolean requiresRecentTasks(String order) { return order.equals("recent"); }
+    static boolean requiresUsage(String order) { return order.equals("used_most") || order.equals("used_least") || order.equals("last_used"); }
     static long itemId(String id) { long hash = 0xcbf29ce484222325L; for (int i = 0; i < id.length(); i++) { hash ^= id.charAt(i); hash *= 0x100000001b3L; } return hash; }
     static List<AppCatalogCache.Entry> select(List<AppCatalogCache.Entry> catalog, List<String> pins, JSONObject aliases, String query, String order, List<RecentTasks.Task> tasks, AppSearchIndex index) { return select(catalog, pins, aliases, query, order, tasks, index, Map.of()); }
     static List<AppCatalogCache.Entry> select(List<AppCatalogCache.Entry> catalog, List<String> pins, JSONObject aliases, String query, String order, List<RecentTasks.Task> tasks, AppSearchIndex index, Map<String, Usage> usage) {
