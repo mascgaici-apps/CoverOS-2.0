@@ -19,6 +19,9 @@ final class AppLauncherModel {
     static long itemId(String id) { long hash = 0xcbf29ce484222325L; for (int i = 0; i < id.length(); i++) { hash ^= id.charAt(i); hash *= 0x100000001b3L; } return hash; }
     static List<AppCatalogCache.Entry> select(List<AppCatalogCache.Entry> catalog, List<String> pins, JSONObject aliases, String query, String order, List<RecentTasks.Task> tasks, AppSearchIndex index) { return select(catalog, pins, aliases, query, order, tasks, index, Map.of()); }
     static List<AppCatalogCache.Entry> select(List<AppCatalogCache.Entry> catalog, List<String> pins, JSONObject aliases, String query, String order, List<RecentTasks.Task> tasks, AppSearchIndex index, Map<String, Usage> usage) {
+        // The normal hub view shows the complete catalog in its existing name order.
+        // Its snapshot is already immutable, so avoid allocating and copying an identical list.
+        if (query.isEmpty() && pins.isEmpty() && (order.equals("manual") || order.equals("name"))) return List.copyOf(catalog);
         List<AppCatalogCache.Entry> result = new ArrayList<>();
         for (AppCatalogCache.Entry app : catalog) if ((!query.isEmpty() || !pins.contains(app.id())) && index.matches(app, aliases == null ? "" : aliases.optString(app.id(), ""), query)) result.add(app);
         if (order.equals("reverse")) Collections.reverse(result);
