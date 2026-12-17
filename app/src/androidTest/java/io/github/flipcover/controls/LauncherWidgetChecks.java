@@ -719,19 +719,18 @@ final class LauncherWidgetChecks {
             main(() -> bridge.recent(List.of(), false, false));
             require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "empty recent snapshots leave the app-first native card unchanged");
             String sharedFolderId = prefs.workspace().parent(all.get(0));
-            int sharedFolderPosition = prefs.workspace().ordered().indexOf(sharedFolderId);
-            require(sharedFolderPosition >= 0, "shared folder remains in the ordered workspace");
-            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(sharedFolderPosition));
-            until(() -> described(card.findViewById(R.id.launcher_grid), "共享文件夹，文件夹") != null,
-                    "vertical scrolling reveals the shared folder beyond the initial viewport");
-            require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
-                    "folder navigation uses continuous scroll position rather than a page index");
-            main(() -> described(card, "共享文件夹，文件夹").performClick());
-            until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "folder opens inside the card with shared alias");
-            main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
-            require(text(second, "共享文件夹") != null && text(second.findViewById(R.id.launcher_grid), "共享别名") == null, "separate card instances keep independent navigation");
+            require(sharedFolderId != null && prefs.workspace().folder(sharedFolderId) != null,
+                    "shared workspace folders remain configured for the floating launcher");
+            android.widget.GridView nativeApps = card.findViewById(R.id.launcher_grid);
+            require(nativeApps.getAdapter().getCount() == cache.snapshot().size(),
+                    "native cover card lists every installed app directly, including apps assigned to folders");
+            require(described(nativeApps, "共享文件夹，文件夹") == null,
+                    "native cover card intentionally remains a flat app-only list without folder tiles");
             main(() -> prefs.workspaceAlias(all.get(0), "修改后别名"));
-            until(() -> text(card, "修改后别名") != null, "shared alias edit updates open card folder");
+            until(() -> text(card.findViewById(R.id.launcher_grid), "修改后别名") != null,
+                    "flat native app card continues to honor per-app aliases");
+            require(text(second.findViewById(R.id.launcher_grid), "共享别名") == null,
+                    "separate native card instances do not expose folder members or folder navigation");
             main(() -> {
                 AppHubView floating = new AppHubView(activity, prefs, new AppHubView.Listener() { public void action(String id) { } public void editFavorites() { } public void editPinned() { } public void expand(boolean expanded) { } public void close() { } });
                 require(floating.label(all.get(0)).equals("修改后别名"), "floating renderer reads the same alias");
