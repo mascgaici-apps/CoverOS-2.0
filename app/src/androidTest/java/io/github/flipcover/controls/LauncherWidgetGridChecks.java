@@ -95,6 +95,18 @@ final class LauncherWidgetGridChecks {
             }
         }
         require(verifiedCachedIconResource, "installed launcher entries expose reusable package icon resource metadata");
+        boolean verifiedLaunchComponent = false;
+        for (AppCatalogCache.Entry entry : entries) {
+            android.content.ComponentName component = ActionCatalog.component(entry.id());
+            require(component != null && AppLauncher.validLaunchComponent(context, component),
+                    "every catalog entry still resolves to an enabled exported launcher activity");
+            verifiedLaunchComponent = true;
+        }
+        require(verifiedLaunchComponent, "installed app catalog contains components accepted by the launch preflight");
+        android.content.ComponentName removedComponent = new android.content.ComponentName(
+                context.getPackageName(), context.getPackageName() + ".RemovedLauncherFixture");
+        require(!AppLauncher.validLaunchComponent(context, removedComponent),
+                "a removed or stale component is rejected before an app launch is dispatched");
         List<String> appIds = new ArrayList<>();
         for (AppCatalogCache.Entry entry : entries) {
             if (appIds.size() == AppWorkspaceLayout.MAX_APPS) break;
