@@ -65,7 +65,7 @@ final class AppLaunchChecks {
             require(Displays.selected(host, prefs) != null && Displays.selected(host, prefs).getDisplayId() == target, "Activity and non-Activity contexts select the same physical cover");
             prefs.data.edit().putInt("display", target).commit();
             AppLauncher launcher = new AppLauncher();
-            handoffLock(launcher);
+            test.runOnMainSync(() -> handoffLock(launcher));
             test.runOnMainSync(() -> launcher.launch(context, prefs, "app:" + component.flattenToString(), target, () -> true, message -> { throw new AssertionError(message); }, accepted -> require(accepted, "launch accepted")));
             Intent root = result(received); require(root.getIntExtra("display", -1) == target && !root.getBooleanExtra("detail", false), "cold launch reaches the secondary root");
             int task = root.getIntExtra("task", -1); String instance = root.getStringExtra("instance");
