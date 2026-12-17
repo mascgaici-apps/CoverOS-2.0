@@ -165,7 +165,11 @@ final class AppCatalogCache {
                 int width = Math.max(1, drawable.getIntrinsicWidth()), height = Math.max(1, drawable.getIntrinsicHeight()); float scale = Math.min((float) ICON_SIZE / width, (float) ICON_SIZE / height);
                 int fittedWidth = Math.max(1, Math.round(width * scale)), fittedHeight = Math.max(1, Math.round(height * scale)); int left = (ICON_SIZE - fittedWidth) / 2, top = (ICON_SIZE - fittedHeight) / 2;
                 drawable.setBounds(left, top, left + fittedWidth, top + fittedHeight); drawable.draw(new Canvas(bitmap)); decodes++;
-            } catch (RuntimeException ignored) { }
+            } catch (RuntimeException ignored) {
+                // Never publish a partially rendered bitmap as a valid app icon.
+                if (bitmap != null) { bitmap.recycle(); bitmap = null; }
+                name = null;
+            }
             synchronized (stateLock) {
                 pendingIcons.remove(pendingKey);
                 if (requested == iconGeneration) {
