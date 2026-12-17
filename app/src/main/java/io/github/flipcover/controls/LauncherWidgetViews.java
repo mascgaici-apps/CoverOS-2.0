@@ -96,10 +96,10 @@ final class LauncherWidgetViews {
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
-        // Materialize every app row inside the native ScrollView. Samsung's Subscreen
-        // host can omit or delay collection adapters; explicit child PendingIntents
-        // keep every tile independently clickable without a RemoteViewsService or
-        // AccessibilityService, while ScrollView provides native vertical scrolling.
+        // Keep the app catalog in the native GridView collection. Its rows are
+        // supplied as RemoteCollectionItems, so Android can virtualize the visible
+        // window while preserving the six-column vertical-scroll layout. Each row
+        // receives its own fill-in route and shares the collection's Activity template.
         int columns = AppLauncherStyle.GRID_COLUMNS, rows = 5;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
@@ -210,8 +210,9 @@ final class LauncherWidgetViews {
             RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
             item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
-            // Samsung's cover host may drop collection fill-in extras. Give every
-            // cell a unique data URI as a second identity channel.
+            // Put the row identity in the fill-in Intent's data URI as well as
+            // its legacy extras. The URI is the preferred route when present; these
+            // fields still travel together as one collection fill-in Intent.
             item.setOnClickFillInIntent(R.id.launcher_cell, itemIntent(id, folder != null));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
