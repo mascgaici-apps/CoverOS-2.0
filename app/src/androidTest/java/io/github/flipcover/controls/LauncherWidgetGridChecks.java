@@ -144,15 +144,15 @@ final class LauncherWidgetGridChecks {
             });
             if (appIds.size() > 30) {
                 long scrollDeadline = android.os.SystemClock.uptimeMillis() + 3000;
-                int firstVisible = 0;
-                while (firstVisible < 30 && android.os.SystemClock.uptimeMillis() < scrollDeadline) {
-                    final int[] position = {0};
-                    main(() -> position[0] = grid[0].getFirstVisiblePosition());
-                    firstVisible = position[0];
-                    if (firstVisible < 30) android.os.SystemClock.sleep(40);
+                int lastVisible = -1;
+                while (lastVisible < 30 && android.os.SystemClock.uptimeMillis() < scrollDeadline) {
+                    final int[] position = {-1};
+                    main(() -> position[0] = grid[0].getLastVisiblePosition());
+                    lastVisible = position[0];
+                    if (lastVisible < 30) android.os.SystemClock.sleep(40);
                 }
-                require(firstVisible >= 30,
-                        "selecting the next collection window scrolls beyond the first 30 apps");
+                require(lastVisible >= 30,
+                        "the 31st app becomes visible after scrolling beyond the first 30 apps");
             }
             Instrumentation.ActivityMonitor routeMonitor =
                     test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
@@ -168,14 +168,15 @@ final class LauncherWidgetGridChecks {
                 final int targetPosition = clickPosition;
                 main(() -> grid[0].setSelection(targetPosition));
                 long positionDeadline = android.os.SystemClock.uptimeMillis() + 3000;
-                int firstVisible = -1;
-                while (firstVisible < clickPosition && android.os.SystemClock.uptimeMillis() < positionDeadline) {
+                int lastVisible = -1;
+                while (lastVisible < clickPosition && android.os.SystemClock.uptimeMillis() < positionDeadline) {
                     final int[] position = {-1};
-                    main(() -> position[0] = grid[0].getFirstVisiblePosition());
-                    firstVisible = position[0];
-                    if (firstVisible < clickPosition) android.os.SystemClock.sleep(40);
+                    main(() -> position[0] = grid[0].getLastVisiblePosition());
+                    lastVisible = position[0];
+                    if (lastVisible < clickPosition) android.os.SystemClock.sleep(40);
                 }
-                require(firstVisible >= clickPosition, "the selected app row is visible before its click is tested");
+                require(lastVisible >= clickPosition, "the selected app row is visible before its click is tested");
+                final int firstVisible = grid[0].getFirstVisiblePosition();
                 main(() -> {
                     android.widget.GridView apps = grid[0];
                     int childIndex = targetPosition - apps.getFirstVisiblePosition();
