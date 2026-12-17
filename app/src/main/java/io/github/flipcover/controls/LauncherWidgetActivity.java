@@ -68,8 +68,22 @@ public final class LauncherWidgetActivity extends Activity {
         Intent entry = getIntent();
         target = resolvedDisplay(entry); widget = resolvedWidget(entry); item = resolvedItem(entry); operation = resolvedOperation(entry);
         diagnostics = CoverApp.launcher(this).diagnostics; request = diagnostics.begin("native_card");
-        event("create restored=" + (saved != null) + " operation=" + operation + " itemPresent=" + (item != null)
-                + " dataRoute=" + ("launcher-item".equals(entry.getData() == null ? "" : entry.getData().getAuthority())));
+        Uri incomingRoute = entry.getData();
+        boolean validItemRoute = itemRoute(entry) != null;
+        boolean widgetExtra = entry.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID);
+        boolean displayExtra = entry.hasExtra("display");
+        boolean operationExtra = entry.hasExtra("operation");
+        boolean itemExtra = entry.hasExtra("item");
+        String routeSource = validItemRoute ? "uri" : incomingRoute == null ? "extras" : "extras_fallback";
+        String itemKind = item == null ? "none" : item.startsWith("app:") ? "app" : "other";
+        event("create restored=" + (saved != null) + " route=" + routeSource
+                + " uriPresent=" + (incomingRoute != null)
+                + " uriSchemeOk=" + (incomingRoute != null && "flipcover".equals(incomingRoute.getScheme()))
+                + " uriAuthorityOk=" + (incomingRoute != null && "launcher-item".equals(incomingRoute.getAuthority()))
+                + " uriPathCount=" + (incomingRoute == null ? 0 : incomingRoute.getPathSegments().size())
+                + " extras=" + widgetExtra + displayExtra + operationExtra + itemExtra
+                + " widget=" + widget + " target=" + target + " operation=" + operation
+                + " itemKind=" + itemKind + " itemLength=" + (item == null ? 0 : item.length()));
         application = "launch".equals(operation) || item != null && item.startsWith("app:") && "side".equals(operation);
         if (saved != null) { reject("restored_entry"); return; }
         if (!CoverApp.launcherWidgets(this).owns(widget)) { reject("widget_removed"); return; }
