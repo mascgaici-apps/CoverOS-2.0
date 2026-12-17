@@ -60,6 +60,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final AppCatalogCache.Listener apps = new AppCatalogCache.Listener() {
         public void catalogChanged() { requestedIcons.clear(); visibleIcons.clear(); schedule(); }
         public void iconsChanged(Set<String> ids) {
+            for (String id : ids) if (!catalog.hasCachedIcon(id)) requestedIcons.remove(id);
             if (!java.util.Collections.disjoint(ids, shownIcons) || !requestedIcons.containsAll(shownIcons)) scheduleIconRefresh();
         }
     };
