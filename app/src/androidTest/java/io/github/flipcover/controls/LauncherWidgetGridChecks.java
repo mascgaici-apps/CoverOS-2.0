@@ -151,30 +151,35 @@ final class LauncherWidgetGridChecks {
                     test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
             Activity routed = null;
             try {
-                final String expectedItem = AppLauncherModel.select(
+                List<AppCatalogCache.Entry> expectedOrder = AppLauncherModel.select(
                         catalog.snapshot(), List.of(), prefs.workspaceAliases(), "",
-                        prefs.hubSort(), List.of(), new AppSearchIndex(), prefs.hubUsage()).get(0).id();
-                final String expectedLabel = AppLauncherModel.label(
+                        prefs.hubSort(), List.of(), new AppSearchIndex(), prefs.hubUsage());
+                int clickPosition = appIds.size() > 30 ? 30 : 0;
+                String expectedItem = expectedOrder.get(clickPosition).id();
+                String expectedLabel = AppLauncherModel.label(
                         expectedItem, prefs.workspaceAliases(), catalog);
-                main(() -> grid[0].setSelection(0));
-                long topDeadline = android.os.SystemClock.uptimeMillis() + 3000;
+                final int targetPosition = clickPosition;
+                main(() -> grid[0].setSelection(targetPosition));
+                long positionDeadline = android.os.SystemClock.uptimeMillis() + 3000;
                 int firstVisible = -1;
-                while (firstVisible != 0 && android.os.SystemClock.uptimeMillis() < topDeadline) {
+                while (firstVisible < clickPosition && android.os.SystemClock.uptimeMillis() < positionDeadline) {
                     final int[] position = {-1};
                     main(() -> position[0] = grid[0].getFirstVisiblePosition());
                     firstVisible = position[0];
-                    if (firstVisible != 0) android.os.SystemClock.sleep(40);
+                    if (firstVisible < clickPosition) android.os.SystemClock.sleep(40);
                 }
-                require(firstVisible == 0, "the collection returns to its first app before launch routing is checked");
+                require(firstVisible >= clickPosition, "the selected app row is visible before its click is tested");
                 main(() -> {
                     android.widget.GridView apps = grid[0];
-                    View first = apps.getChildAt(0);
-                    require(first != null && first.isClickable(),
-                            "the first visible app has a real collection click target");
-                    CharSequence description = first.getContentDescription();
+                    int childIndex = targetPosition - apps.getFirstVisiblePosition();
+                    View tile = childIndex >= 0 && childIndex < apps.getChildCount()
+                            ? apps.getChildAt(childIndex) : null;
+                    require(tile != null && tile.isClickable(),
+                            "the selected visible app has a real collection click target");
+                    CharSequence description = tile.getContentDescription();
                     require(description != null && description.toString().startsWith(expectedLabel),
-                            "the first visible tile represents the expected first app, not a stale scroll position");
-                    require(first.performClick(), "tapping the first visible app tile dispatches its fill-in route");
+                            "the selected tile represents the expected app, including apps after the first 30");
+                    require(tile.performClick(), "tapping the selected app tile dispatches its fill-in route");
                 });
                 long routeDeadline = android.os.SystemClock.uptimeMillis() + 8000;
                 while (routeMonitor.getHits() == 0
