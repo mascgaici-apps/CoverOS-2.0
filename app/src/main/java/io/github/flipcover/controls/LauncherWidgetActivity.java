@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.content.Intent;
 import android.net.Uri;
 import android.widget.Toast;
+import java.util.List;
 
 /** User-click PendingIntent entry, with the same launch policy as the overlay. */
 public final class LauncherWidgetActivity extends Activity {
