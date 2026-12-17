@@ -132,7 +132,18 @@ public final class LauncherWidgetActivity extends Activity {
             // accessibility singleton here: a stale non-null service is just as unsafe
             // as a missing service for this path.
             diagnostics.event(request, "dispatch via=standalone transport=activity");
-            android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
+            android.view.Display selected = Displays.selected(getApplicationContext(), prefs);
+            if (selected == null || selected.getDisplayId() != target
+                    || selected.getState() != android.view.Display.STATE_ON) {
+                diagnostics.event(request, "rejected reason=stale_target selected="
+                        + (selected == null ? -1 : selected.getDisplayId())
+                        + " selectedState=" + (selected == null ? android.view.Display.STATE_UNKNOWN : selected.getState()));
+                reject(selected == null || selected.getState() != android.view.Display.STATE_ON
+                        ? "display_not_on" : "display_changed");
+                return;
+            }
+            // Keep the display identity encoded in the card's route. Never silently
+            // retarget a stale card click to a newly selected display.
             requestAppLaunchConsent(prefs, () ->
                     CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast,
                             accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); }));
