@@ -36,6 +36,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final Set<Integer> visibleCards = new HashSet<>();
     private long inputEpoch;
     private long launchGeneration;
+    private long cardLaunchSequence;
     long inputEpoch() { return inputEpoch; }
     String inputFolder(int id) { State state = states.get(id); return state == null || state.folder == null ? "desktop" : state.folder; }
     private android.widget.RemoteViews inputViews;
@@ -73,7 +74,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         public void onReceive(Context c, Intent intent) { if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) { stop(); reset(); } else schedule(); }
     };
     LauncherWidgetBridge(Context context) { this.context = context.getApplicationContext(); prefs = new Prefs(context); catalog = CoverApp.catalog(context); manager = AppWidgetManager.getInstance(context); }
-    private State state(int id) { return states.computeIfAbsent(id, ignored -> { State value = new State(); value.page = value.pendingPage = prefs.launcherPage(); return value; }); }
+    private State state(int id) { return states.computeIfAbsent(id, ignored -> { State value = new State(); value.launchGeneration = ++cardLaunchSequence; value.page = value.pendingPage = prefs.launcherPage(); return value; }); }
     int[] cards() { return manager.getAppWidgetIds(new ComponentName(context, LauncherWidgetProvider.class)); }
     boolean owns(int id) { for (int card : cards()) if (card == id) return true; return false; }
     void schedule() {
@@ -105,7 +106,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         // visibility from the host package, a card click, or cached options on restart.
         if (options.containsKey("visible")) {
             boolean visible = options.getBoolean("visible", false) && selected != null && selected.getDisplayId() == displayId && selected.getState() == Display.STATE_ON;
-            State state = states.get(id); if (!visible && state != null) state.launchGeneration++;
+            State state = states.get(id); if (!visible && state != null) state.launchGeneration = ++cardLaunchSequence;
             if (visible ? visibleCards.add(id) : visibleCards.remove(id)) {
                 notifyVisibility();
                 if (visible && CoverService.instance != null) CoverService.instance.launcherCardVisible(selected.getDisplayId());
