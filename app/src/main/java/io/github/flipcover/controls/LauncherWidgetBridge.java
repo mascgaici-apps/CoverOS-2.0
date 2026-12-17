@@ -226,6 +226,15 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             return false;
         }
     }
+    long[] launchOwnerToken(int widget) {
+        State owner = states.get(widget);
+        return owner == null ? null : new long[]{launchGeneration, owner.launchGeneration};
+    }
+    boolean launchOwnerActive(int widget, long generation, long cardGeneration) {
+        State owner = states.get(widget);
+        return generation == launchGeneration && owner != null
+                && cardGeneration == owner.launchGeneration && owns(widget);
+    }
     private void launch(int widget, String item) {
         AppLauncher launcher = CoverApp.launcher(context); long request = launcher.diagnostics.begin("native_card_direct");
         State owner = state(widget); long generation = launchGeneration, cardGeneration = owner.launchGeneration;
@@ -235,7 +244,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         // Android performs the explicit launch directly on the currently selected cover display.
         launcher.diagnostics.event(request, "dispatch via=standalone transport=broadcast");
         Display selected = Displays.selected(context, prefs); int target = selected == null ? -1 : selected.getDisplayId();
-        launcher.launch(context, prefs, item, target, request, active, message -> { if (selected != null && active.getAsBoolean()) notice(selected, message); }, accepted -> { if (accepted) prefs.recordHubLaunch(item); });
+        launcher.launch(context, prefs, item, target, request, active, message -> { if (selected != null && active.getAsBoolean()) notice(selected, message); }, accepted -> { if (accepted) prefs.recordHubLaunch(item); }, widget, generation, cardGeneration);
     }
     private void notice(Display display, String message) { cancelToast(); editToast = android.widget.Toast.makeText(context.createDisplayContext(display), message, android.widget.Toast.LENGTH_SHORT); editToast.show(); }
     private void requestTasks(int widget, int target, List<RecentTasks.Task> clearing) {
