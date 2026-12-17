@@ -106,20 +106,15 @@ final class LauncherWidgetViews {
         // receives its own fill-in route and shares the collection's Activity template.
         int columns = AppLauncherStyle.GRID_COLUMNS, rows = 5;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
-        AppWorkspaceLayout saved = prefs.workspace();
-        if (cache.ready() && !cache.failed()) saved = AppLauncherModel.reconcile(saved, cache.snapshot(), pins, prefs.workspaceCompact());
-        AppWorkspaceLayout.Folder opened = saved.folder(state.folder);
-        if (opened == null) state.closeFolder();
-        if (opened != null) {
-            height = Math.max(0, height - AppLauncherStyle.FOLDER_RETURN_HEIGHT);
-            headerHeight = AppLauncherStyle.FOLDER_RETURN_HEIGHT;
-        }
+        // Keep this card deliberately simple: a flat app list, with no workspace
+        // folders or manual-position projection. This avoids folder tiles occupying
+        // launch slots and makes every visible cell map directly to one app ID.
+        state.closeFolder();
         float gridHeight = height;
         List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
-        AppWorkspaceLayout layout;
-        if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
-        else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
-        else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
+        AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(
+                selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()))
+                .project(columns, rows);
         int capacity = columns * rows;
         state.pages = Math.max(1, (layout.ordered().size() + capacity - 1) / capacity);
         state.page = Math.max(0, Math.min(state.page, state.pages - 1));
