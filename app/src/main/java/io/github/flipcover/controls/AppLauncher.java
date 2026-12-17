@@ -27,15 +27,17 @@ final class AppLauncher {
         return request >= 0L && handoffRequest == request;
     }
 
-    private void beginHandoff(long request) {
+    void expireHandoff(long request) {
+        if (handoffRequest != request) return;
+        handoffRequest = -1L;
+        busy = false;
+        diagnostics.event(request, "handoff_timeout");
+    }
+
+    void beginHandoff(long request) {
         handoffRequest = request;
         busy = true;
-        handoffHandler.postDelayed(() -> {
-            if (handoffRequest != request) return;
-            handoffRequest = -1L;
-            busy = false;
-            diagnostics.event(request, "handoff_timeout");
-        }, 5000L);
+        handoffHandler.postDelayed(() -> expireHandoff(request), 5000L);
     }
     record Check(int target, int selected, int state, boolean keyguard) {
         String launchReason() {
