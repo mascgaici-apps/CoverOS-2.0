@@ -69,6 +69,15 @@ final class LauncherWidgetGridChecks {
             appIds.add(entry.id());
         }
         require(!appIds.isEmpty(), "fixture has installed apps to render");
+        AppWorkspaceLayout directGrid = AppWorkspaceLayout.sequential(appIds, 6, 5);
+        require(directGrid.columns() == 6 && directGrid.rows() == 5,
+                "sequential app catalogs are constructed directly with the six-by-five grid dimensions");
+        require(directGrid.ordered().equals(appIds),
+                "direct grid construction preserves the complete app order without a projection pass");
+        for (int i = 0; i < appIds.size(); i++) {
+            require(directGrid.slot(appIds.get(i)) == i,
+                    "direct grid construction assigns each app its continuous scroll slot");
+        }
         test.getUiAutomation().adoptShellPermissionIdentity(
                 "android.permission.BIND_APPWIDGET", "android.permission.ADD_TRUSTED_DISPLAY");
         SurfaceTexture texture = new SurfaceTexture(false);
