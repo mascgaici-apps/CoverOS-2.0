@@ -18,6 +18,9 @@ public final class AppLaunchActivity extends Activity {
     static final String EXTRA_COMPONENT = "app_handoff_component";
     static final String EXTRA_DISPLAY = "app_handoff_display";
     static final String EXTRA_REQUEST = "app_handoff_request";
+    static final String EXTRA_OWNER_WIDGET = "app_handoff_owner_widget";
+    static final String EXTRA_OWNER_GENERATION = "app_handoff_owner_generation";
+    static final String EXTRA_OWNER_CARD_GENERATION = "app_handoff_owner_card_generation";
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean dispatched;
 
@@ -39,17 +42,22 @@ public final class AppLaunchActivity extends Activity {
         String flattened = entry.getStringExtra(EXTRA_COMPONENT);
         int target = entry.getIntExtra(EXTRA_DISPLAY, -1);
         long request = entry.getLongExtra(EXTRA_REQUEST, -1L);
+        int ownerWidget = entry.getIntExtra(EXTRA_OWNER_WIDGET, -1);
+        long ownerGeneration = entry.getLongExtra(EXTRA_OWNER_GENERATION, -1L);
+        long ownerCardGeneration = entry.getLongExtra(EXTRA_OWNER_CARD_GENERATION, -1L);
         AppLaunchDiagnostics diagnostics = CoverApp.launcher(this).diagnostics;
         diagnostics.event(request, "handoff_activity resumed activityDisplay="
                 + (getDisplay() == null ? -1 : getDisplay().getDisplayId()) + " target=" + target);
         ComponentName component = ComponentName.unflattenFromString(flattened == null ? "" : flattened);
         Display selected = Displays.selected(getApplicationContext(), new Prefs(this));
-        String reason = component == null ? "invalid_component"
+        boolean ownerActive = ownerWidget <= 0 || CoverApp.launcherWidgets(this)
+                .launchOwnerActive(ownerWidget, ownerGeneration, ownerCardGeneration);
+        String reason = !ownerActive ? "widget_removed" : component == null ? "invalid_component"
                 : target <= 0 || selected == null || selected.getDisplayId() != target ? "display_changed"
                 : getDisplay() == null || getDisplay().getDisplayId() != target ? "handoff_wrong_display" : "ready";
         if (!"ready".equals(reason)) {
             diagnostics.event(request, "handoff_rejected reason=" + reason);
-            Toast.makeText(this, AppLauncher.failureMessage(reason.equals("handoff_wrong_display") ? "display_changed" : reason),
+            Toast.makeText(this, reason.equals("widget_removed") ? "这张应用卡片已失效" : AppLauncher.failureMessage(reason.equals("handoff_wrong_display") ? "display_changed" : reason),
                     Toast.LENGTH_LONG).show();
             finish();
             return;
