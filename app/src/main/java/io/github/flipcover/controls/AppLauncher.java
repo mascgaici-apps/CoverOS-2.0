@@ -147,6 +147,10 @@ final class AppLauncher {
                             sender.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
                         pending.send(context, 0, null, null, null, null, sender.toBundle());
                         diagnostics.event(request, "handoff_pending_intent sent target=" + target + " visibility=unconfirmed");
+                        // Sending the trampoline only queues a foreground handoff. Its
+                        // Activity must confirm that the target start call was accepted
+                        // before the native card records this app as recently used.
+                        return;
                     }
                 }
                 completed.accept(true);
