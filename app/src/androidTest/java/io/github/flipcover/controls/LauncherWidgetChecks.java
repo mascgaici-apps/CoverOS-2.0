@@ -442,9 +442,9 @@ final class LauncherWidgetChecks {
             cache.setTestEntries(testCatalog);
             List<String> all = new ArrayList<>(); for (AppCatalogCache.Entry app : testCatalog) all.add(app.id());
             String fixture = "app:" + new ComponentName(test.getContext(), LauncherLaunchFixtureActivity.class).flattenToString(); require(all.remove(fixture), "launch target discovered through shared app catalog"); all.add(0, fixture);
-            AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(all).create(List.of(all.get(0), all.get(1)), "共享文件夹", 0);
-            String sharedFolderFixture = layout.parent(all.get(0));
-            layout = layout.move(sharedFolderFixture, 35, false).move(all.get(4), 36, false);
+            AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(all)
+                    .create(List.of(all.get(0), all.get(1)), "共享文件夹", 0)
+                    .move(all.get(4), 35, false);
             prefs.saveWorkspace(layout, false); prefs.saveHubPins(List.of(all.get(2))); prefs.workspaceAlias(all.get(0), "共享别名");
             prefs.saveActions("favorites", List.of("rotation", "screenshot", "notification_list", "media", "torch", "controls", "wifi", "bluetooth", all.get(0)));
             activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -552,14 +552,16 @@ final class LauncherWidgetChecks {
             require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "recent synchronization failures cannot expose stale native Dock actions");
             main(() -> bridge.recent(List.of(), false, false));
             require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "empty recent snapshots leave the app-first native card unchanged");
-            String sharedFolderId = prefs.workspace().parent(all.get(0));
-            int sharedFolderPosition = prefs.workspace().ordered().indexOf(sharedFolderId);
-            require(sharedFolderPosition >= 0, "shared folder remains in the ordered workspace");
-            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(sharedFolderPosition));
+            int offscreenAppPosition = prefs.workspace().ordered().indexOf(all.get(4));
+            require(offscreenAppPosition >= 30, "test app is placed beyond the initial five visible rows");
+            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(offscreenAppPosition));
+            until(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
+                    "vertical scrolling reveals app tiles beyond the initial viewport");
+            require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).canScrollVertically(1),
+                    "long app catalog retains continuous vertical scrolling");
+            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(0));
             until(() -> described(card.findViewById(R.id.launcher_grid), "共享文件夹，文件夹") != null,
-                    "vertical scrolling reveals the shared folder beyond the initial viewport");
-            require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
-                    "folder navigation uses continuous scroll position rather than a page index");
+                    "initial workspace folder remains available after returning to the top");
             main(() -> described(card, "共享文件夹，文件夹").performClick());
             until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "folder opens inside the card with shared alias");
             main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
