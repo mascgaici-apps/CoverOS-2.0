@@ -338,6 +338,22 @@ final class LauncherWidgetViews {
         if (!collection) view.setOnClickPendingIntent(R.id.launcher_cell, folder == null ? activity("launch", id) : action("folder", id)); return view;
     }
     private boolean setPackageIcon(RemoteViews view, String id) {
+        // The app catalog already queried ActivityInfo while scanning launchable
+        // activities. Reuse its icon resource instead of issuing another
+        // PackageManager lookup for every cell on every full collection refresh.
+        AppCatalogCache.Entry entry = cache.entry(id);
+        if (entry != null) {
+            int resource = entry.iconResource();
+            if (resource == 0) return false;
+            try {
+                view.setImageViewIcon(R.id.launcher_icon,
+                        android.graphics.drawable.Icon.createWithResource(entry.packageName(), resource));
+                return true;
+            } catch (RuntimeException error) {
+                return false;
+            }
+        }
+        // Keep the fallback for non-catalog items such as stale pinned shortcuts.
         android.content.ComponentName component = ActionCatalog.component(id);
         if (component == null) return false;
         try {
