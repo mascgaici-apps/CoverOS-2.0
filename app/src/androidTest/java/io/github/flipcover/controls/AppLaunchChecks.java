@@ -30,12 +30,15 @@ final class AppLaunchChecks {
             java.lang.reflect.Field request = AppLauncher.class.getDeclaredField("handoffRequest");
             busy.setAccessible(true); request.setAccessible(true);
             busy.setBoolean(launcher, true); request.setLong(launcher, 102L);
+            require(launcher.handoffActive(102L) && !launcher.handoffActive(101L),
+                    "only the current fallback request is eligible for dispatch");
             launcher.finishHandoff(101L);
             require(busy.getBoolean(launcher) && request.getLong(launcher) == 102L,
                     "stale handoff completion cannot release a newer request lock");
             launcher.finishHandoff(102L);
-            require(!busy.getBoolean(launcher) && request.getLong(launcher) == -1L,
-                    "matching handoff completion releases the serialized launch lock");
+            require(!busy.getBoolean(launcher) && request.getLong(launcher) == -1L
+                            && !launcher.handoffActive(102L),
+                    "matching handoff completion releases and invalidates the serialized launch lock");
         } catch (ReflectiveOperationException error) {
             throw new AssertionError("handoff lock regression check failed", error);
         }
