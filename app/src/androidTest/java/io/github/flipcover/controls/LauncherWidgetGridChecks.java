@@ -70,6 +70,9 @@ final class LauncherWidgetGridChecks {
         }
         require(!appIds.isEmpty(), "fixture has installed apps to render");
         AppWorkspaceLayout directGrid = AppWorkspaceLayout.sequential(appIds, 6, 5);
+        AppWorkspaceLayout entryGrid = AppWorkspaceLayout.sequentialEntries(entries.subList(0, appIds.size()), 6, 5);
+        require(entryGrid.ordered().equals(appIds),
+                "catalog entries map directly to the same continuous app order without an intermediate ID list");
         require(directGrid.columns() == 6 && directGrid.rows() == 5,
                 "sequential app catalogs are constructed directly with the six-by-five grid dimensions");
         require(directGrid.ordered().equals(appIds),
