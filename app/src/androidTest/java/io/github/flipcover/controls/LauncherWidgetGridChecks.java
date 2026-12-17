@@ -113,6 +113,32 @@ final class LauncherWidgetGridChecks {
             require(directGrid.slot(appIds.get(i)) == i,
                     "direct grid construction assigns each app its continuous scroll slot");
         }
+        // Exercise the full supported catalog boundary without relying on the
+        // emulator's installed-app count. Every app must retain a unique stable
+        // collection ID and a continuous scroll position through the 1000th item.
+        List<AppCatalogCache.Entry> maximumCatalog = new ArrayList<>();
+        java.util.Set<Long> stableIds = new java.util.HashSet<>();
+        for (int i = 0; i < AppWorkspaceLayout.MAX_APPS; i++) {
+            String component = new ComponentName(context.getPackageName(),
+                    context.getPackageName() + ".SyntheticMaximumGridEntry" + i).flattenToString();
+            String id = "app:" + component;
+            maximumCatalog.add(new AppCatalogCache.Entry(id, "边界测试 " + i,
+                    context.getPackageName(), "boundary " + i));
+            require(stableIds.add(AppLauncherModel.itemId(id)),
+                    "maximum-size catalog keeps every collection row ID unique");
+        }
+        AppWorkspaceLayout maximumGrid = AppWorkspaceLayout.sequentialEntries(maximumCatalog, 6, 5);
+        require(maximumGrid.size() == AppWorkspaceLayout.MAX_APPS
+                        && maximumGrid.slot(maximumCatalog.get(AppWorkspaceLayout.MAX_APPS - 1).id())
+                        == AppWorkspaceLayout.MAX_APPS - 1,
+                "the full 1000-app catalog preserves the final item's continuous scroll position");
+        maximumCatalog.add(new AppCatalogCache.Entry("app:" + new ComponentName(
+                context.getPackageName(), context.getPackageName() + ".SyntheticOverflowGridEntry").flattenToString(),
+                "超限测试", context.getPackageName(), "overflow"));
+        boolean rejectedOverflow = false;
+        try { AppWorkspaceLayout.sequentialEntries(maximumCatalog, 6, 5); }
+        catch (IllegalArgumentException expected) { rejectedOverflow = true; }
+        require(rejectedOverflow, "the launcher grid rejects catalogs beyond its explicit 1000-app safety limit");
         test.getUiAutomation().adoptShellPermissionIdentity(
                 "android.permission.BIND_APPWIDGET", "android.permission.ADD_TRUSTED_DISPLAY");
         SurfaceTexture texture = new SurfaceTexture(false);
