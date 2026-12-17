@@ -22,30 +22,29 @@ public final class LauncherWidgetActivity extends Activity {
     private final Runnable pendingLaunch = this::launch;
     private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() { public void onReceive(android.content.Context context, android.content.Intent intent) { event("screen_off"); finish(); } };
     static int resolvedWidget(Intent intent) {
-        int value = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
-        Uri data = intent.getData();
-        if (value >= 0 || data == null || !"launcher-item".equals(data.getAuthority())) return value;
-        return pathInt(data, 0, -1);
+        Uri data = itemRoute(intent);
+        return data == null ? intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) : pathInt(data, 0, -1);
     }
     static int resolvedDisplay(Intent intent) {
-        int value = intent.getIntExtra("display", -1);
-        Uri data = intent.getData();
-        if (value >= 0 || data == null || !"launcher-item".equals(data.getAuthority())) return value;
-        return pathInt(data, 1, -1);
+        Uri data = itemRoute(intent);
+        return data == null ? intent.getIntExtra("display", -1) : pathInt(data, 1, -1);
     }
     static String resolvedOperation(Intent intent) {
+        Uri data = itemRoute(intent);
+        if (data != null && data.getPathSegments().size() > 2) return data.getPathSegments().get(2);
         String value = intent.getStringExtra("operation");
-        Uri data = intent.getData();
-        if (value != null && !value.isBlank()) return value;
-        return data != null && "launcher-item".equals(data.getAuthority()) && data.getPathSegments().size() > 2
-                ? data.getPathSegments().get(2) : null;
+        return value == null || value.isBlank() ? null : value;
     }
     static String resolvedItem(Intent intent) {
+        Uri data = itemRoute(intent);
+        if (data != null && data.getPathSegments().size() > 3) return data.getPathSegments().get(3);
         String value = intent.getStringExtra("item");
-        Uri data = intent.getData();
-        if (value != null && !value.isBlank()) return value;
-        return data != null && "launcher-item".equals(data.getAuthority()) && data.getPathSegments().size() > 3
-                ? data.getPathSegments().get(3) : null;
+        return value == null || value.isBlank() ? null : value;
+    }
+    private static Uri itemRoute(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        return data != null && "launcher-item".equals(data.getAuthority())
+                && data.getPathSegments().size() >= 4 ? data : null;
     }
     private static int pathInt(Uri data, int index, int fallback) {
         try { return Integer.parseInt(data.getPathSegments().get(index)); }
