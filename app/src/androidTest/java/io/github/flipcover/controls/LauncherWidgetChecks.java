@@ -180,7 +180,7 @@ final class LauncherWidgetChecks {
             require(!reordered.isEmpty(), "reordered live catalog has at least one launch item");
             String expected = reordered.get(0).id();
             String label = AppLauncherModel.label(expected, prefs.workspaceAliases(), CoverApp.catalog(activity));
-            bridge.refresh();
+            main(bridge::refresh);
             until(() -> described(card.findViewById(R.id.launcher_grid), label) != null,
                     "attached native host replaces the displayed collection after a sort update");
             main(() -> {
@@ -200,7 +200,7 @@ final class LauncherWidgetChecks {
         } finally {
             test.removeMonitor(monitor);
             prefs.data.edit().putString("hub_sort", previousSort).commit();
-            bridge.refresh();
+            main(bridge::refresh);
         }
     }
     private void scrollRail(android.widget.ListView list) {
