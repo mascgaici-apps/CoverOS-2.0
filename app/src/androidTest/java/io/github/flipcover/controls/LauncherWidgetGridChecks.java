@@ -45,11 +45,13 @@ final class LauncherWidgetGridChecks {
         Prefs prefs = new Prefs(context);
         Activity activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AppCatalogCache catalog = CoverApp.catalog(context);
-        List<AppCatalogCache.Entry> entries = catalog.entriesBlocking();
-        // The CI emulator may have fewer than 31 installed apps. Add disposable
-        // catalog-only entries so the real AppWidgetHost scroll/click check always
-        // exercises an item beyond the first five rows.
-        if (entries.size() <= 30) {
+        List<AppCatalogCache.Entry> catalogEntries = catalog.entriesBlocking();
+        List<AppCatalogCache.Entry> entries = catalogEntries;
+        // The CI emulator may have fewer than 31 installed apps. Prepare disposable
+        // catalog-only entries so the real AppWidgetHost check always exercises
+        // scrolling and clicking beyond the first five rows.
+        boolean installLongListFixture = entries.size() <= 30;
+        if (installLongListFixture) {
             List<AppCatalogCache.Entry> fixture = new ArrayList<>(entries);
             for (int i = 0; fixture.size() <= 30; i++) {
                 String component = new ComponentName(context.getPackageName(),
@@ -59,13 +61,12 @@ final class LauncherWidgetGridChecks {
                 fixture.add(new AppCatalogCache.Entry(id, label, context.getPackageName(),
                         label.toLowerCase(java.util.Locale.ROOT)));
             }
-            catalog.setTestEntries(fixture);
-            entries = catalog.snapshot();
+            entries = List.copyOf(fixture);
         }
         List<AppCatalogCache.Entry> defaultOrder = AppLauncherModel.select(
-                entries, List.of(), prefs.workspaceAliases(), "", "manual",
+                catalogEntries, List.of(), prefs.workspaceAliases(), "", "manual",
                 List.of(), new AppSearchIndex(), Map.of());
-        require(defaultOrder == entries,
+        require(defaultOrder == catalogEntries,
                 "the default unfiltered launcher reuses the immutable catalog snapshot without copying it");
         require(!AppLauncherModel.requiresRecentTasks("manual")
                         && !AppLauncherModel.requiresRecentTasks("name")
@@ -125,6 +126,7 @@ final class LauncherWidgetGridChecks {
         LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
         int widgetId = -1;
         try {
+            if (installLongListFixture) catalog.setTestEntries(entries);
             int target = display.getDisplay().getDisplayId();
             prefs.data.edit().clear().putInt("display", target).putString("hub_sort", "manual").commit();
             prefs.saveWorkspace(AppWorkspaceLayout.sequential(appIds), false);
@@ -288,7 +290,7 @@ final class LauncherWidgetGridChecks {
             }
             return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
         } finally {
-            catalog.setTestEntries(null);
+            if (installLongListFixture) catalog.setTestEntries(null);
             int cleanupId = widgetId;
             main(() -> {
                 if (cleanupId >= 0) {
