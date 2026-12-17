@@ -73,8 +73,13 @@ final class AppLauncher {
                     // directly for the selected cover display, avoiding the app-process BAL handoff.
                     ShizukuBridge bridge = CoverApp.bridge(context);
                     if (bridge.connected()) {
+                        // Reserve the shared launcher while the shell request is in flight.
+                        // Otherwise rapid taps can enqueue duplicate launches before the
+                        // asynchronous Shizuku callback reports completion.
+                        busy = true;
                         bridge.run("app_launch", target, 0, component.flattenToString(),
                                 () -> ownerReady.getAsBoolean() && ready(context, prefs, target), result -> {
+                                    busy = false;
                                     diagnostics.event(request, "shell_app_launch accepted=" + result.ok
                                             + " message=" + result.message);
                                     if (result.ok) completed.accept(true);
@@ -117,6 +122,7 @@ final class AppLauncher {
                 completed.accept(false);
             }
             catch (RuntimeException error) {
+                busy = false;
                 diagnostics.event(request, "start_activity exception=" + error.getClass().getSimpleName());
                 message.accept(error instanceof android.content.ActivityNotFoundException ? "应用已卸载或暂不可用" : error instanceof SecurityException ? "系统未允许在外屏打开此应用" : "暂时无法打开此应用"); completed.accept(false);
             }
