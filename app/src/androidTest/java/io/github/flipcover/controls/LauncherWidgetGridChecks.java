@@ -61,6 +61,24 @@ final class LauncherWidgetGridChecks {
                         && LauncherWidgetActivity.resolvedOperation(malformedOnly) == null
                         && LauncherWidgetActivity.resolvedItem(malformedOnly) == null,
                 "a malformed collection URI without legacy extras cannot manufacture a launch route");
+        for (String invalidUri : List.of(
+                "flipcover://launcher-item/0/9/launch/app%3Acom.example%2Fcom.example.MainActivity",
+                "flipcover://launcher-item/73/0/launch/app%3Acom.example%2Fcom.example.MainActivity",
+                "flipcover://launcher-item/73/9/side/app%3Acom.example%2Fcom.example.MainActivity",
+                "flipcover://launcher-item/73/9/launch",
+                "https://launcher-item/73/9/launch/app%3Acom.example%2Fcom.example.MainActivity",
+                "flipcover://wrong-authority/73/9/launch/app%3Acom.example%2Fcom.example.MainActivity")) {
+            Intent invalid = new Intent().setData(android.net.Uri.parse(invalidUri))
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 81)
+                    .putExtra("display", 11)
+                    .putExtra("operation", "launch")
+                    .putExtra("item", "app:com.example/com.example.MainActivity");
+            require(LauncherWidgetActivity.resolvedWidget(invalid) == 81
+                            && LauncherWidgetActivity.resolvedDisplay(invalid) == 11
+                            && "launch".equals(LauncherWidgetActivity.resolvedOperation(invalid))
+                            && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(invalid)),
+                    "invalid collection URI " + invalidUri + " falls back consistently to explicit route extras");
+        }
         Prefs prefs = new Prefs(context);
         Activity activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AppCatalogCache catalog = CoverApp.catalog(context);
