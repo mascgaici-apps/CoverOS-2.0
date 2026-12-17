@@ -121,9 +121,16 @@ public final class LauncherWidgetActivity extends Activity {
         }
         if ("folder".equals(operation)) {
             android.view.Display selected = Displays.selected(getApplicationContext(), prefs);
-            if (selected == null || selected.getState() != android.view.Display.STATE_ON) { reject("display_missing"); return; }
+            if (selected == null || selected.getState() != android.view.Display.STATE_ON) {
+                reject("display_missing"); return;
+            }
+            if (selected.getDisplayId() != target) {
+                diagnostics.event(request, "rejected folder reason=stale_target selected="
+                        + selected.getDisplayId());
+                reject("display_changed"); return;
+            }
             diagnostics.event(request, "dispatch folder via=activity");
-            CoverApp.launcherWidgets(this).action(widget, selected.getDisplayId(), "folder", item);
+            CoverApp.launcherWidgets(this).action(widget, target, "folder", item);
             finish(); return;
         }
         CoverService service = CoverService.instance;
