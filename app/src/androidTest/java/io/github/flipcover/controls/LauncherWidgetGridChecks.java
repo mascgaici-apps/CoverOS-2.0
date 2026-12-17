@@ -96,10 +96,13 @@ final class LauncherWidgetGridChecks {
         }
         require(verifiedCachedIconResource, "installed launcher entries expose reusable package icon resource metadata");
         boolean verifiedLaunchComponent = false;
-        for (AppCatalogCache.Entry entry : entries) {
+        // Validate only components discovered from the real package manager catalog.
+        // Synthetic entries below exist solely to guarantee a >30-item scrolling
+        // fixture on small CI emulators; they are intentionally not launchable.
+        for (AppCatalogCache.Entry entry : catalogEntries) {
             android.content.ComponentName component = ActionCatalog.component(entry.id());
             require(component != null && AppLauncher.validLaunchComponent(context, component),
-                    "every catalog entry still resolves to an enabled exported launcher activity");
+                    "every installed catalog entry still resolves to an enabled exported launcher activity");
             verifiedLaunchComponent = true;
         }
         require(verifiedLaunchComponent, "installed app catalog contains components accepted by the launch preflight");
