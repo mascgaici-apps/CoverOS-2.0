@@ -117,7 +117,11 @@ final class LauncherWidgetViews {
                 selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()),
                 columns, rows);
         int capacity = columns * rows;
-        state.pages = Math.max(1, (layout.ordered().size() + capacity - 1) / capacity);
+        // Materialize the ordered collection once. The same sequence drives both
+        // page accounting and RemoteCollectionItems, avoiding repeated key copies
+        // and sorting during every full-card refresh.
+        List<String> orderedApps = layout.ordered();
+        state.pages = Math.max(1, (orderedApps.size() + capacity - 1) / capacity);
         state.page = Math.max(0, Math.min(state.page, state.pages - 1));
         RemoteViews view = base(context, hubLayout);
         // Samsung's cover host may retain the previous orientation's measured
@@ -205,7 +209,7 @@ final class LauncherWidgetViews {
         view.setViewLayoutHeight(R.id.launcher_grid, gridHeight, TypedValue.COMPLEX_UNIT_DIP);
         RemoteViews.RemoteCollectionItems.Builder gridItems =
                 new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2);
-        for (String id : layout.ordered()) {
+        for (String id : orderedApps) {
             AppWorkspaceLayout.Folder folder = layout.folder(id);
             RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
