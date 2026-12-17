@@ -357,12 +357,17 @@ final class LauncherWidgetGridChecks {
                     int childIndex = targetPosition - apps.getFirstVisiblePosition();
                     View tile = childIndex >= 0 && childIndex < apps.getChildCount()
                             ? apps.getChildAt(childIndex) : null;
-                    require(tile != null && tile.isClickable(),
-                            "the selected visible app has a real collection click target");
+                    require(tile != null,
+                            "the selected visible app has a materialized collection row");
                     CharSequence description = tile.getContentDescription();
                     require(description != null && description.toString().startsWith(expectedLabel),
                             "the selected tile represents the expected app, including apps after the first 30");
-                    require(tile.performClick(), "tapping the selected app tile dispatches its fill-in route");
+                    // AdapterView owns collection clicks. RemoteViews installs its
+                    // PendingIntent-template listener on GridView, while the item
+                    // root only carries the fill-in response tag.
+                    require(apps.performItemClick(tile, targetPosition,
+                                    apps.getAdapter().getItemId(targetPosition)),
+                            "tapping the selected collection row dispatches its fill-in route");
                 });
                 long routeDeadline = android.os.SystemClock.uptimeMillis() + 8000;
                 while (capturedRoute.get() == null
