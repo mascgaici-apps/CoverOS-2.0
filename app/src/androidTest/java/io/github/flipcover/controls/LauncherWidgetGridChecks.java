@@ -46,6 +46,23 @@ final class LauncherWidgetGridChecks {
         Activity activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AppCatalogCache catalog = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> entries = catalog.entriesBlocking();
+        boolean verifiedCachedIconResource = false;
+        for (AppCatalogCache.Entry entry : entries) {
+            if (entry.iconResource() == 0) continue;
+            android.content.ComponentName component = ActionCatalog.component(entry.id());
+            try {
+                android.content.pm.ActivityInfo info = context.getPackageManager().getActivityInfo(component, 0);
+                int expectedResource = info.getIconResource();
+                if (expectedResource == 0 && info.applicationInfo != null) expectedResource = info.applicationInfo.icon;
+                require(entry.iconResource() == expectedResource,
+                        "catalog-cached icon resource matches the launchable ActivityInfo metadata");
+                verifiedCachedIconResource = true;
+                break;
+            } catch (android.content.pm.PackageManager.NameNotFoundException error) {
+                throw new AssertionError("catalog icon fixture disappeared during metadata verification", error);
+            }
+        }
+        require(verifiedCachedIconResource, "installed launcher entries expose reusable package icon resource metadata");
         List<String> appIds = new ArrayList<>();
         for (AppCatalogCache.Entry entry : entries) {
             if (appIds.size() == AppWorkspaceLayout.MAX_APPS) break;
