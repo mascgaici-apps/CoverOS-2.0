@@ -440,6 +440,27 @@ final class LauncherWidgetChecks {
                         && "folder".equals(LauncherWidgetActivity.resolvedOperation(folderTemplate))
                         && "folder:sample/id".equals(LauncherWidgetActivity.resolvedItem(folderTemplate)),
                 "folder URI preserves its full identifier, including encoded slashes");
+        String[] routeIdentities = {
+                "app:com.example/com.example.MainActivity",
+                "app:pkg/Activity:with%percent",
+                "folder:目录/子目录%25",
+                "folder:📁:收藏夹"
+        };
+        for (String identity : routeIdentities) {
+            boolean folderIdentity = identity.startsWith("folder:");
+            Intent routeTemplate = LauncherWidgetViews.templateIntent(90, 19);
+            Intent routeFill = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                    .authority("launcher-item").appendPath("90").appendPath("19")
+                    .appendPath(folderIdentity ? "folder" : "launch").appendPath(identity).build());
+            routeTemplate.fillIn(routeFill, 0);
+            require(identity.equals(LauncherWidgetActivity.resolvedItem(routeTemplate)),
+                    "URI route round-trips exact app/folder identity including delimiters and Unicode: " + identity);
+        }
+        Intent sameTargetDifferentWidget = LauncherWidgetViews.templateIntent(91, 19);
+        Intent sameWidgetDifferentDisplay = LauncherWidgetViews.templateIntent(90, 20);
+        require(!templateRoute.filterEquals(sameTargetDifferentWidget)
+                        && !templateRoute.filterEquals(sameWidgetDifferentDisplay),
+                "mutable collection templates have distinct PendingIntent identities per widget and display");
         Intent legacyRoute = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
                 .authority("launcher-item").appendPath("broken").build())
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 75).putExtra("display", 11)
