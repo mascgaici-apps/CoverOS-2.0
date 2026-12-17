@@ -78,6 +78,15 @@ final class AppWorkspaceLayout {
         for (String id : ids) if (!result.containsKey(id)) result.put(id, result.size());
         return new AppWorkspaceLayout(result, Map.of(), columns, rows);
     }
+    /** Builds the launcher grid from catalog entries without allocating an intermediate ID list. */
+    static AppWorkspaceLayout sequentialEntries(List<AppCatalogCache.Entry> entries, int columns, int rows) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        for (AppCatalogCache.Entry entry : entries) {
+            String id = entry.id();
+            if (!result.containsKey(id)) result.put(id, result.size());
+        }
+        return new AppWorkspaceLayout(result, Map.of(), columns, rows);
+    }
     AppWorkspaceLayout compact() { return arrange(positions, folders, columns, rows, null, true); }
     AppWorkspaceLayout project(int columns, int rows) { return this.columns == columns && this.rows == rows ? this : arrange(positions, folders, columns, rows, null, false); }
     private static boolean fits(boolean[] used, int slot, int span, int columns, int rows) {
