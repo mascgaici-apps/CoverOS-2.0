@@ -2,6 +2,8 @@ package io.github.flipcover.controls;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,16 +14,52 @@ public final class LauncherWidgetActivity extends Activity {
     private boolean requested;
     private int target, widget;
     private String item;
+    private String operation;
     private boolean resumed, observing, launching, application;
     private long request;
     private AppLaunchDiagnostics diagnostics;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable pendingLaunch = this::launch;
     private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() { public void onReceive(android.content.Context context, android.content.Intent intent) { event("screen_off"); finish(); } };
+    static int resolvedWidget(Intent intent) {
+        int value = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
+        Uri data = intent.getData();
+        if (value >= 0 || data == null || !"launcher-item".equals(data.getAuthority())) return value;
+        return pathInt(data, 0, -1);
+    }
+    static int resolvedDisplay(Intent intent) {
+        int value = intent.getIntExtra("display", -1);
+        Uri data = intent.getData();
+        if (value >= 0 || data == null || !"launcher-item".equals(data.getAuthority())) return value;
+        return pathInt(data, 1, -1);
+    }
+    static String resolvedOperation(Intent intent) {
+        String value = intent.getStringExtra("operation");
+        Uri data = intent.getData();
+        return value != null && !value.isBlank() ? value
+                : data != null && "launcher-item".equals(data.getAuthority()) && data.getPathSegments().size() > 2
+                ? data.getPathSegments().get(2) : null;
+    }
+    static String resolvedItem(Intent intent) {
+        String value = intent.getStringExtra("item");
+        Uri data = intent.getData();
+        return value != null && !value.isBlank() ? value
+                : data != null && "launcher-item".equals(data.getAuthority()) && data.getPathSegments().size() > 3
+                ? data.getPathSegments().get(3) : null;
+    }
+    private static int pathInt(Uri data, int index, int fallback) {
+        try { return Integer.parseInt(data.getPathSegments().get(index)); }
+        catch (RuntimeException ignored) { return fallback; }
+    }
     @Override public void onCreate(Bundle saved) {
-        super.onCreate(saved); target = getIntent().getIntExtra("display", -1); widget = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1); item = getIntent().getStringExtra("item");
-        diagnostics = CoverApp.launcher(this).diagnostics; request = diagnostics.begin("native_card"); event("create restored=" + (saved != null) + " operation=" + getIntent().getStringExtra("operation") + " itemPresent=" + (item != null));
-        application = "launch".equals(getIntent().getStringExtra("operation")) || item != null && item.startsWith("app:") && "side".equals(getIntent().getStringExtra("operation"));
+        super.onCreate(saved);
+        Intent entry = getIntent();
+        target = resolvedDisplay(entry); widget = resolvedWidget(entry);
+        item = resolvedItem(entry); operation = resolvedOperation(entry);
+        diagnostics = CoverApp.launcher(this).diagnostics; request = diagnostics.begin("native_card");
+        event("create restored=" + (saved != null) + " operation=" + operation + " itemPresent=" + (item != null)
+                + " dataRoute=" + ("launcher-item".equals(entry.getData() == null ? "" : entry.getData().getAuthority())));
+        application = "launch".equals(operation) || item != null && item.startsWith("app:") && "side".equals(operation);
         if (saved != null) { reject("restored_entry"); return; }
         if (!CoverApp.launcherWidgets(this).owns(widget)) { reject("widget_removed"); return; }
         registerReceiver(screenOff, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF)); observing = true;
@@ -53,7 +91,7 @@ public final class LauncherWidgetActivity extends Activity {
         if (isFinishing() || isDestroyed()) return;
         launching = true; Prefs prefs = new Prefs(this);
         if (!ownerReady()) { reject("widget_removed"); return; }
-        if ("side".equals(getIntent().getStringExtra("operation"))) {
+        if ("side".equals(operation)) {
             if (!ActionCatalog.valid(item) || !prefs.actions("favorites").contains(item)) { diagnostics.event(request, "rejected reason=sidebar_changed"); toast("侧栏项目已改变，请重新选择"); finish(); return; }
         }
         if ("folder".equals(getIntent().getStringExtra("operation"))) {
