@@ -131,14 +131,45 @@ final class LauncherWidgetGridChecks {
                         "Samsung card hides the recent-app strip");
                 require(card[0].findViewById(R.id.launcher_pager).getVisibility() == View.GONE,
                         "continuous vertical scrolling does not show page arrows");
+                require(apps.getChildCount() == Math.min(30, appIds.size()),
+                        "the initial viewport presents exactly five rows of six apps when the catalog has at least 30");
                 if (appIds.size() > 30) {
-                    int before = apps.getFirstVisiblePosition();
-                    apps.smoothScrollBy(Math.max(1, apps.getHeight()), 350);
-                    test.waitForIdleSync();
-                    require(apps.getFirstVisiblePosition() > before,
-                            "vertical swipe/scroll reveals apps after the first 30");
+                    apps.setSelection(30);
+                    require(apps.getFirstVisiblePosition() >= 30,
+                            "selecting the next collection window scrolls beyond the first 30 apps");
+                    apps.setSelection(0);
                 }
             });
+            Instrumentation.ActivityMonitor routeMonitor =
+                    test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
+            try {
+                final String expectedItem = AppLauncherModel.select(
+                        catalog.snapshot(), List.of(), prefs.workspaceAliases(), "",
+                        prefs.hubSort(), List.of(), new AppSearchIndex(), prefs.hubUsage()).get(0).id();
+                main(() -> {
+                    android.widget.GridView apps = grid[0];
+                    apps.setSelection(0);
+                    View first = apps.getChildAt(0);
+                    require(first != null && first.isClickable(),
+                            "the first visible app has a real collection click target");
+                    require(first.performClick(), "tapping the first visible app tile dispatches its fill-in route");
+                });
+                long routeDeadline = android.os.SystemClock.uptimeMillis() + 8000;
+                while (routeMonitor.getHits() == 0
+                        && android.os.SystemClock.uptimeMillis() < routeDeadline) {
+                    android.os.SystemClock.sleep(50);
+                }
+                Activity routed = routeMonitor.getLastActivity();
+                require(routeMonitor.getHits() > 0 && routed != null,
+                        "a real GridView tile tap reaches the dedicated launch Activity");
+                require(expectedItem.equals(LauncherWidgetActivity.resolvedItem(routed.getIntent()))
+                                && widgetId == LauncherWidgetActivity.resolvedWidget(routed.getIntent())
+                                && target == LauncherWidgetActivity.resolvedDisplay(routed.getIntent())
+                                && "launch".equals(LauncherWidgetActivity.resolvedOperation(routed.getIntent())),
+                        "the tapped app ID, widget ID, display ID and launch operation arrive together");
+            } finally {
+                test.removeMonitor(routeMonitor);
+            }
             return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
         } finally {
             int cleanupId = widgetId;
