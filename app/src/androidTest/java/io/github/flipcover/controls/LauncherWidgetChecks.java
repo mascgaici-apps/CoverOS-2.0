@@ -213,14 +213,24 @@ final class LauncherWidgetChecks {
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
             // Exercise the actual GridView collection fill-in click with no AccessibilityService singleton.
-            main(() -> {
-                CoverService.instance = null; launchedDisplay.set(-1);
-                String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
-                View tile = described(card.findViewById(R.id.launcher_grid), label);
-                require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
-            });
-            until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
-            require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+            Instrumentation.ActivityMonitor routeMonitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
+            try {
+                main(() -> {
+                    CoverService.instance = null; launchedDisplay.set(-1);
+                    String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
+                    View tile = described(card.findViewById(R.id.launcher_grid), label);
+                    require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
+                });
+                until(() -> routeMonitor.getHits() > 0, "actual GridView tile reaches the dedicated launch Activity");
+                Activity routed = routeMonitor.getLastActivity();
+                require(routed != null
+                                && app.equals(LauncherWidgetActivity.resolvedItem(routed.getIntent()))
+                                && target == LauncherWidgetActivity.resolvedDisplay(routed.getIntent())
+                                && "launch".equals(LauncherWidgetActivity.resolvedOperation(routed.getIntent())),
+                        "real AppWidget-host click preserves the exact selected app identity, display and operation");
+                until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
+                require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+            } finally { test.removeMonitor(routeMonitor); }
             main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
