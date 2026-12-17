@@ -476,6 +476,9 @@ final class LauncherWidgetChecks {
                 throw new AssertionError("native catalog diagnostics: cache=" + cache.snapshot().size()
                         + " workspace=" + prefs.workspace().size()
                         + " grid=" + (grid == null ? "null" : grid.getNumColumns() + " cols/" + adapterCount + " items")
+                        + " adapter=" + (grid == null || grid.getAdapter() == null ? "null" : grid.getAdapter().getClass().getName())
+                        + " renderedLayout=" + LauncherWidgetViews.lastRenderedLayoutCount
+                        + " renderedCollection=" + LauncherWidgetViews.lastRenderedCollectionCount
                         + " renderFailure=" + bridge.lastRenderFailure(), failure);
             }
             main(() -> {
