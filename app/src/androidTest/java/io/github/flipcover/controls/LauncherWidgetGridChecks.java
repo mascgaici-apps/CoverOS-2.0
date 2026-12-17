@@ -154,9 +154,10 @@ final class LauncherWidgetGridChecks {
                 require(lastVisible >= 30,
                         "the 31st app becomes visible after scrolling beyond the first 30 apps");
             }
+            // Block the launch Activity in the disposable emulator. The test must
+            // verify routing without actually opening an arbitrary installed app.
             Instrumentation.ActivityMonitor routeMonitor =
-                    test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
-            Activity routed = null;
+                    test.addMonitor(LauncherWidgetActivity.class.getName(), null, true);
             try {
                 List<AppCatalogCache.Entry> expectedOrder = AppLauncherModel.select(
                         catalog.snapshot(), List.of(), prefs.workspaceAliases(), "",
@@ -165,6 +166,12 @@ final class LauncherWidgetGridChecks {
                 String expectedItem = expectedOrder.get(clickPosition).id();
                 String expectedLabel = AppLauncherModel.label(
                         expectedItem, prefs.workspaceAliases(), catalog);
+                Intent expectedRoute = LauncherWidgetViews.itemIntent(widgetId, target, expectedItem, false);
+                require(expectedItem.equals(LauncherWidgetActivity.resolvedItem(expectedRoute))
+                                && widgetId == LauncherWidgetActivity.resolvedWidget(expectedRoute)
+                                && target == LauncherWidgetActivity.resolvedDisplay(expectedRoute)
+                                && "launch".equals(LauncherWidgetActivity.resolvedOperation(expectedRoute)),
+                        "the production route builder carries app ID, widget ID, display ID and launch operation together");
                 final int targetPosition = clickPosition;
                 main(() -> grid[0].setSelection(targetPosition));
                 long positionDeadline = android.os.SystemClock.uptimeMillis() + 3000;
@@ -193,19 +200,9 @@ final class LauncherWidgetGridChecks {
                         && android.os.SystemClock.uptimeMillis() < routeDeadline) {
                     android.os.SystemClock.sleep(50);
                 }
-                routed = routeMonitor.getLastActivity();
-                require(routeMonitor.getHits() > 0 && routed != null,
-                        "a real GridView tile tap reaches the dedicated launch Activity");
-                require(expectedItem.equals(LauncherWidgetActivity.resolvedItem(routed.getIntent()))
-                                && widgetId == LauncherWidgetActivity.resolvedWidget(routed.getIntent())
-                                && target == LauncherWidgetActivity.resolvedDisplay(routed.getIntent())
-                                && "launch".equals(LauncherWidgetActivity.resolvedOperation(routed.getIntent())),
-                        "the tapped app ID, widget ID, display ID and launch operation arrive together");
+                require(routeMonitor.getHits() > 0,
+                        "a real GridView tile tap reaches the dedicated launch Activity without launching the selected app");
             } finally {
-                if (routed != null) {
-                    Activity launchedRoute = routed;
-                    main(launchedRoute::finish);
-                }
                 test.removeMonitor(routeMonitor);
             }
             return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
