@@ -133,13 +133,20 @@ final class LauncherWidgetGridChecks {
                         "continuous vertical scrolling does not show page arrows");
                 require(apps.getChildCount() == Math.min(30, appIds.size()),
                         "the initial viewport presents exactly five rows of six apps when the catalog has at least 30");
-                if (appIds.size() > 30) {
-                    apps.setSelection(30);
-                    require(apps.getFirstVisiblePosition() >= 30,
-                            "selecting the next collection window scrolls beyond the first 30 apps");
-                    apps.setSelection(0);
-                }
+                if (appIds.size() > 30) apps.setSelection(30);
             });
+            if (appIds.size() > 30) {
+                long scrollDeadline = android.os.SystemClock.uptimeMillis() + 3000;
+                int firstVisible = 0;
+                while (firstVisible < 30 && android.os.SystemClock.uptimeMillis() < scrollDeadline) {
+                    final int[] position = {0};
+                    main(() -> position[0] = grid[0].getFirstVisiblePosition());
+                    firstVisible = position[0];
+                    if (firstVisible < 30) android.os.SystemClock.sleep(40);
+                }
+                require(firstVisible >= 30,
+                        "selecting the next collection window scrolls beyond the first 30 apps");
+            }
             Instrumentation.ActivityMonitor routeMonitor =
                     test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
             try {
