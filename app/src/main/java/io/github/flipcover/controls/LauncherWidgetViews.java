@@ -93,9 +93,13 @@ final class LauncherWidgetViews {
         // The Samsung card uses a native GridView collection with vertical
         // scrolling. The viewport belongs entirely to the app grid; no page strip is reserved.
         float pageHeight = 0;
-        float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
-        float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
-        float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
+        // The simplified cover card is intentionally edge-to-edge and borderless.
+        // Keep the legacy inset only for the non-hub widget; the six-column hub uses
+        // the full transparent card area so five complete rows fit its viewport.
+        float surfaceInset = hubLayout ? 0f : AppLauncherStyle.SURFACE_INSET;
+        float dockWidth = frame.width() - 2 * surfaceInset;
+        float width = frame.width() - 2 * surfaceInset;
+        float height = frame.height() - 2 * surfaceInset - pageHeight;
         // Keep the app catalog in the native GridView collection. Its rows are
         // supplied as RemoteCollectionItems, so Android can virtualize the visible
         // window while preserving the six-column vertical-scroll layout. Each row
@@ -147,7 +151,7 @@ final class LauncherWidgetViews {
         // Keep the card's left and right safety margins symmetric. Previously the
         // width reserved two insets but the origin stayed at zero, making the right
         // gutter twice as wide as the left on the cover-screen card.
-        float contentLeft = AppLauncherStyle.SURFACE_INSET;
+        float contentLeft = surfaceInset;
         geometry(view, R.id.launcher_scroll, contentLeft, 0, width, gridHeight);
         geometry(view, R.id.launcher_empty, contentLeft, 0, width, height);
         if (hubLayout) {
