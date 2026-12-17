@@ -382,7 +382,7 @@ final class LauncherWidgetGridChecks {
             } finally {
                 application.unregisterActivityLifecycleCallbacks(routeCapture);
             }
-            return "PASS: six-column scrolling card, collection routing, URI fallback and stale-owner launch rejection; " + assertions + " assertions";
+            return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
         } finally {
             if (installLongListFixture) catalog.setTestEntries(null);
             int cleanupId = widgetId;
