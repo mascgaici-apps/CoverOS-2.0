@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.content.Intent;
 import android.net.Uri;
 import android.widget.Toast;
+import java.util.List;
 
 /** User-click PendingIntent entry, with the same launch policy as the overlay. */
 public final class LauncherWidgetActivity extends Activity {
@@ -22,30 +23,41 @@ public final class LauncherWidgetActivity extends Activity {
     private final Runnable pendingLaunch = this::launch;
     private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() { public void onReceive(android.content.Context context, android.content.Intent intent) { event("screen_off"); finish(); } };
     static int resolvedWidget(Intent intent) {
-        int value = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
-        Uri data = intent.getData();
-        if (value >= 0 || data == null || !"launcher-item".equals(data.getAuthority())) return value;
-        return pathInt(data, 0, -1);
+        Uri data = itemRoute(intent);
+        return data == null ? intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) : pathInt(data, 0, -1);
     }
     static int resolvedDisplay(Intent intent) {
-        int value = intent.getIntExtra("display", -1);
-        Uri data = intent.getData();
-        if (value >= 0 || data == null || !"launcher-item".equals(data.getAuthority())) return value;
-        return pathInt(data, 1, -1);
+        Uri data = itemRoute(intent);
+        return data == null ? intent.getIntExtra("display", -1) : pathInt(data, 1, -1);
     }
     static String resolvedOperation(Intent intent) {
+        Uri data = itemRoute(intent);
+        if (data != null && data.getPathSegments().size() > 2) return data.getPathSegments().get(2);
         String value = intent.getStringExtra("operation");
-        Uri data = intent.getData();
-        if (value != null && !value.isBlank()) return value;
-        return data != null && "launcher-item".equals(data.getAuthority()) && data.getPathSegments().size() > 2
-                ? data.getPathSegments().get(2) : null;
+        return value == null || value.isBlank() ? null : value;
     }
     static String resolvedItem(Intent intent) {
+        Uri data = itemRoute(intent);
+        if (data != null && data.getPathSegments().size() > 3) return data.getPathSegments().get(3);
         String value = intent.getStringExtra("item");
-        Uri data = intent.getData();
-        if (value != null && !value.isBlank()) return value;
-        return data != null && "launcher-item".equals(data.getAuthority()) && data.getPathSegments().size() > 3
-                ? data.getPathSegments().get(3) : null;
+        return value == null || value.isBlank() ? null : value;
+    }
+    private static Uri itemRoute(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        if (data == null || !"flipcover".equals(data.getScheme())
+                || !"launcher-item".equals(data.getAuthority())
+                || data.getQuery() != null || data.getFragment() != null) return null;
+        List<String> path = data.getPathSegments();
+        if (path.size() != 4) return null;
+        int widgetId = pathInt(data, 0, -1);
+        int displayId = pathInt(data, 1, -1);
+        String operation = path.get(2), item = path.get(3);
+        // Collection routes are only for app tiles and folders. Reject malformed
+        // identities as a whole so old extras can be used as a safe fallback.
+        if (widgetId <= 0 || displayId <= 0
+                || !("launch".equals(operation) || "folder".equals(operation))
+                || item == null || item.isBlank()) return null;
+        return data;
     }
     private static int pathInt(Uri data, int index, int fallback) {
         try { return Integer.parseInt(data.getPathSegments().get(index)); }
@@ -56,8 +68,22 @@ public final class LauncherWidgetActivity extends Activity {
         Intent entry = getIntent();
         target = resolvedDisplay(entry); widget = resolvedWidget(entry); item = resolvedItem(entry); operation = resolvedOperation(entry);
         diagnostics = CoverApp.launcher(this).diagnostics; request = diagnostics.begin("native_card");
-        event("create restored=" + (saved != null) + " operation=" + operation + " itemPresent=" + (item != null)
-                + " dataRoute=" + ("launcher-item".equals(entry.getData() == null ? "" : entry.getData().getAuthority())));
+        Uri incomingRoute = entry.getData();
+        boolean validItemRoute = itemRoute(entry) != null;
+        boolean widgetExtra = entry.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID);
+        boolean displayExtra = entry.hasExtra("display");
+        boolean operationExtra = entry.hasExtra("operation");
+        boolean itemExtra = entry.hasExtra("item");
+        String routeSource = validItemRoute ? "uri" : incomingRoute == null ? "extras" : "extras_fallback";
+        String itemKind = item == null ? "none" : item.startsWith("app:") ? "app" : "other";
+        event("create restored=" + (saved != null) + " route=" + routeSource
+                + " uriPresent=" + (incomingRoute != null)
+                + " uriSchemeOk=" + (incomingRoute != null && "flipcover".equals(incomingRoute.getScheme()))
+                + " uriAuthorityOk=" + (incomingRoute != null && "launcher-item".equals(incomingRoute.getAuthority()))
+                + " uriPathCount=" + (incomingRoute == null ? 0 : incomingRoute.getPathSegments().size())
+                + " extras=" + widgetExtra + displayExtra + operationExtra + itemExtra
+                + " widget=" + widget + " target=" + target + " operation=" + operation
+                + " itemKind=" + itemKind + " itemLength=" + (item == null ? 0 : item.length()));
         application = "launch".equals(operation) || item != null && item.startsWith("app:") && "side".equals(operation);
         if (saved != null) { reject("restored_entry"); return; }
         if (!CoverApp.launcherWidgets(this).owns(widget)) { reject("widget_removed"); return; }
@@ -106,7 +132,18 @@ public final class LauncherWidgetActivity extends Activity {
             // accessibility singleton here: a stale non-null service is just as unsafe
             // as a missing service for this path.
             diagnostics.event(request, "dispatch via=standalone transport=activity");
-            android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
+            android.view.Display selected = Displays.selected(getApplicationContext(), prefs);
+            if (selected == null || selected.getDisplayId() != target
+                    || selected.getState() != android.view.Display.STATE_ON) {
+                diagnostics.event(request, "rejected reason=stale_target selected="
+                        + (selected == null ? -1 : selected.getDisplayId())
+                        + " selectedState=" + (selected == null ? android.view.Display.STATE_UNKNOWN : selected.getState()));
+                reject(selected == null || selected.getState() != android.view.Display.STATE_ON
+                        ? "display_not_on" : "display_changed");
+                return;
+            }
+            // Keep the display identity encoded in the card's route. Never silently
+            // retarget a stale card click to a newly selected display.
             requestAppLaunchConsent(prefs, () ->
                     CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast,
                             accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); }));

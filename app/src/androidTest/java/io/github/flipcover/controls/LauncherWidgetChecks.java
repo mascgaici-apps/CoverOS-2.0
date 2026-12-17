@@ -167,6 +167,47 @@ final class LauncherWidgetChecks {
             }
         }
     }
+    private void refreshedCollectionClick(Prefs prefs, LauncherWidgetBridge bridge, int widget, int target) {
+        String previousSort = prefs.hubSort();
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
+        try {
+            // Reverse the live catalog while the host is already attached. This exercises
+            // replacement of RemoteCollectionItems, not just initial adapter creation.
+            prefs.data.edit().putString("hub_sort", "reverse").commit();
+            List<AppCatalogCache.Entry> reordered = AppLauncherModel.select(
+                    CoverApp.catalog(activity).snapshot(), List.of(), prefs.workspaceAliases(),
+                    "", "reverse", List.of(), new AppSearchIndex(), prefs.hubUsage());
+            require(!reordered.isEmpty(), "reordered live catalog has at least one launch item");
+            String expected = reordered.get(0).id();
+            String label = AppLauncherModel.label(expected, prefs.workspaceAliases(), CoverApp.catalog(activity));
+            main(bridge::refresh);
+            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).setSelection(0));
+            until(() -> {
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                return grid != null && grid.getFirstVisiblePosition() == 0 && grid.getChildCount() > 0
+                        && described(grid.getChildAt(0), label) != null;
+            }, "attached native host replaces position zero after a sort update");
+            main(() -> {
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                View tile = grid.getChildCount() == 0 ? null : described(grid.getChildAt(0), label);
+                require(tile != null && tile.performClick(),
+                        "the refreshed first-position item remains clickable");
+            });
+            until(() -> monitor.getHits() > 0,
+                    "a click after collection replacement reaches the dedicated route Activity");
+            Activity routed = monitor.getLastActivity();
+            require(routed != null
+                            && expected.equals(LauncherWidgetActivity.resolvedItem(routed.getIntent()))
+                            && widget == LauncherWidgetActivity.resolvedWidget(routed.getIntent())
+                            && target == LauncherWidgetActivity.resolvedDisplay(routed.getIntent())
+                            && "launch".equals(LauncherWidgetActivity.resolvedOperation(routed.getIntent())),
+                    "refreshed visible item routes its own identity, widget and target display rather than a stale position");
+        } finally {
+            test.removeMonitor(monitor);
+            prefs.data.edit().putString("hub_sort", previousSort).commit();
+            main(bridge::refresh);
+        }
+    }
     private void scrollRail(android.widget.ListView list) {
         long down = SystemClock.uptimeMillis(); float x = list.getWidth() / 2f, start = list.getHeight() - 8, finish = 8;
         main(() -> { for (int i = 0; i <= 8; i++) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + i * 30, i == 0 ? android.view.MotionEvent.ACTION_DOWN : i == 8 ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_MOVE, x, start + (finish - start) * i / 8, 0); list.dispatchTouchEvent(event); event.recycle(); } });
@@ -213,14 +254,24 @@ final class LauncherWidgetChecks {
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
             // Exercise the actual GridView collection fill-in click with no AccessibilityService singleton.
-            main(() -> {
-                CoverService.instance = null; launchedDisplay.set(-1);
-                String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
-                View tile = described(card.findViewById(R.id.launcher_grid), label);
-                require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
-            });
-            until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
-            require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+            Instrumentation.ActivityMonitor routeMonitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
+            try {
+                main(() -> {
+                    CoverService.instance = null; launchedDisplay.set(-1);
+                    String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
+                    View tile = described(card.findViewById(R.id.launcher_grid), label);
+                    require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
+                });
+                until(() -> routeMonitor.getHits() > 0, "actual GridView tile reaches the dedicated launch Activity");
+                Activity routed = routeMonitor.getLastActivity();
+                require(routed != null
+                                && app.equals(LauncherWidgetActivity.resolvedItem(routed.getIntent()))
+                                && target == LauncherWidgetActivity.resolvedDisplay(routed.getIntent())
+                                && "launch".equals(LauncherWidgetActivity.resolvedOperation(routed.getIntent())),
+                        "real AppWidget-host click preserves the exact selected app identity, display and operation");
+                until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
+                require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+            } finally { test.removeMonitor(routeMonitor); }
             main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
@@ -420,6 +471,92 @@ final class LauncherWidgetChecks {
                         && "launch".equals(LauncherWidgetActivity.resolvedOperation(templateRoute))
                         && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(templateRoute)),
                 "merged collection click retains widget, display, operation and exact app identity");
+        Intent conflictingExtras = new Intent(templateRoute)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 999)
+                .putExtra("display", 0).putExtra("operation", "folder").putExtra("item", "stale:item");
+        require(LauncherWidgetActivity.resolvedWidget(conflictingExtras) == 73
+                        && LauncherWidgetActivity.resolvedDisplay(conflictingExtras) == 9
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(conflictingExtras))
+                        && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(conflictingExtras)),
+                "unique collection item URI wins over stale or conflicting template extras");
+        Intent folderTemplate = LauncherWidgetViews.templateIntent(74, 10);
+        Intent folderFill = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("74").appendPath("10")
+                .appendPath("folder").appendPath("folder:sample/id").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 74).putExtra("display", 10)
+                .putExtra("operation", "folder").putExtra("item", "folder:sample/id");
+        folderTemplate.fillIn(folderFill, 0);
+        require(LauncherWidgetActivity.resolvedWidget(folderTemplate) == 74
+                        && LauncherWidgetActivity.resolvedDisplay(folderTemplate) == 10
+                        && "folder".equals(LauncherWidgetActivity.resolvedOperation(folderTemplate))
+                        && "folder:sample/id".equals(LauncherWidgetActivity.resolvedItem(folderTemplate)),
+                "folder URI preserves its full identifier, including encoded slashes");
+        String[] routeIdentities = {
+                "app:com.example/com.example.MainActivity",
+                "app:pkg/Activity:with%percent",
+                "folder:目录/子目录%25",
+                "folder:📁:收藏夹"
+        };
+        for (String identity : routeIdentities) {
+            boolean folderIdentity = identity.startsWith("folder:");
+            Intent routeTemplate = LauncherWidgetViews.templateIntent(90, 19);
+            Intent routeFill = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                    .authority("launcher-item").appendPath("90").appendPath("19")
+                    .appendPath(folderIdentity ? "folder" : "launch").appendPath(identity).build());
+            routeTemplate.fillIn(routeFill, 0);
+            require(identity.equals(LauncherWidgetActivity.resolvedItem(routeTemplate)),
+                    "URI route round-trips exact app/folder identity including delimiters and Unicode: " + identity);
+        }
+        Intent sameTargetDifferentWidget = LauncherWidgetViews.templateIntent(91, 19);
+        Intent sameWidgetDifferentDisplay = LauncherWidgetViews.templateIntent(90, 20);
+        require(!templateRoute.filterEquals(sameTargetDifferentWidget)
+                        && !templateRoute.filterEquals(sameWidgetDifferentDisplay),
+                "mutable collection templates have distinct PendingIntent identities per widget and display");
+        Intent legacyRoute = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("broken").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 75).putExtra("display", 11)
+                .putExtra("operation", "launch").putExtra("item", "app:legacy");
+        require(LauncherWidgetActivity.resolvedWidget(legacyRoute) == 75
+                        && LauncherWidgetActivity.resolvedDisplay(legacyRoute) == 11
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(legacyRoute))
+                        && "app:legacy".equals(LauncherWidgetActivity.resolvedItem(legacyRoute)),
+                "malformed or incomplete item URI safely falls back to the legacy extras route");
+        Intent unrelatedRoute = new Intent().setData(new android.net.Uri.Builder().scheme("https")
+                .authority("launcher-item").appendPath("76").appendPath("12")
+                .appendPath("launch").appendPath("app:legacy").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 76).putExtra("display", 12)
+                .putExtra("operation", "launch").putExtra("item", "app:legacy");
+        require(LauncherWidgetActivity.resolvedWidget(unrelatedRoute) == 76
+                        && LauncherWidgetActivity.resolvedDisplay(unrelatedRoute) == 12
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(unrelatedRoute))
+                        && "app:legacy".equals(LauncherWidgetActivity.resolvedItem(unrelatedRoute)),
+                "unrelated URI schemes cannot masquerade as a widget item route");
+        Intent invalidIdentity = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("not-a-widget").appendPath("13")
+                .appendPath("launch").appendPath("app:legacy").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 77).putExtra("display", 14)
+                .putExtra("operation", "launch").putExtra("item", "app:fallback");
+        require(LauncherWidgetActivity.resolvedWidget(invalidIdentity) == 77
+                        && LauncherWidgetActivity.resolvedDisplay(invalidIdentity) == 14
+                        && "app:fallback".equals(LauncherWidgetActivity.resolvedItem(invalidIdentity)),
+                "non-numeric widget identity rejects the entire URI and falls back to extras");
+        Intent unsupportedOperation = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("78").appendPath("15")
+                .appendPath("side").appendPath("app:legacy").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 79).putExtra("display", 16)
+                .putExtra("operation", "launch").putExtra("item", "app:fallback");
+        require(LauncherWidgetActivity.resolvedWidget(unsupportedOperation) == 79
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(unsupportedOperation))
+                        && "app:fallback".equals(LauncherWidgetActivity.resolvedItem(unsupportedOperation)),
+                "unsupported collection operation cannot override a valid legacy route");
+        Intent decoratedRoute = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("80").appendPath("17")
+                .appendPath("launch").appendPath("app:legacy").appendQueryParameter("extra", "1").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 81).putExtra("display", 18)
+                .putExtra("operation", "launch").putExtra("item", "app:fallback");
+        require(LauncherWidgetActivity.resolvedWidget(decoratedRoute) == 81
+                        && LauncherWidgetActivity.resolvedDisplay(decoratedRoute) == 18,
+                "decorated collection URI is rejected instead of partially trusted");
         require(android.os.Build.HARDWARE.equals("ranchu") || android.os.Build.HARDWARE.equals("goldfish"), "disposable emulator guard");
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
@@ -441,6 +578,19 @@ final class LauncherWidgetChecks {
             List<String> all = new ArrayList<>(); for (AppCatalogCache.Entry app : testCatalog) all.add(app.id());
             String fixture = "app:" + new ComponentName(test.getContext(), LauncherLaunchFixtureActivity.class).flattenToString(); require(all.remove(fixture), "launch target discovered through shared app catalog"); all.add(0, fixture);
             AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(all).create(List.of(all.get(0), all.get(1)), "共享文件夹", 0).move(all.get(4), 35, false);
+            List<String> stableOrder = new ArrayList<>(layout.ordered());
+            Map<String, Long> stableIdentity = new java.util.HashMap<>();
+            java.util.Set<Long> uniqueStableIds = new java.util.HashSet<>();
+            for (String identity : stableOrder) {
+                long stableId = AppLauncherModel.itemId(identity);
+                require(uniqueStableIds.add(stableId), "every app and folder in the long catalog has a unique stable row ID");
+                stableIdentity.put(identity, stableId);
+            }
+            java.util.Collections.reverse(stableOrder);
+            for (String identity : stableOrder) {
+                require(AppLauncherModel.itemId(identity) == stableIdentity.get(identity),
+                        "row identity remains unchanged when catalog order is reversed: " + identity);
+            }
             prefs.saveWorkspace(layout, false); prefs.saveHubPins(List.of(all.get(2))); prefs.workspaceAlias(all.get(0), "共享别名");
             prefs.saveActions("favorites", List.of("rotation", "screenshot", "notification_list", "media", "torch", "controls", "wifi", "bluetooth", all.get(0)));
             activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -537,6 +687,7 @@ final class LauncherWidgetChecks {
                 require(grid.getHeight() > Ui.dp(activity, 185), "compacted chrome returns vertical space to the app grid");
                 fixedGrid(prefs);
             });
+            refreshedCollectionClick(prefs, bridge, ids[0], target);
             int originalGridHeight = card.findViewById(R.id.launcher_grid).getHeight();
             Bundle originalOptions = manager.getAppWidgetOptions(ids[0]), smallerOptions = new Bundle(originalOptions);
             smallerOptions.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 260); smallerOptions.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 260);
@@ -677,7 +828,6 @@ final class LauncherWidgetChecks {
             surfaceBroadcasts(bridge, ids[0], target);
             cardFrame("hub-180-card");
             main(() -> { described(card, "全部应用（固定显示）").performClick(); bridge.action(ids[0], target, "apps", ""); filledBackground(); require(card.findViewById(R.id.launcher_body).getVisibility() == View.VISIBLE, "180-degree native body cannot collapse"); });
-            folderReturn(prefs, bridge, ids[0], target, folder);
             nativeHostContinuity(context, prefs, ids[0], display.getDisplay());
             // Keep the fixture host on the primary display while rotating its target;
             // otherwise MainActivity recreation leaves the assertions on a detached card.
@@ -709,7 +859,6 @@ final class LauncherWidgetChecks {
                     });
                     cardFrame("hub-" + (rotation == Surface.ROTATION_90 ? "90" : "270") + "-" + hand);
                 }
-                folderReturn(prefs, bridge, ids[0], target, folder);
                 // Reproduce Samsung retaining the natural full-display dimensions
                 // while the actual native host follows the rotated display.
                 main(() -> {

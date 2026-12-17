@@ -89,33 +89,33 @@ final class LauncherWidgetViews {
         }
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
-        float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
-        // The Samsung card uses a native vertical ScrollView. The viewport belongs
-        // entirely to the app grid; no page strip is reserved.
+        float headerHeight = 0;
+        // The Samsung card uses a native GridView collection with vertical
+        // scrolling. The viewport belongs entirely to the app grid; no page strip is reserved.
         float pageHeight = 0;
-        float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
-        float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
-        float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
-        // Materialize every app row inside the native ScrollView. Samsung's Subscreen
-        // host can omit or delay collection adapters; explicit child PendingIntents
-        // keep every tile independently clickable without a RemoteViewsService or
-        // AccessibilityService, while ScrollView provides native vertical scrolling.
+        // The simplified cover card is intentionally edge-to-edge and borderless.
+        // Keep the legacy inset only for the non-hub widget; the six-column hub uses
+        // the full transparent card area so five complete rows fit its viewport.
+        float surfaceInset = hubLayout ? 0f : AppLauncherStyle.SURFACE_INSET;
+        float dockWidth = frame.width() - 2 * surfaceInset;
+        float width = frame.width() - 2 * surfaceInset;
+        float height = frame.height() - 2 * surfaceInset - pageHeight;
+        // Keep the app catalog in the native GridView collection. Its rows are
+        // supplied as RemoteCollectionItems, so Android can virtualize the visible
+        // window while preserving the six-column vertical-scroll layout. Each row
+        // receives its own fill-in route and shares the collection's Activity template.
         int columns = AppLauncherStyle.GRID_COLUMNS, rows = 5;
         if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
-        AppWorkspaceLayout saved = prefs.workspace();
-        if (cache.ready() && !cache.failed()) saved = AppLauncherModel.reconcile(saved, cache.snapshot(), pins, prefs.workspaceCompact());
-        AppWorkspaceLayout.Folder opened = saved.folder(state.folder);
-        if (opened == null) state.closeFolder();
-        if (opened != null) {
-            height = Math.max(0, height - AppLauncherStyle.FOLDER_RETURN_HEIGHT);
-            headerHeight = AppLauncherStyle.FOLDER_RETURN_HEIGHT;
-        }
+        // Keep this card deliberately simple: a flat app list, with no workspace
+        // folders or manual-position projection. This avoids folder tiles occupying
+        // launch slots and makes every visible cell map directly to one app ID.
+        state.closeFolder();
+        AppWorkspaceLayout.Folder opened = null;
         float gridHeight = height;
-        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
-        AppWorkspaceLayout layout;
-        if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
-        else if (prefs.hubSort().equals("manual")) layout = saved.project(columns, rows);
-        else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
+        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), List.of(), aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
+        AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(
+                selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()))
+                .project(columns, rows);
         int capacity = columns * rows;
         state.pages = Math.max(1, (layout.ordered().size() + capacity - 1) / capacity);
         state.page = Math.max(0, Math.min(state.page, state.pages - 1));
@@ -147,7 +147,7 @@ final class LauncherWidgetViews {
         // Keep the card's left and right safety margins symmetric. Previously the
         // width reserved two insets but the origin stayed at zero, making the right
         // gutter twice as wide as the left on the cover-screen card.
-        float contentLeft = AppLauncherStyle.SURFACE_INSET;
+        float contentLeft = surfaceInset;
         geometry(view, R.id.launcher_scroll, contentLeft, 0, width, gridHeight);
         geometry(view, R.id.launcher_empty, contentLeft, 0, width, height);
         if (hubLayout) {
@@ -194,7 +194,7 @@ final class LauncherWidgetViews {
         view.setContentDescription(R.id.launcher_grid, opened == null
                 ? "应用列表，六列，向上或向下滑动查看更多" : "文件夹，六列，向上或向下滑动查看更多");
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
-        float cellHeight = Math.max(44f, gridHeight / rows);
+        float cellHeight = Math.max(1f, gridHeight / rows);
         float cellWidth = width / columns;
         view.setInt(R.id.launcher_grid, "setNumColumns", columns);
         view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
@@ -210,9 +210,10 @@ final class LauncherWidgetViews {
             RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
             item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
-            // Samsung's cover host may drop collection fill-in extras. Give every
-            // cell a unique data URI as a second identity channel.
-            item.setOnClickFillInIntent(R.id.launcher_cell, itemIntent(id, folder != null));
+            // Put the row identity in the fill-in Intent's data URI as well as
+            // its legacy extras. The URI is the preferred route when present; these
+            // fields still travel together as one collection fill-in Intent.
+            item.setOnClickFillInIntent(R.id.launcher_cell, itemIntent(widget, display.getDisplayId(), id, folder != null));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
         view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(templateIntent()));
@@ -372,12 +373,12 @@ final class LauncherWidgetViews {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display.getDisplayId()).putExtra("operation", operation);
         if (item != null) intent.putExtra("item", item); return intent;
     }
-    private Intent itemIntent(String item, boolean folder) {
+    static Intent itemIntent(int widget, int display, String item, boolean folder) {
         Uri data = new Uri.Builder().scheme("flipcover").authority("launcher-item")
-                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId()))
+                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display))
                 .appendPath(folder ? "folder" : "launch").appendPath(item).build();
         return new Intent().setData(data).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
-                .putExtra("display", display.getDisplayId()).putExtra("operation", folder ? "folder" : "launch")
+                .putExtra("display", display).putExtra("operation", folder ? "folder" : "launch")
                 .putExtra("item", item);
     }
     static Intent templateIntent(int widget, int display) {

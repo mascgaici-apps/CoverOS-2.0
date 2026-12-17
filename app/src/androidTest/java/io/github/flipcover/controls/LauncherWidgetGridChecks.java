@@ -123,6 +123,13 @@ final class LauncherWidgetGridChecks {
             main(() -> {
                 android.widget.GridView apps = grid[0];
                 require(apps.getNumColumns() == 6, "cover card keeps exactly six columns");
+                View cardSurface = card[0].findViewById(R.id.launcher_background);
+                require(cardSurface != null && cardSurface.getBackground() != null
+                                && cardSurface.getBackground().getAlpha() == 0,
+                        "the full launcher card surface remains transparent and borderless");
+                View firstCell = apps.getChildAt(0);
+                require(firstCell != null && firstCell.getBackground() == null,
+                        "individual app cells have no background fill or border drawable");
                 require(apps.getAdapter().getCount() == appIds.size(),
                         "all installed apps are present in one continuous scroll collection");
                 require(apps.getChildCount() > 0, "first app rows are visible in the viewport");
@@ -131,14 +138,73 @@ final class LauncherWidgetGridChecks {
                         "Samsung card hides the recent-app strip");
                 require(card[0].findViewById(R.id.launcher_pager).getVisibility() == View.GONE,
                         "continuous vertical scrolling does not show page arrows");
-                if (appIds.size() > 30) {
-                    int before = apps.getFirstVisiblePosition();
-                    apps.smoothScrollBy(Math.max(1, apps.getHeight()), 350);
-                    test.waitForIdleSync();
-                    require(apps.getFirstVisiblePosition() > before,
-                            "vertical swipe/scroll reveals apps after the first 30");
-                }
+                require(apps.getChildCount() == Math.min(30, appIds.size()),
+                        "the initial viewport presents exactly five rows of six apps when the catalog has at least 30");
+                if (appIds.size() > 30) apps.setSelection(30);
             });
+            if (appIds.size() > 30) {
+                long scrollDeadline = android.os.SystemClock.uptimeMillis() + 3000;
+                int lastVisible = -1;
+                while (lastVisible < 30 && android.os.SystemClock.uptimeMillis() < scrollDeadline) {
+                    final int[] position = {-1};
+                    main(() -> position[0] = grid[0].getLastVisiblePosition());
+                    lastVisible = position[0];
+                    if (lastVisible < 30) android.os.SystemClock.sleep(40);
+                }
+                require(lastVisible >= 30,
+                        "the 31st app becomes visible after scrolling beyond the first 30 apps");
+            }
+            // Block the launch Activity in the disposable emulator. The test must
+            // verify routing without actually opening an arbitrary installed app.
+            Instrumentation.ActivityMonitor routeMonitor =
+                    test.addMonitor(LauncherWidgetActivity.class.getName(), null, true);
+            try {
+                List<AppCatalogCache.Entry> expectedOrder = AppLauncherModel.select(
+                        catalog.snapshot(), List.of(), prefs.workspaceAliases(), "",
+                        prefs.hubSort(), List.of(), new AppSearchIndex(), prefs.hubUsage());
+                int clickPosition = appIds.size() > 30 ? 30 : 0;
+                String expectedItem = expectedOrder.get(clickPosition).id();
+                String expectedLabel = AppLauncherModel.label(
+                        expectedItem, prefs.workspaceAliases(), catalog);
+                Intent expectedRoute = LauncherWidgetViews.itemIntent(widgetId, target, expectedItem, false);
+                require(expectedItem.equals(LauncherWidgetActivity.resolvedItem(expectedRoute))
+                                && widgetId == LauncherWidgetActivity.resolvedWidget(expectedRoute)
+                                && target == LauncherWidgetActivity.resolvedDisplay(expectedRoute)
+                                && "launch".equals(LauncherWidgetActivity.resolvedOperation(expectedRoute)),
+                        "the production route builder carries app ID, widget ID, display ID and launch operation together");
+                final int targetPosition = clickPosition;
+                main(() -> grid[0].setSelection(targetPosition));
+                long positionDeadline = android.os.SystemClock.uptimeMillis() + 3000;
+                int lastVisible = -1;
+                while (lastVisible < clickPosition && android.os.SystemClock.uptimeMillis() < positionDeadline) {
+                    final int[] position = {-1};
+                    main(() -> position[0] = grid[0].getLastVisiblePosition());
+                    lastVisible = position[0];
+                    if (lastVisible < clickPosition) android.os.SystemClock.sleep(40);
+                }
+                require(lastVisible >= clickPosition, "the selected app row is visible before its click is tested");
+                main(() -> {
+                    android.widget.GridView apps = grid[0];
+                    int childIndex = targetPosition - apps.getFirstVisiblePosition();
+                    View tile = childIndex >= 0 && childIndex < apps.getChildCount()
+                            ? apps.getChildAt(childIndex) : null;
+                    require(tile != null && tile.isClickable(),
+                            "the selected visible app has a real collection click target");
+                    CharSequence description = tile.getContentDescription();
+                    require(description != null && description.toString().startsWith(expectedLabel),
+                            "the selected tile represents the expected app, including apps after the first 30");
+                    require(tile.performClick(), "tapping the selected app tile dispatches its fill-in route");
+                });
+                long routeDeadline = android.os.SystemClock.uptimeMillis() + 8000;
+                while (routeMonitor.getHits() == 0
+                        && android.os.SystemClock.uptimeMillis() < routeDeadline) {
+                    android.os.SystemClock.sleep(50);
+                }
+                require(routeMonitor.getHits() > 0,
+                        "a real GridView tile tap reaches the dedicated launch Activity without launching the selected app");
+            } finally {
+                test.removeMonitor(routeMonitor);
+            }
             return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
         } finally {
             int cleanupId = widgetId;
