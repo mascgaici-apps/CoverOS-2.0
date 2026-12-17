@@ -390,7 +390,12 @@ final class LauncherWidgetGridChecks {
                 if (cleanupId >= 0) {
                     Bundle hidden = new Bundle(); hidden.putBoolean("visible", false);
                     bridge.optionsChanged(cleanupId, hidden);
+                    long[] ownerToken = bridge.launchOwnerToken(cleanupId);
+                    require(ownerToken != null && bridge.launchOwnerActive(cleanupId, ownerToken[0], ownerToken[1]),
+                            "native-card fallback token is valid while its owning card remains active");
                     bridge.remove(cleanupId);
+                    require(!bridge.launchOwnerActive(cleanupId, ownerToken[0], ownerToken[1]),
+                            "removing a native card invalidates any pending foreground-handoff launch token");
                 }
                 host.stopListening();
                 if (cleanupId >= 0) host.deleteAppWidgetId(cleanupId);
