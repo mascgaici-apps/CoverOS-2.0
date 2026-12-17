@@ -46,6 +46,22 @@ final class LauncherWidgetGridChecks {
         Activity activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AppCatalogCache catalog = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> entries = catalog.entriesBlocking();
+        // The CI emulator may have fewer than 31 installed apps. Add disposable
+        // catalog-only entries so the real AppWidgetHost scroll/click check always
+        // exercises an item beyond the first five rows.
+        if (entries.size() <= 30) {
+            List<AppCatalogCache.Entry> fixture = new ArrayList<>(entries);
+            for (int i = 0; fixture.size() <= 30; i++) {
+                String component = new ComponentName(context.getPackageName(),
+                        context.getPackageName() + ".SyntheticNativeGridEntry" + i).flattenToString();
+                String id = "app:" + component;
+                String label = "原生滚动测试应用 " + (i + 1);
+                fixture.add(new AppCatalogCache.Entry(id, label, context.getPackageName(),
+                        label.toLowerCase(java.util.Locale.ROOT)));
+            }
+            catalog.setTestEntries(fixture);
+            entries = catalog.snapshot();
+        }
         List<AppCatalogCache.Entry> defaultOrder = AppLauncherModel.select(
                 entries, List.of(), prefs.workspaceAliases(), "", "manual",
                 List.of(), new AppSearchIndex(), Map.of());
@@ -272,6 +288,7 @@ final class LauncherWidgetGridChecks {
             }
             return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
         } finally {
+            catalog.setTestEntries(null);
             int cleanupId = widgetId;
             main(() -> {
                 if (cleanupId >= 0) {
