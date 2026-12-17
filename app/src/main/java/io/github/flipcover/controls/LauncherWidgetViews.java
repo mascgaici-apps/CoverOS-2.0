@@ -89,7 +89,7 @@ final class LauncherWidgetViews {
         }
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
-        float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
+        float headerHeight = 0;
         // The Samsung card uses a native GridView collection with vertical
         // scrolling. The viewport belongs entirely to the app grid; no page strip is reserved.
         float pageHeight = 0;
@@ -194,7 +194,7 @@ final class LauncherWidgetViews {
         view.setContentDescription(R.id.launcher_grid, opened == null
                 ? "应用列表，六列，向上或向下滑动查看更多" : "文件夹，六列，向上或向下滑动查看更多");
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
-        float cellHeight = Math.max(44f, gridHeight / rows);
+        float cellHeight = Math.max(1f, gridHeight / rows);
         float cellWidth = width / columns;
         view.setInt(R.id.launcher_grid, "setNumColumns", columns);
         view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
