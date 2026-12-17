@@ -56,7 +56,15 @@ public final class AppLaunchActivity extends Activity {
             return;
         }
         try {
-            getPackageManager().getActivityInfo(component, 0);
+            // The package may be disabled, replaced, or have its launcher alias
+            // toggled after the card preflight but before this foreground handoff.
+            // Re-resolve the exact launcher component immediately before dispatch.
+            if (!AppLauncher.validLaunchComponent(this, component)) {
+                diagnostics.event(request, "handoff_component_no_longer_launchable");
+                Toast.makeText(this, "应用入口已失效，请刷新应用列表", Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
             Intent app = AppLauncher.applicationIntent(component);
             startActivity(app, ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
             diagnostics.event(request, "handoff_start_activity returned visibility=unconfirmed");
