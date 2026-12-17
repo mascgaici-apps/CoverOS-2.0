@@ -167,6 +167,42 @@ final class LauncherWidgetChecks {
             }
         }
     }
+    private void refreshedCollectionClick(Prefs prefs, LauncherWidgetBridge bridge, int widget, int target) {
+        String previousSort = prefs.hubSort();
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
+        try {
+            // Reverse the live catalog while the host is already attached. This exercises
+            // replacement of RemoteCollectionItems, not just initial adapter creation.
+            prefs.data.edit().putString("hub_sort", "reverse").commit();
+            List<AppCatalogCache.Entry> reordered = AppLauncherModel.select(
+                    CoverApp.catalog(activity).snapshot(), prefs.hubPins(), prefs.workspaceAliases(),
+                    "", "reverse", List.of(), new AppSearchIndex(), prefs.hubUsage());
+            require(!reordered.isEmpty(), "reordered live catalog has at least one launch item");
+            String expected = reordered.get(0).id();
+            String label = AppLauncherModel.label(expected, prefs.workspaceAliases(), CoverApp.catalog(activity));
+            bridge.refresh();
+            until(() -> described(card.findViewById(R.id.launcher_grid), label) != null,
+                    "attached native host replaces the displayed collection after a sort update");
+            main(() -> {
+                View tile = described(card.findViewById(R.id.launcher_grid), label);
+                require(tile != null && tile.performClick(),
+                        "the first item in the refreshed collection remains clickable");
+            });
+            until(() -> monitor.getHits() > 0,
+                    "a click after collection replacement reaches the dedicated route Activity");
+            Activity routed = monitor.getLastActivity();
+            require(routed != null
+                            && expected.equals(LauncherWidgetActivity.resolvedItem(routed.getIntent()))
+                            && widget == LauncherWidgetActivity.resolvedWidget(routed.getIntent())
+                            && target == LauncherWidgetActivity.resolvedDisplay(routed.getIntent())
+                            && "launch".equals(LauncherWidgetActivity.resolvedOperation(routed.getIntent())),
+                    "refreshed visible item routes its own identity, widget and target display rather than a stale position");
+        } finally {
+            test.removeMonitor(monitor);
+            prefs.data.edit().putString("hub_sort", previousSort).commit();
+            bridge.refresh();
+        }
+    }
     private void scrollRail(android.widget.ListView list) {
         long down = SystemClock.uptimeMillis(); float x = list.getWidth() / 2f, start = list.getHeight() - 8, finish = 8;
         main(() -> { for (int i = 0; i <= 8; i++) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + i * 30, i == 0 ? android.view.MotionEvent.ACTION_DOWN : i == 8 ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_MOVE, x, start + (finish - start) * i / 8, 0); list.dispatchTouchEvent(event); event.recycle(); } });
@@ -646,6 +682,7 @@ final class LauncherWidgetChecks {
                 require(grid.getHeight() > Ui.dp(activity, 185), "compacted chrome returns vertical space to the app grid");
                 fixedGrid(prefs);
             });
+            refreshedCollectionClick(prefs, bridge, ids[0], target);
             int originalGridHeight = card.findViewById(R.id.launcher_grid).getHeight();
             Bundle originalOptions = manager.getAppWidgetOptions(ids[0]), smallerOptions = new Bundle(originalOptions);
             smallerOptions.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 260); smallerOptions.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 260);
