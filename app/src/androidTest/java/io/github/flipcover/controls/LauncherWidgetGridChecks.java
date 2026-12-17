@@ -221,8 +221,19 @@ final class LauncherWidgetGridChecks {
                         "individual app cells have no visible background fill or border");
                 android.widget.ImageView firstIcon = firstCell == null
                         ? null : firstCell.findViewById(R.id.launcher_icon);
-                require(firstIcon != null && firstIcon.getColorFilter() == null,
+                require(firstIcon != null && firstIcon.getColorFilter() == null
+                                && firstIcon.getImageTintList() == null,
                         "application icons retain their native colors without a card-level tint");
+                // Check every tile currently inflated by GridView, not just the
+                // first package icon: resource-backed and bitmap-fallback icons
+                // must both keep their own artwork and original color treatment.
+                for (int index = 0; index < apps.getChildCount(); index++) {
+                    View tile = apps.getChildAt(index);
+                    android.widget.ImageView icon = tile.findViewById(R.id.launcher_icon);
+                    require(icon != null && icon.getColorFilter() == null
+                                    && icon.getImageTintList() == null,
+                            "every visible app icon remains untinted in the native card");
+                }
                 require(apps.getAdapter().getCount() == appIds.size(),
                         "all installed apps are present in one continuous scroll collection");
                 require(apps.getChildCount() > 0, "first app rows are visible in the viewport");
