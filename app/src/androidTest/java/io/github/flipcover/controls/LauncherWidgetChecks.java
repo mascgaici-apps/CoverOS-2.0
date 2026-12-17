@@ -449,6 +449,16 @@ final class LauncherWidgetChecks {
                         && "launch".equals(LauncherWidgetActivity.resolvedOperation(legacyRoute))
                         && "app:legacy".equals(LauncherWidgetActivity.resolvedItem(legacyRoute)),
                 "malformed or incomplete item URI safely falls back to the legacy extras route");
+        Intent unrelatedRoute = new Intent().setData(new android.net.Uri.Builder().scheme("https")
+                .authority("launcher-item").appendPath("76").appendPath("12")
+                .appendPath("launch").appendPath("app:legacy").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 76).putExtra("display", 12)
+                .putExtra("operation", "launch").putExtra("item", "app:legacy");
+        require(LauncherWidgetActivity.resolvedWidget(unrelatedRoute) == 76
+                        && LauncherWidgetActivity.resolvedDisplay(unrelatedRoute) == 12
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(unrelatedRoute))
+                        && "app:legacy".equals(LauncherWidgetActivity.resolvedItem(unrelatedRoute)),
+                "unrelated URI schemes cannot masquerade as a widget item route");
         require(android.os.Build.HARDWARE.equals("ranchu") || android.os.Build.HARDWARE.equals("goldfish"), "disposable emulator guard");
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
