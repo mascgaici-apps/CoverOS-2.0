@@ -388,11 +388,16 @@ final class LauncherWidgetGridChecks {
             int cleanupId = widgetId;
             main(() -> {
                 if (cleanupId >= 0) {
+                    long[] beforeHide = bridge.launchOwnerToken(cleanupId);
+                    require(beforeHide != null && bridge.launchOwnerActive(cleanupId, beforeHide[0], beforeHide[1]),
+                            "native-card fallback token is valid while its owning card remains active");
                     Bundle hidden = new Bundle(); hidden.putBoolean("visible", false);
                     bridge.optionsChanged(cleanupId, hidden);
+                    require(!bridge.launchOwnerActive(cleanupId, beforeHide[0], beforeHide[1]),
+                            "hiding a native card invalidates its pending foreground-handoff launch token");
                     long[] ownerToken = bridge.launchOwnerToken(cleanupId);
                     require(ownerToken != null && bridge.launchOwnerActive(cleanupId, ownerToken[0], ownerToken[1]),
-                            "native-card fallback token is valid while its owning card remains active");
+                            "a new token remains valid for the still-bound card after a visibility transition");
                     bridge.remove(cleanupId);
                     require(!bridge.launchOwnerActive(cleanupId, ownerToken[0], ownerToken[1]),
                             "removing a native card invalidates any pending foreground-handoff launch token");
