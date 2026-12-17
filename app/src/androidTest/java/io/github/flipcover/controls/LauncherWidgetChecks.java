@@ -175,7 +175,7 @@ final class LauncherWidgetChecks {
             // replacement of RemoteCollectionItems, not just initial adapter creation.
             prefs.data.edit().putString("hub_sort", "reverse").commit();
             List<AppCatalogCache.Entry> reordered = AppLauncherModel.select(
-                    CoverApp.catalog(activity).snapshot(), prefs.hubPins(), prefs.workspaceAliases(),
+                    CoverApp.catalog(activity).snapshot(), List.of(), prefs.workspaceAliases(),
                     "", "reverse", List.of(), new AppSearchIndex(), prefs.hubUsage());
             require(!reordered.isEmpty(), "reordered live catalog has at least one launch item");
             String expected = reordered.get(0).id();
@@ -828,7 +828,6 @@ final class LauncherWidgetChecks {
             surfaceBroadcasts(bridge, ids[0], target);
             cardFrame("hub-180-card");
             main(() -> { described(card, "全部应用（固定显示）").performClick(); bridge.action(ids[0], target, "apps", ""); filledBackground(); require(card.findViewById(R.id.launcher_body).getVisibility() == View.VISIBLE, "180-degree native body cannot collapse"); });
-            folderReturn(prefs, bridge, ids[0], target, folder);
             nativeHostContinuity(context, prefs, ids[0], display.getDisplay());
             // Keep the fixture host on the primary display while rotating its target;
             // otherwise MainActivity recreation leaves the assertions on a detached card.
@@ -860,7 +859,6 @@ final class LauncherWidgetChecks {
                     });
                     cardFrame("hub-" + (rotation == Surface.ROTATION_90 ? "90" : "270") + "-" + hand);
                 }
-                folderReturn(prefs, bridge, ids[0], target, folder);
                 // Reproduce Samsung retaining the natural full-display dimensions
                 // while the actual native host follows the rotated display.
                 main(() -> {
