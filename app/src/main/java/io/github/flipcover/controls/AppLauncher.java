@@ -71,6 +71,9 @@ final class AppLauncher {
         launch(context, prefs, id, target, request, ownerReady, message, completed);
     }
     void launch(Context context, Prefs prefs, String id, int target, long request, BooleanSupplier ownerReady, Consumer<String> message, Consumer<Boolean> completed) {
+        launch(context, prefs, id, target, request, ownerReady, message, completed, -1, -1L, -1L);
+    }
+    void launch(Context context, Prefs prefs, String id, int target, long request, BooleanSupplier ownerReady, Consumer<String> message, Consumer<Boolean> completed, int ownerWidget, long ownerGeneration, long ownerCardGeneration) {
         ComponentName component = id != null && id.startsWith("app:") ? ActionCatalog.component(id) : null;
         Check initial = check(context, prefs, target); boolean owner = ownerReady.getAsBoolean();
         String reason = component == null || !validLaunchComponent(context, component)
@@ -128,6 +131,9 @@ final class AppLauncher {
                                 .putExtra(AppLaunchActivity.EXTRA_COMPONENT, component.flattenToString())
                                 .putExtra(AppLaunchActivity.EXTRA_DISPLAY, target)
                                 .putExtra(AppLaunchActivity.EXTRA_REQUEST, request)
+                                .putExtra(AppLaunchActivity.EXTRA_OWNER_WIDGET, ownerWidget)
+                                .putExtra(AppLaunchActivity.EXTRA_OWNER_GENERATION, ownerGeneration)
+                                .putExtra(AppLaunchActivity.EXTRA_OWNER_CARD_GENERATION, ownerCardGeneration)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
                         ActivityOptions creator = ActivityOptions.makeBasic().setLaunchDisplayId(target);
                         if (android.os.Build.VERSION.SDK_INT >= 34)
