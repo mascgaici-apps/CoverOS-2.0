@@ -176,7 +176,6 @@ final class LauncherWidgetGridChecks {
                     if (lastVisible < clickPosition) android.os.SystemClock.sleep(40);
                 }
                 require(lastVisible >= clickPosition, "the selected app row is visible before its click is tested");
-                final int firstVisible = grid[0].getFirstVisiblePosition();
                 main(() -> {
                     android.widget.GridView apps = grid[0];
                     int childIndex = targetPosition - apps.getFirstVisiblePosition();
