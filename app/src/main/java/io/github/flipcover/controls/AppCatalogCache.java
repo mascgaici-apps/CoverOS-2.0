@@ -130,7 +130,12 @@ final class AppCatalogCache {
     }
     private void notifyCatalog() { for (Listener listener : List.copyOf(listeners)) listener.catalogChanged(); }
     void invalidate() {
-        synchronized (stateLock) { generation++; iconGeneration++; failed = false; icons.evictAll(); extraLabels.evictAll(); failedIcons.evictAll(); }
+        synchronized (stateLock) {
+            generation++; iconGeneration++; failed = false;
+            icons.evictAll(); extraLabels.evictAll(); failedIcons.evictAll();
+            pendingIcons.clear(); changedIcons.clear();
+        }
+        main.removeCallbacks(deliverIcons);
         // Coalesce package-replace broadcasts and rebuild lazily when the UI is closed.
         main.removeCallbacks(refreshCatalog); if (!listeners.isEmpty()) main.postDelayed(refreshCatalog, 200);
     }
@@ -146,6 +151,12 @@ final class AppCatalogCache {
             pendingIcons.add(pendingKey);
         }
         worker.execute(() -> {
+            // Package changes or memory pressure can invalidate queued icon work.
+            // Drop obsolete jobs before touching PackageManager so a burst of stale
+            // requests cannot delay the current catalog's visible icons.
+            synchronized (stateLock) {
+                if (requested != iconGeneration) { pendingIcons.remove(pendingKey); return; }
+            }
             Bitmap bitmap = null; String name = null;
             try {
                 name = ActionCatalog.label(context, id);
@@ -157,16 +168,22 @@ final class AppCatalogCache {
             } catch (RuntimeException ignored) { }
             synchronized (stateLock) {
                 pendingIcons.remove(pendingKey);
-                if (requested != iconGeneration) { bitmap = null; }
-                if (bitmap != null) { icons.put(id, bitmap); if (name != null) extraLabels.put(id, name); }
-                else if (requested == iconGeneration) failedIcons.put(id, true);
-                changedIcons.add(id);
-                if (!main.hasCallbacks(deliverIcons)) main.postDelayed(deliverIcons, 16);
+                if (requested == iconGeneration) {
+                    if (bitmap != null) { icons.put(id, bitmap); if (name != null) extraLabels.put(id, name); }
+                    else failedIcons.put(id, true);
+                    changedIcons.add(id);
+                    if (!main.hasCallbacks(deliverIcons)) main.postDelayed(deliverIcons, 16);
+                }
             }
         });
         return true;
     }
-    void trimMemory() { synchronized (stateLock) { iconGeneration++; icons.evictAll(); } }
+    void trimMemory() {
+        synchronized (stateLock) {
+            iconGeneration++; icons.evictAll(); pendingIcons.clear(); changedIcons.clear();
+        }
+        main.removeCallbacks(deliverIcons);
+    }
     int scanCount() { return scans; }
     int contentGeneration() { return generation; }
     int decodeCount() { return decodes; }
