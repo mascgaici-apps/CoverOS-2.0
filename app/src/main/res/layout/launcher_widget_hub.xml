@@ -1,6 +1,6 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/launcher_background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
-    <LinearLayout android:id="@+id/launcher_panel" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:layout_gravity="top|left">
-        <FrameLayout android:id="@+id/launcher_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <LinearLayout android:id="@+id/launcher_panel" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:layout_gravity="top|left" android:background="@android:color/transparent">
+        <FrameLayout android:id="@+id/launcher_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent">
             <LinearLayout android:id="@+id/launcher_catalog" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@android:color/transparent">
                 <FrameLayout android:id="@+id/launcher_header" android:layout_width="match_parent" android:layout_height="30dp">
                     <TextView android:id="@+id/launcher_back" android:layout_width="24dp" android:layout_height="match_parent" android:text="‹" android:textSize="18dp" android:gravity="center" android:textColor="#F2F5F8" android:visibility="gone" android:singleLine="true" android:ellipsize="end" android:contentDescription="返回应用列表" />
@@ -15,9 +15,9 @@
                     <TextView android:id="@+id/launcher_refresh_status" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
                 </LinearLayout>
                 <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-                    <FrameLayout android:id="@+id/launcher_scroll" android:layout_width="match_parent" android:layout_height="match_parent">
-                        <FrameLayout android:id="@+id/launcher_grid_scroller" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="false" android:focusable="false">
-                            <GridView android:id="@+id/launcher_grid" android:layout_width="match_parent" android:layout_height="match_parent" android:numColumns="6" android:stretchMode="columnWidth" android:verticalSpacing="0dp" android:horizontalSpacing="0dp" android:clipToPadding="false" android:padding="0dp" android:scrollbars="none" android:overScrollMode="never" android:contentDescription="应用列表，六列，向上或向下滑动查看更多" />
+                    <FrameLayout android:id="@+id/launcher_scroll" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+                        <FrameLayout android:id="@+id/launcher_grid_scroller" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="false" android:focusable="false" android:background="@android:color/transparent">
+                            <GridView android:id="@+id/launcher_grid" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent" android:listSelector="@android:color/transparent" android:numColumns="6" android:stretchMode="columnWidth" android:verticalSpacing="0dp" android:horizontalSpacing="0dp" android:clipToPadding="false" android:padding="0dp" android:scrollbars="none" android:overScrollMode="never" android:contentDescription="应用列表，六列，向上或向下滑动查看更多" />
                         </FrameLayout>
                     </FrameLayout>
                     <TextView android:id="@+id/launcher_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="13dp" android:textColor="#B3B9C3" />
