@@ -84,6 +84,10 @@ final class AppLauncher {
                                         completed.accept(false);
                                     }
                                 });
+                        // Shizuku dispatch completes asynchronously. Its callback owns
+                        // the result; do not report success merely because the request
+                        // was queued, and do not record a launch before shell responds.
+                        return;
                     } else {
                         // Without Shizuku, use the foreground Activity trampoline and Android 14+ BAL opt-in.
                         Intent handoff = new Intent(context, AppLaunchActivity.class)
