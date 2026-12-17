@@ -25,6 +25,9 @@ import org.json.JSONObject;
 
 /** RemoteViews adapter for the same workspace, folder tree, launcher rules and design tokens. */
 final class LauncherWidgetViews {
+    // The hub uses an empty query; matches() returns before touching the index cache.
+    // Reuse this immutable-in-practice index instead of allocating one per card refresh.
+    private static final AppSearchIndex EMPTY_QUERY_INDEX = new AppSearchIndex();
     private final Context context;
     private final Prefs prefs;
     private final AppCatalogCache cache;
@@ -112,7 +115,7 @@ final class LauncherWidgetViews {
         state.closeFolder();
         AppWorkspaceLayout.Folder opened = null;
         float gridHeight = height;
-        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), List.of(), aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
+        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), List.of(), aliases, "", prefs.hubSort(), recents.tasks(), EMPTY_QUERY_INDEX, prefs.hubUsage());
         // Consume catalog entries directly; avoid a temporary ID list and stream
         // pipeline on every full RemoteViews collection rebuild.
         AppWorkspaceLayout layout = AppWorkspaceLayout.sequentialEntries(selected, columns, rows);
