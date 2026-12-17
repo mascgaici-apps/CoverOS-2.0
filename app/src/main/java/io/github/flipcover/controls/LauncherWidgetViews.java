@@ -115,7 +115,15 @@ final class LauncherWidgetViews {
         state.closeFolder();
         AppWorkspaceLayout.Folder opened = null;
         float gridHeight = height;
-        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), List.of(), aliases, "", prefs.hubSort(), recents.tasks(), EMPTY_QUERY_INDEX, prefs.hubUsage());
+        String hubSort = prefs.hubSort();
+        // The default name/manual order needs neither task ranking nor usage statistics.
+        // Avoid querying recent tasks and parsing the persisted usage map on ordinary refreshes.
+        List<RecentTasks.Task> sortTasks = hubSort.equals("recent") ? recents.tasks() : List.of();
+        Map<String, AppLauncherModel.Usage> sortUsage =
+                hubSort.equals("used_most") || hubSort.equals("used_least") || hubSort.equals("last_used")
+                        ? prefs.hubUsage() : Map.of();
+        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(
+                cache.snapshot(), List.of(), aliases, "", hubSort, sortTasks, EMPTY_QUERY_INDEX, sortUsage);
         // Consume catalog entries directly; avoid a temporary ID list and stream
         // pipeline on every full RemoteViews collection rebuild.
         AppWorkspaceLayout layout = AppWorkspaceLayout.sequentialEntries(selected, columns, rows);
