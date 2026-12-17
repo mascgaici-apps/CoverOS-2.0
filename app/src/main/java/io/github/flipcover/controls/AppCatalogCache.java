@@ -30,8 +30,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Process-wide installed-app metadata and bounded icons. Never stores usage or task history. */
 final class AppCatalogCache {
-    record Entry(String id, String label, String packageName, String searchKey, long firstInstallTime) {
-        Entry(String id, String label, String packageName, String searchKey) { this(id, label, packageName, searchKey, 0L); }
+    record Entry(String id, String label, String packageName, String searchKey, long firstInstallTime, int iconResource) {
+        Entry(String id, String label, String packageName, String searchKey, long firstInstallTime) {
+            this(id, label, packageName, searchKey, firstInstallTime, 0);
+        }
+        Entry(String id, String label, String packageName, String searchKey) {
+            this(id, label, packageName, searchKey, 0L, 0);
+        }
     }
     private record Snapshot(int generation, List<Entry> entries, Map<String, Entry> byId, Map<String, String> launchers) { }
     interface Listener { void catalogChanged(); void iconsChanged(Set<String> ids); }
@@ -84,6 +89,12 @@ final class AppCatalogCache {
     boolean failed() { return failed; }
     String label(String id) { List<Entry> fixture = testEntries; if (fixture != null) for (Entry entry : fixture) if (entry.id.equals(id)) return entry.label; Snapshot value = snapshot; Entry entry = value == null || value.generation != generation ? null : value.byId.get(id); return entry == null ? extraLabels.get(id) : entry.label; }
     String launcher(String packageName) { Snapshot value = snapshot; return value == null ? null : value.launchers.get(packageName); }
+    Entry entry(String id) {
+        List<Entry> fixture = testEntries;
+        if (fixture != null) for (Entry value : fixture) if (value.id.equals(id)) return value;
+        Snapshot value = snapshot;
+        return value == null || value.generation != generation ? null : value.byId.get(id);
+    }
     void observe(Listener listener) { listeners.add(listener); warm(); }
     void unobserve(Listener listener) { listeners.remove(listener); }
     void warm() {
@@ -113,7 +124,9 @@ final class AppCatalogCache {
                     try { label = info.loadLabel(context.getPackageManager()).toString(); } catch (RuntimeException e) { label = info.activityInfo.packageName; }
                     String packageName = info.activityInfo.packageName; Long installed = installTimes.get(packageName);
                     if (installed == null) { try { installed = context.getPackageManager().getPackageInfo(packageName, 0).firstInstallTime; } catch (android.content.pm.PackageManager.NameNotFoundException ignored) { installed = 0L; } installTimes.put(packageName, installed); }
-                    found.put(id, new Entry(id, label, packageName, label.toLowerCase(Locale.ROOT), installed));
+                    int iconResource = info.activityInfo.getIconResource();
+                    if (iconResource == 0 && info.activityInfo.applicationInfo != null) iconResource = info.activityInfo.applicationInfo.icon;
+                    found.put(id, new Entry(id, label, packageName, label.toLowerCase(Locale.ROOT), installed, iconResource));
                     if (found.size() == 1000) break;
                 }
                 List<Entry> entries = new ArrayList<>(found.values()); Collator order = Collator.getInstance(context.getResources().getConfiguration().getLocales().get(0));
