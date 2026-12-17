@@ -24,6 +24,22 @@ final class AppLaunchChecks {
         while (received.get() == null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50);
         require(received.get() != null, "fixture resumes on the requested display"); return received.get();
     }
+    private void handoffLock(AppLauncher launcher) {
+        try {
+            java.lang.reflect.Field busy = AppLauncher.class.getDeclaredField("busy");
+            java.lang.reflect.Field request = AppLauncher.class.getDeclaredField("handoffRequest");
+            busy.setAccessible(true); request.setAccessible(true);
+            busy.setBoolean(launcher, true); request.setLong(launcher, 102L);
+            launcher.finishHandoff(101L);
+            require(busy.getBoolean(launcher) && request.getLong(launcher) == 102L,
+                    "stale handoff completion cannot release a newer request lock");
+            launcher.finishHandoff(102L);
+            require(!busy.getBoolean(launcher) && request.getLong(launcher) == -1L,
+                    "matching handoff completion releases the serialized launch lock");
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError("handoff lock regression check failed", error);
+        }
+    }
     String run() {
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context);
         boolean hadDisplay = prefs.data.contains("display"); int previousDisplay = prefs.displayId();
@@ -47,6 +63,7 @@ final class AppLaunchChecks {
             require(Displays.selected(host, prefs) != null && Displays.selected(host, prefs).getDisplayId() == target, "Activity and non-Activity contexts select the same physical cover");
             prefs.data.edit().putInt("display", target).commit();
             AppLauncher launcher = new AppLauncher();
+            handoffLock(launcher);
             test.runOnMainSync(() -> launcher.launch(context, prefs, "app:" + component.flattenToString(), target, () -> true, message -> { throw new AssertionError(message); }, accepted -> require(accepted, "launch accepted")));
             Intent root = result(received); require(root.getIntExtra("display", -1) == target && !root.getBooleanExtra("detail", false), "cold launch reaches the secondary root");
             int task = root.getIntExtra("task", -1); String instance = root.getStringExtra("instance");
