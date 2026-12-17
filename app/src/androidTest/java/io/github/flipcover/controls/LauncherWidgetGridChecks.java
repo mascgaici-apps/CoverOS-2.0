@@ -149,16 +149,31 @@ final class LauncherWidgetGridChecks {
             }
             Instrumentation.ActivityMonitor routeMonitor =
                     test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
+            Activity routed = null;
             try {
                 final String expectedItem = AppLauncherModel.select(
                         catalog.snapshot(), List.of(), prefs.workspaceAliases(), "",
                         prefs.hubSort(), List.of(), new AppSearchIndex(), prefs.hubUsage()).get(0).id();
+                final String expectedLabel = AppLauncherModel.label(
+                        expectedItem, prefs.workspaceAliases(), catalog);
+                main(() -> grid[0].setSelection(0));
+                long topDeadline = android.os.SystemClock.uptimeMillis() + 3000;
+                int firstVisible = -1;
+                while (firstVisible != 0 && android.os.SystemClock.uptimeMillis() < topDeadline) {
+                    final int[] position = {-1};
+                    main(() -> position[0] = grid[0].getFirstVisiblePosition());
+                    firstVisible = position[0];
+                    if (firstVisible != 0) android.os.SystemClock.sleep(40);
+                }
+                require(firstVisible == 0, "the collection returns to its first app before launch routing is checked");
                 main(() -> {
                     android.widget.GridView apps = grid[0];
-                    apps.setSelection(0);
                     View first = apps.getChildAt(0);
                     require(first != null && first.isClickable(),
                             "the first visible app has a real collection click target");
+                    CharSequence description = first.getContentDescription();
+                    require(description != null && description.toString().startsWith(expectedLabel),
+                            "the first visible tile represents the expected first app, not a stale scroll position");
                     require(first.performClick(), "tapping the first visible app tile dispatches its fill-in route");
                 });
                 long routeDeadline = android.os.SystemClock.uptimeMillis() + 8000;
@@ -166,7 +181,7 @@ final class LauncherWidgetGridChecks {
                         && android.os.SystemClock.uptimeMillis() < routeDeadline) {
                     android.os.SystemClock.sleep(50);
                 }
-                Activity routed = routeMonitor.getLastActivity();
+                routed = routeMonitor.getLastActivity();
                 require(routeMonitor.getHits() > 0 && routed != null,
                         "a real GridView tile tap reaches the dedicated launch Activity");
                 require(expectedItem.equals(LauncherWidgetActivity.resolvedItem(routed.getIntent()))
@@ -175,6 +190,10 @@ final class LauncherWidgetGridChecks {
                                 && "launch".equals(LauncherWidgetActivity.resolvedOperation(routed.getIntent())),
                         "the tapped app ID, widget ID, display ID and launch operation arrive together");
             } finally {
+                if (routed != null) {
+                    Activity launchedRoute = routed;
+                    main(launchedRoute::finish);
+                }
                 test.removeMonitor(routeMonitor);
             }
             return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
