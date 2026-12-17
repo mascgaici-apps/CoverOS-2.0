@@ -72,6 +72,12 @@ final class AppWorkspaceLayout {
         for (String id : ids) if (!result.containsKey(id)) result.put(id, result.size());
         return new AppWorkspaceLayout(result);
     }
+    /** Builds a sequential catalog directly in its target grid, avoiding a second projection pass. */
+    static AppWorkspaceLayout sequential(List<String> ids, int columns, int rows) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        for (String id : ids) if (!result.containsKey(id)) result.put(id, result.size());
+        return new AppWorkspaceLayout(result, Map.of(), columns, rows);
+    }
     AppWorkspaceLayout compact() { return arrange(positions, folders, columns, rows, null, true); }
     AppWorkspaceLayout project(int columns, int rows) { return this.columns == columns && this.rows == rows ? this : arrange(positions, folders, columns, rows, null, false); }
     private static boolean fits(boolean[] used, int slot, int span, int columns, int rows) {
