@@ -58,7 +58,9 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final Runnable update = this::refresh;
     private final AppCatalogCache.Listener apps = new AppCatalogCache.Listener() {
         public void catalogChanged() { requestedIcons.clear(); visibleIcons.clear(); schedule(); }
-        public void iconsChanged(Set<String> ids) { if (!java.util.Collections.disjoint(ids, shownIcons) || !requestedIcons.containsAll(shownIcons)) schedule(); }
+        public void iconsChanged(Set<String> ids) {
+            if (!java.util.Collections.disjoint(ids, shownIcons) || !requestedIcons.containsAll(shownIcons)) scheduleIconRefresh();
+        }
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences = (data, key) -> {
         if (key == null || key.startsWith("hub_") || key.equals("display") || key.equals("favorites") || key.equals("hand_side")) { requestedIcons.clear(); schedule(); }
@@ -73,6 +75,10 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     int[] cards() { return manager.getAppWidgetIds(new ComponentName(context, LauncherWidgetProvider.class)); }
     boolean owns(int id) { for (int card : cards()) if (card == id) return true; return false; }
     void schedule() { if (observing && !main.hasCallbacks(update)) main.postDelayed(update, 60); }
+    // Icon decodes complete in bursts. Debounce their RemoteViews rebuilds so a
+    // large app catalog does not repeatedly serialize the full collection for
+    // every small batch; ordinary user actions and catalog changes keep 60 ms.
+    private void scheduleIconRefresh() { if (observing && !main.hasCallbacks(update)) main.postDelayed(update, 180); }
     void recent(List<RecentTasks.Task> value, boolean open, boolean clear) { tasks = List.copyOf(value); recentKnown = true; canOpen = open; canClear = clear; recentError = ""; schedule(); }
     void recentFailure(String reason) { recentKnown = false; recentError = reason == null ? "最近任务不可用" : reason; schedule(); }
     void trim() { recentGeneration++; pendingWidget = -1; tasks = List.of(); recentKnown = false; recentBusy = false; recentError = ""; shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
