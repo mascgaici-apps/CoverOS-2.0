@@ -94,7 +94,7 @@ public final class LauncherWidgetActivity extends Activity {
         if ("side".equals(operation)) {
             if (!ActionCatalog.valid(item) || !prefs.actions("favorites").contains(item)) { diagnostics.event(request, "rejected reason=sidebar_changed"); toast("侧栏项目已改变，请重新选择"); finish(); return; }
         }
-        if ("folder".equals(getIntent().getStringExtra("operation"))) {
+        if ("folder".equals(operation)) {
             android.view.Display selected = Displays.selected(getApplicationContext(), prefs);
             if (selected == null || selected.getState() != android.view.Display.STATE_ON) { reject("display_missing"); return; }
             diagnostics.event(request, "dispatch folder via=activity");
@@ -114,8 +114,8 @@ public final class LauncherWidgetActivity extends Activity {
         AppLauncher.Check check = AppLauncher.check(this, prefs, target);
         diagnostics.event(request, "entry_check " + check.details() + " deviceLocked=" + getSystemService(android.app.KeyguardManager.class).isDeviceLocked());
         if (!check.ready()) { reject(check.reason()); return; }
-        if ("side".equals(getIntent().getStringExtra("operation")) && !item.startsWith("app:")) { diagnostics.event(request, "sidebar delegated"); CoverApp.launcherWidgets(this).action(widget, target, "side", item); finish(); return; }
-        if ("task".equals(getIntent().getStringExtra("operation"))) {
+        if ("side".equals(operation) && !item.startsWith("app:")) { diagnostics.event(request, "sidebar delegated"); CoverApp.launcherWidgets(this).action(widget, target, "side", item); finish(); return; }
+        if ("task".equals(operation)) {
             try {
                 RecentTasks.Task task = AppRecentTasks.task(new org.json.JSONObject(item), target);
                 diagnostics.event(request, "task requested");
