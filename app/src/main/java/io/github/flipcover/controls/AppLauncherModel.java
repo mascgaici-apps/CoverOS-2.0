@@ -23,7 +23,8 @@ final class AppLauncherModel {
     static List<AppCatalogCache.Entry> select(List<AppCatalogCache.Entry> catalog, List<String> pins, JSONObject aliases, String query, String order, List<RecentTasks.Task> tasks, AppSearchIndex index, Map<String, Usage> usage) {
         // The normal hub view shows the complete catalog in its existing name order.
         // Its snapshot is already immutable, so avoid allocating and copying an identical list.
-        if (query.isEmpty() && pins.isEmpty() && (order.equals("manual") || order.equals("name"))) return List.copyOf(catalog);
+        // AppCatalogCache exposes an immutable process snapshot; preserve its identity on the default path.
+        if (query.isEmpty() && pins.isEmpty() && (order.equals("manual") || order.equals("name"))) return catalog;
         List<AppCatalogCache.Entry> result = new ArrayList<>();
         for (AppCatalogCache.Entry app : catalog) if ((!query.isEmpty() || !pins.contains(app.id())) && index.matches(app, aliases == null ? "" : aliases.optString(app.id(), ""), query)) result.add(app);
         if (order.equals("reverse")) Collections.reverse(result);
