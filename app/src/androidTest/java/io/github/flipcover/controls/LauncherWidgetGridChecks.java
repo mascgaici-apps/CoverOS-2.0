@@ -48,9 +48,19 @@ final class LauncherWidgetGridChecks {
         List<AppCatalogCache.Entry> entries = catalog.entriesBlocking();
         List<AppCatalogCache.Entry> defaultOrder = AppLauncherModel.select(
                 entries, List.of(), prefs.workspaceAliases(), "", "manual",
-                List.of(), new AppSearchIndex(), prefs.hubUsage());
+                List.of(), new AppSearchIndex(), Map.of());
         require(defaultOrder == entries,
                 "the default unfiltered launcher reuses the immutable catalog snapshot without copying it");
+        require(!AppLauncherModel.requiresRecentTasks("manual")
+                        && !AppLauncherModel.requiresRecentTasks("name")
+                        && AppLauncherModel.requiresRecentTasks("recent"),
+                "only system-recent ordering requests recent task data");
+        require(!AppLauncherModel.requiresUsage("manual")
+                        && !AppLauncherModel.requiresUsage("reverse")
+                        && AppLauncherModel.requiresUsage("used_most")
+                        && AppLauncherModel.requiresUsage("used_least")
+                        && AppLauncherModel.requiresUsage("last_used"),
+                "only usage-based ordering requests persisted usage statistics");
         boolean verifiedCachedIconResource = false;
         for (AppCatalogCache.Entry entry : entries) {
             if (entry.iconResource() == 0) continue;
