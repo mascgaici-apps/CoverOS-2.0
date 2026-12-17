@@ -25,23 +25,22 @@ final class AppLaunchChecks {
         require(received.get() != null, "fixture resumes on the requested display"); return received.get();
     }
     private void handoffLock(AppLauncher launcher) {
-        try {
-            java.lang.reflect.Field busy = AppLauncher.class.getDeclaredField("busy");
-            java.lang.reflect.Field request = AppLauncher.class.getDeclaredField("handoffRequest");
-            busy.setAccessible(true); request.setAccessible(true);
-            busy.setBoolean(launcher, true); request.setLong(launcher, 102L);
-            require(launcher.handoffActive(102L) && !launcher.handoffActive(101L),
-                    "only the current fallback request is eligible for dispatch");
-            launcher.finishHandoff(101L);
-            require(busy.getBoolean(launcher) && request.getLong(launcher) == 102L,
-                    "stale handoff completion cannot release a newer request lock");
-            launcher.finishHandoff(102L);
-            require(!busy.getBoolean(launcher) && request.getLong(launcher) == -1L
-                            && !launcher.handoffActive(102L),
-                    "matching handoff completion releases and invalidates the serialized launch lock");
-        } catch (ReflectiveOperationException error) {
-            throw new AssertionError("handoff lock regression check failed", error);
-        }
+        launcher.beginHandoff(102L);
+        require(launcher.handoffActive(102L) && !launcher.handoffActive(101L),
+                "only the current fallback request is eligible for dispatch");
+        launcher.expireHandoff(101L);
+        require(launcher.handoffActive(102L),
+                "an old timeout cannot release a newer fallback request");
+        launcher.expireHandoff(102L);
+        require(!launcher.handoffActive(102L),
+                "the current timeout invalidates its delayed trampoline");
+        launcher.beginHandoff(103L);
+        launcher.finishHandoff(102L);
+        require(launcher.handoffActive(103L),
+                "an old Activity finish cannot release a newer fallback request");
+        launcher.finishHandoff(103L);
+        require(!launcher.handoffActive(103L),
+                "matching Activity finish releases the current fallback request");
     }
     String run() {
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context);
