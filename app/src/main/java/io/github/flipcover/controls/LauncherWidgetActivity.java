@@ -43,8 +43,9 @@ public final class LauncherWidgetActivity extends Activity {
     }
     private static Uri itemRoute(Intent intent) {
         Uri data = intent == null ? null : intent.getData();
-        return data != null && "launcher-item".equals(data.getAuthority())
-                && data.getPathSegments().size() >= 4 ? data : null;
+        return data != null && "flipcover".equals(data.getScheme())
+                && "launcher-item".equals(data.getAuthority())
+                && data.getPathSegments().size() == 4 ? data : null;
     }
     private static int pathInt(Uri data, int index, int fallback) {
         try { return Integer.parseInt(data.getPathSegments().get(index)); }
