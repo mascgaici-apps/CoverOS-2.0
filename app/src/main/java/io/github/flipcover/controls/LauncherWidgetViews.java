@@ -114,8 +114,8 @@ final class LauncherWidgetViews {
         float gridHeight = height;
         List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), List.of(), aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
         AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(
-                selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()))
-                .project(columns, rows);
+                selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()),
+                columns, rows);
         int capacity = columns * rows;
         state.pages = Math.max(1, (layout.ordered().size() + capacity - 1) / capacity);
         state.page = Math.max(0, Math.min(state.page, state.pages - 1));
