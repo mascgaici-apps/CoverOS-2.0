@@ -213,7 +213,7 @@ final class LauncherWidgetViews {
             // Put the row identity in the fill-in Intent's data URI as well as
             // its legacy extras. The URI is the preferred route when present; these
             // fields still travel together as one collection fill-in Intent.
-            item.setOnClickFillInIntent(R.id.launcher_cell, itemIntent(id, folder != null));
+            item.setOnClickFillInIntent(R.id.launcher_cell, itemIntent(widget, display.getDisplayId(), id, folder != null));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
         view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(templateIntent()));
@@ -373,12 +373,12 @@ final class LauncherWidgetViews {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display.getDisplayId()).putExtra("operation", operation);
         if (item != null) intent.putExtra("item", item); return intent;
     }
-    private Intent itemIntent(String item, boolean folder) {
+    static Intent itemIntent(int widget, int display, String item, boolean folder) {
         Uri data = new Uri.Builder().scheme("flipcover").authority("launcher-item")
-                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId()))
+                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display))
                 .appendPath(folder ? "folder" : "launch").appendPath(item).build();
         return new Intent().setData(data).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
-                .putExtra("display", display.getDisplayId()).putExtra("operation", folder ? "folder" : "launch")
+                .putExtra("display", display).putExtra("operation", folder ? "folder" : "launch")
                 .putExtra("item", item);
     }
     static Intent templateIntent(int widget, int display) {
