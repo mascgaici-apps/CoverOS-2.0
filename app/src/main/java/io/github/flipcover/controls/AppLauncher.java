@@ -23,6 +23,10 @@ final class AppLauncher {
         diagnostics.event(request, "handoff_finished");
     }
 
+    boolean handoffActive(long request) {
+        return request >= 0L && handoffRequest == request;
+    }
+
     private void beginHandoff(long request) {
         handoffRequest = request;
         busy = true;
