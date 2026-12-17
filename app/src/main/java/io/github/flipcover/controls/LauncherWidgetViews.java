@@ -25,6 +25,8 @@ import org.json.JSONObject;
 
 /** RemoteViews adapter for the same workspace, folder tree, launcher rules and design tokens. */
 final class LauncherWidgetViews {
+    static volatile int lastRenderedLayoutCount = -1;
+    static volatile int lastRenderedCollectionCount = -1;
     private final Context context;
     private final Prefs prefs;
     private final AppCatalogCache cache;
@@ -200,11 +202,14 @@ final class LauncherWidgetViews {
             RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
             item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
-            item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
+            item.setOnClickFillInIntent(R.id.launcher_cell, itemIntent(id, folder != null));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
-        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(intent("launch", null)));
-        view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
+        lastRenderedLayoutCount = layout.size();
+        RemoteViews.RemoteCollectionItems collectionItems = gridItems.build();
+        lastRenderedCollectionCount = collectionItems.getItemCount();
+        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(templateIntent()));
+        view.setRemoteAdapter(R.id.launcher_grid, collectionItems);
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
         view.setViewVisibility(R.id.launcher_previous, View.GONE);
@@ -309,6 +314,14 @@ final class LauncherWidgetViews {
             geometry(view, R.id.launcher_label, (text.left - surface.left) / density, (text.top - surface.top) / density, text.width() / density, text.height() / density); icon = folderIcon(folder, preview.width());
             view.setColorStateList(R.id.launcher_folder_surface, "setBackgroundTintList", ColorStateList.valueOf(AppLauncherStyle.FOLDER_COLORS[folder.color()]));
         } else if (!packageIcon) icon = icon(id);
+        // RemoteCollectionItems travels inside the AppWidget RemoteViews transaction.
+        // Cached app icons are 96x96; dozens of bitmap fallbacks can exceed Android's
+        // per-transaction collection budget and leave the host with a partial list.
+        // Package resource icons remain untouched; only collection bitmap fallbacks
+        // are reduced to a compact size for the cover-screen grid.
+        if (collection && icon != null && (icon.getWidth() > 40 || icon.getHeight() > 40)) {
+            icon = Bitmap.createScaledBitmap(icon, 40, 40, true);
+        }
         if (folder == null) {
             view.setViewPadding(R.id.launcher_cell, Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING));
             view.setViewPadding(R.id.launcher_label, 0, Ui.dp(context, AppLauncherStyle.APP_LABEL_GAP), 0, 0);
@@ -358,6 +371,27 @@ final class LauncherWidgetViews {
         Intent intent = new Intent().setData(new Uri.Builder().scheme("flipcover").authority("launcher-widget").appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId())).appendPath(operation).appendPath(item == null ? "" : item).build())
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display.getDisplayId()).putExtra("operation", operation);
         if (item != null) intent.putExtra("item", item); return intent;
+    }
+    private Intent itemIntent(String item, boolean folder) {
+        return itemIntent(widget, display.getDisplayId(), item, folder);
+    }
+    static Intent itemIntent(int widget, int display, String item, boolean folder) {
+        Uri data = new Uri.Builder().scheme("flipcover").authority("launcher-item")
+                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display))
+                .appendPath(folder ? "folder" : "launch").appendPath(item).build();
+        return new Intent().setData(data).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+                .putExtra("display", display).putExtra("operation", folder ? "folder" : "launch")
+                .putExtra("item", item);
+    }
+    static Intent templateIntent(int widget, int display) {
+        // Keep the template's identity unique without occupying Intent.data.
+        // Samsung hosts can merge the collection item's URI into this empty data slot.
+        return new Intent().setIdentifier("launcher-template-" + widget + "-" + display)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display);
+    }
+    private Intent templateIntent() {
+        return templateIntent(widget, display.getDisplayId()).setClass(context, LauncherWidgetActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
     private PendingIntent activityTemplate(Intent intent) {
         intent.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);

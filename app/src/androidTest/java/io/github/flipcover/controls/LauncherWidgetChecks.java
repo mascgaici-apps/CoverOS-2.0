@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.graphics.SurfaceTexture;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
@@ -40,6 +41,24 @@ final class LauncherWidgetChecks {
     private boolean transparent(View view) {
         android.graphics.drawable.Drawable drawable = view == null ? null : view.getBackground();
         return drawable == null || drawable instanceof android.graphics.drawable.ColorDrawable color && color.getColor() == android.graphics.Color.TRANSPARENT;
+    }
+    private void collectionClickIdentity(int widget, int display) {
+        Intent template = LauncherWidgetViews.templateIntent(widget, display);
+        Intent fillIn = LauncherWidgetViews.itemIntent(widget, display, "app:fixture/.MainActivity", false);
+        require(template.getData() == null, "collection click template leaves Intent.data free for Samsung item identity");
+        Intent merged = new Intent(template);
+        merged.fillIn(fillIn, Intent.FILL_IN_DATA);
+        require(fillIn.getData().equals(merged.getData()), "Samsung collection fill-in URI survives template merging");
+        require(LauncherWidgetActivity.resolvedWidget(merged) == widget, "collection click resolves widget ownership");
+        require(LauncherWidgetActivity.resolvedDisplay(merged) == display, "collection click resolves target display");
+        require("launch".equals(LauncherWidgetActivity.resolvedOperation(merged)), "collection click resolves app launch operation");
+        require("app:fixture/.MainActivity".equals(LauncherWidgetActivity.resolvedItem(merged)), "collection click resolves exact app component");
+        Intent dataOnly = new Intent().setData(fillIn.getData());
+        require(LauncherWidgetActivity.resolvedWidget(dataOnly) == widget
+                && LauncherWidgetActivity.resolvedDisplay(dataOnly) == display
+                && "launch".equals(LauncherWidgetActivity.resolvedOperation(dataOnly))
+                && "app:fixture/.MainActivity".equals(LauncherWidgetActivity.resolvedItem(dataOnly)),
+                "collection click recovers all routing fields when Samsung drops fill-in extras");
     }
     private void filledBackground() {
         View background = card.findViewById(R.id.launcher_background), panel = card.findViewById(R.id.launcher_panel);
@@ -423,7 +442,9 @@ final class LauncherWidgetChecks {
             cache.setTestEntries(testCatalog);
             List<String> all = new ArrayList<>(); for (AppCatalogCache.Entry app : testCatalog) all.add(app.id());
             String fixture = "app:" + new ComponentName(test.getContext(), LauncherLaunchFixtureActivity.class).flattenToString(); require(all.remove(fixture), "launch target discovered through shared app catalog"); all.add(0, fixture);
-            AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(all).create(List.of(all.get(0), all.get(1)), "共享文件夹", 0).move(all.get(4), 35, false);
+            AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(all)
+                    .create(List.of(all.get(0), all.get(1)), "共享文件夹", 0)
+                    .move(all.get(4), 35, false);
             prefs.saveWorkspace(layout, false); prefs.saveHubPins(List.of(all.get(2))); prefs.workspaceAlias(all.get(0), "共享别名");
             prefs.saveActions("favorites", List.of("rotation", "screenshot", "notification_list", "media", "torch", "controls", "wifi", "bluetooth", all.get(0)));
             activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -433,10 +454,14 @@ final class LauncherWidgetChecks {
                 options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 310); options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 310);
                 options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280); options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 280);
                 for (int i = 0; i < 2; i++) { ids[i] = host.allocateAppWidgetId(); require(manager.bindAppWidgetIdIfAllowed(ids[i], new ComponentName(context, LauncherWidgetProvider.class), options), "standalone launcher provider binds"); }
+                // Start listening before creating host views so the collection adapters bind
+                // to the AppWidgetHost and receive RemoteCollectionItems updates.
+                host.startListening();
                 card = host.createView(activity, ids[0], manager.getAppWidgetInfo(ids[0])); second = host.createView(activity, ids[1], manager.getAppWidgetInfo(ids[1])); card.setPadding(0, 0, 0, 0); second.setPadding(0, 0, 0, 0);
-                FrameLayout root = new FrameLayout(activity); root.setBackgroundColor(Ui.BACKGROUND); root.addView(card, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280), android.view.Gravity.CENTER)); activity.setContentView(root); activity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars()); host.startListening(); bridge.refresh();
+                FrameLayout root = new FrameLayout(activity); root.setBackgroundColor(Ui.BACKGROUND); root.addView(card, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280), android.view.Gravity.CENTER)); activity.setContentView(root); activity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars()); bridge.refresh();
             });
-            until(() -> text(card, "共享文件夹") != null, "card displays the floating workspace folder");
+            until(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 0; }, "native app card receives its initial workspace items");
+            collectionClickIdentity(ids[0], target);
             main(() -> {
                 Bundle shown = new Bundle(), hidden = new Bundle(); shown.putBoolean("visible", true); hidden.putBoolean("visible", false);
                 bridge.optionsChanged(-1, shown); require(!bridge.visible(target), "unknown widget cannot hide launcher entry");
@@ -457,23 +482,25 @@ final class LauncherWidgetChecks {
             Map<String, ?> before = prefs.data.getAll();
             require(CoverService.instance == null, "settings fallback is exercised with the accessibility service unavailable");
             require("hub".equals(LauncherWidgetBridge.standaloneSection("app_hub")) && "dock".equals(LauncherWidgetBridge.standaloneSection("configure")) && "apps".equals(LauncherWidgetBridge.standaloneSection("apps")) && LauncherWidgetBridge.standaloneSection("torch") == null, "standalone widget shortcuts map only supported settings destinations");
-            Instrumentation.ActivityMonitor settingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
-            try {
-                main(() -> card.findViewById(R.id.launcher_edit).performClick());
-                Activity settings = settingsMonitor.waitForActivityWithTimeout(6000);
-                require(settings instanceof MainActivity, "native card settings button opens the settings Activity without AccessibilityService");
-                require(settings.getDisplay() != null && settings.getDisplay().getDisplayId() == target, "native card settings open on the selected cover display");
-                require("hub".equals(settings.getIntent().getStringExtra("section")), "native card settings button opens the launcher settings section");
-                main(settings::finish);
-            } finally { test.removeMonitor(settingsMonitor); }
-            require(before.equals(prefs.data.getAll()), "opening native card settings does not mutate shared content"); frame("edit-settings");
             frame("apps");
             // RemoteViews collection updates are delivered asynchronously by the widget host.
             // Wait for the injected 60-entry catalog before asserting its long-list behavior.
-            until(() -> {
+            try {
+                until(() -> {
+                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                    return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 30;
+                }, "native widget host receives the injected long app catalog");
+            } catch (AssertionError failure) {
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 30;
-            }, "native widget host receives the injected long app catalog");
+                int adapterCount = grid == null || grid.getAdapter() == null ? -1 : grid.getAdapter().getCount();
+                throw new AssertionError("native catalog diagnostics: cache=" + cache.snapshot().size()
+                        + " workspace=" + prefs.workspace().size()
+                        + " grid=" + (grid == null ? "null" : grid.getNumColumns() + " cols/" + adapterCount + " items")
+                        + " adapter=" + (grid == null || grid.getAdapter() == null ? "null" : grid.getAdapter().getClass().getName())
+                        + " renderedLayout=" + LauncherWidgetViews.lastRenderedLayoutCount
+                        + " renderedCollection=" + LauncherWidgetViews.lastRenderedCollectionCount
+                        + " renderFailure=" + bridge.lastRenderFailure(), failure);
+            }
             main(() -> {
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
@@ -488,7 +515,9 @@ final class LauncherWidgetChecks {
                         "continuous-scroll card does not expose obsolete page arrows");
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
                 require(grid.getNumColumns() == 6 && grid.getAdapter() != null && grid.getAdapter().getCount() > 30,
-                        "native card exposes the complete six-column app catalog beyond the first five rows");
+                        "native card catalog dimensions: columns=" + grid.getNumColumns()
+                                + " adapterCount=" + (grid.getAdapter() == null ? -1 : grid.getAdapter().getCount())
+                                + " width=" + grid.getWidth() + " height=" + grid.getHeight());
                 require(grid.canScrollVertically(1), "native card app catalog scrolls vertically without paging");
                 require(grid.getHeight() > Ui.dp(activity, 185), "compacted chrome returns vertical space to the app grid");
                 fixedGrid(prefs);
@@ -523,14 +552,16 @@ final class LauncherWidgetChecks {
             require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "recent synchronization failures cannot expose stale native Dock actions");
             main(() -> bridge.recent(List.of(), false, false));
             require(nativePins.getVisibility() == View.GONE && describedCount(card, "最近任务：") == 0, "empty recent snapshots leave the app-first native card unchanged");
-            String sharedFolderId = prefs.workspace().parent(all.get(0));
-            int sharedFolderPosition = prefs.workspace().ordered().indexOf(sharedFolderId);
-            require(sharedFolderPosition >= 0, "shared folder remains in the ordered workspace");
-            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(sharedFolderPosition));
+            int offscreenAppPosition = prefs.workspace().ordered().indexOf(all.get(4));
+            require(offscreenAppPosition >= 30, "test app is placed beyond the initial five visible rows");
+            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(offscreenAppPosition));
+            until(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
+                    "vertical scrolling reveals app tiles beyond the initial viewport");
+            require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).canScrollVertically(1),
+                    "long app catalog retains continuous vertical scrolling");
+            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(0));
             until(() -> described(card.findViewById(R.id.launcher_grid), "共享文件夹，文件夹") != null,
-                    "vertical scrolling reveals the shared folder beyond the initial viewport");
-            require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
-                    "folder navigation uses continuous scroll position rather than a page index");
+                    "initial workspace folder remains available after returning to the top");
             main(() -> described(card, "共享文件夹，文件夹").performClick());
             until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "folder opens inside the card with shared alias");
             main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
@@ -575,17 +606,31 @@ final class LauncherWidgetChecks {
             android.content.BroadcastReceiver launched = new android.content.BroadcastReceiver() { public void onReceive(Context c, Intent intent) { launchedDisplay.set(intent.getIntExtra("display", -1)); } };
             context.registerReceiver(launched, new android.content.IntentFilter("fixture.LAUNCHER_RESULT"), Context.RECEIVER_EXPORTED);
             try {
+                require(CoverService.instance == null, "native card app launch begins without AccessibilityService");
                 clickRail(card.findViewById(R.id.launcher_rail), 0); until(() -> launchedDisplay.get() == target, "collection fill-in click launches favorite app on selected secondary display"); launchedDisplay.set(-1);
                 main(() -> {
                     android.view.ViewGroup grid = card.findViewById(R.id.launcher_grid); View member = described(grid, "修改后别名"); android.graphics.Rect hit = new android.graphics.Rect(); member.getDrawingRect(hit); grid.offsetDescendantRectToMyCoords(member, hit); long down = SystemClock.uptimeMillis();
                     for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + (action == android.view.MotionEvent.ACTION_UP ? 50 : 0), action, hit.centerX(), hit.centerY(), 0); grid.dispatchTouchEvent(event); event.recycle(); }
                 }); until(() -> launchedDisplay.get() == target, "member touch through the folder grid launches the app instead of dismissing the folder");
+                require(CoverService.instance == null, "folder member app launch also works without AccessibilityService");
                 String launchReport = CoverApp.launcher(context).diagnostics.report();
                 require(launchReport.contains("source=native_card") && launchReport.contains("preflight") && launchReport.contains("start_activity returned visibility=unconfirmed"), "native PendingIntent diagnostics cover lifecycle, checks and accepted launch");
                 require(!launchReport.contains(all.get(0)), "native launch diagnostics exclude application identity");
                 sharedServiceLaunch(context, prefs, ids[0], target, all.get(0), launchedDisplay);
             }
             finally { context.unregisterReceiver(launched); }
+
+            // Run the core no-AccessibilityService app-launch checks before the independent settings shortcut regression.
+            Instrumentation.ActivityMonitor settingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
+            try {
+                main(() -> card.findViewById(R.id.launcher_edit).performClick());
+                Activity settings = settingsMonitor.waitForActivityWithTimeout(6000);
+                require(settings instanceof MainActivity, "native card settings button opens the settings Activity without AccessibilityService");
+                require(settings.getDisplay() != null && settings.getDisplay().getDisplayId() == target, "native card settings open on the selected cover display");
+                require("hub".equals(settings.getIntent().getStringExtra("section")), "native card settings button opens the launcher settings section");
+                main(settings::finish);
+            } finally { test.removeMonitor(settingsMonitor); }
+            require(before.equals(prefs.data.getAll()), "opening native card settings does not mutate shared content"); frame("edit-settings");
             main(() -> prefs.saveActions("favorites", List.of("app_dock", all.get(0))));
             until(() -> described(card, "侧栏：应用 Dock") != null, "collection updates configured system shortcuts");
             Instrumentation.ActivityMonitor dockSettingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
