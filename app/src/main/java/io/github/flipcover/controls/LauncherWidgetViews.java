@@ -25,6 +25,8 @@ import org.json.JSONObject;
 
 /** RemoteViews adapter for the same workspace, folder tree, launcher rules and design tokens. */
 final class LauncherWidgetViews {
+    static volatile int lastRenderedLayoutCount = -1;
+    static volatile int lastRenderedCollectionCount = -1;
     private final Context context;
     private final Prefs prefs;
     private final AppCatalogCache cache;
@@ -203,8 +205,11 @@ final class LauncherWidgetViews {
             item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
+        lastRenderedLayoutCount = layout.size();
+        RemoteViews.RemoteCollectionItems collectionItems = gridItems.build();
+        lastRenderedCollectionCount = collectionItems.getItemCount();
         view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(intent("launch", null)));
-        view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
+        view.setRemoteAdapter(R.id.launcher_grid, collectionItems);
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
         view.setViewVisibility(R.id.launcher_previous, View.GONE);
