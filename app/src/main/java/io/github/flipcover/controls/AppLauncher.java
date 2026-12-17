@@ -102,8 +102,15 @@ final class AppLauncher {
                         bridge.run("app_launch", target, 0, component.flattenToString(),
                                 () -> ownerReady.getAsBoolean() && ready(context, prefs, target), result -> {
                                     busy = false;
+                                    boolean stillActive = ownerReady.getAsBoolean() && ready(context, prefs, target);
                                     diagnostics.event(request, "shell_app_launch accepted=" + result.ok
-                                            + " message=" + result.message);
+                                            + " active=" + stillActive + " message=" + result.message);
+                                    // A shell request may finish after its card was removed or
+                                    // the selected cover display changed. Ignore stale completion.
+                                    if (!stillActive) {
+                                        completed.accept(false);
+                                        return;
+                                    }
                                     if (result.ok) completed.accept(true);
                                     else {
                                         message.accept(result.message == null || result.message.isBlank()
