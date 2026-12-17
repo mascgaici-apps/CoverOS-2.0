@@ -123,6 +123,13 @@ final class LauncherWidgetGridChecks {
             main(() -> {
                 android.widget.GridView apps = grid[0];
                 require(apps.getNumColumns() == 6, "cover card keeps exactly six columns");
+                View cardSurface = card[0].findViewById(R.id.launcher_background);
+                require(cardSurface != null && cardSurface.getBackground() != null
+                                && cardSurface.getBackground().getAlpha() == 0,
+                        "the full launcher card surface remains transparent and borderless");
+                View firstCell = apps.getChildAt(0);
+                require(firstCell != null && firstCell.getBackground() == null,
+                        "individual app cells have no background fill or border drawable");
                 require(apps.getAdapter().getCount() == appIds.size(),
                         "all installed apps are present in one continuous scroll collection");
                 require(apps.getChildCount() > 0, "first app rows are visible in the viewport");
