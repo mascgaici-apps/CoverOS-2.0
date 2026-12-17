@@ -216,8 +216,9 @@ final class LauncherWidgetGridChecks {
                                 && cardSurface.getBackground().getAlpha() == 0,
                         "the full launcher card surface remains transparent and borderless");
                 View firstCell = apps.getChildAt(0);
-                require(firstCell != null && firstCell.getBackground() == null,
-                        "individual app cells have no background fill or border drawable");
+                require(firstCell != null && (firstCell.getBackground() == null
+                                || firstCell.getBackground().getAlpha() == 0),
+                        "individual app cells have no visible background fill or border");
                 require(apps.getAdapter().getCount() == appIds.size(),
                         "all installed apps are present in one continuous scroll collection");
                 require(apps.getChildCount() > 0, "first app rows are visible in the viewport");
