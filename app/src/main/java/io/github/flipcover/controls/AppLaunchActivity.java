@@ -74,6 +74,9 @@ public final class AppLaunchActivity extends Activity {
             }
             Intent app = AppLauncher.applicationIntent(component);
             startActivity(app, ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
+            // A native card's usage history is updated only after this foreground
+            // Activity's explicit target launch call has been accepted by Android.
+            if (ownerWidget > 0) new Prefs(this).recordHubLaunch("app:" + component.flattenToString());
             diagnostics.event(request, "handoff_start_activity returned visibility=unconfirmed");
         } catch (RuntimeException error) {
             diagnostics.event(request, "handoff_start_activity exception=" + error.getClass().getSimpleName());
