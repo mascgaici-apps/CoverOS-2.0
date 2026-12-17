@@ -219,6 +219,10 @@ final class LauncherWidgetGridChecks {
                 require(firstCell != null && (firstCell.getBackground() == null
                                 || firstCell.getBackground().getAlpha() == 0),
                         "individual app cells have no visible background fill or border");
+                android.widget.ImageView firstIcon = firstCell == null
+                        ? null : firstCell.findViewById(R.id.launcher_icon);
+                require(firstIcon != null && firstIcon.getColorFilter() == null,
+                        "application icons retain their native colors without a card-level tint");
                 require(apps.getAdapter().getCount() == appIds.size(),
                         "all installed apps are present in one continuous scroll collection");
                 require(apps.getChildCount() > 0, "first app rows are visible in the viewport");
