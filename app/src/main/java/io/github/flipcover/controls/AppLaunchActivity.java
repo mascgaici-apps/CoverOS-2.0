@@ -93,6 +93,8 @@ public final class AppLaunchActivity extends Activity {
 
     @Override public void finish() {
         main.removeCallbacksAndMessages(null);
+        long request = getIntent() == null ? -1L : getIntent().getLongExtra(EXTRA_REQUEST, -1L);
+        if (request >= 0L) CoverApp.launcher(this).finishHandoff(request);
         super.finish();
     }
 }
