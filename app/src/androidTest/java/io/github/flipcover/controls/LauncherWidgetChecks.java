@@ -420,6 +420,14 @@ final class LauncherWidgetChecks {
                         && "launch".equals(LauncherWidgetActivity.resolvedOperation(templateRoute))
                         && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(templateRoute)),
                 "merged collection click retains widget, display, operation and exact app identity");
+        Intent conflictingExtras = new Intent(templateRoute)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 999)
+                .putExtra("display", 0).putExtra("operation", "folder").putExtra("item", "stale:item");
+        require(LauncherWidgetActivity.resolvedWidget(conflictingExtras) == 73
+                        && LauncherWidgetActivity.resolvedDisplay(conflictingExtras) == 9
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(conflictingExtras))
+                        && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(conflictingExtras)),
+                "unique collection item URI wins over stale or conflicting template extras");
         require(android.os.Build.HARDWARE.equals("ranchu") || android.os.Build.HARDWARE.equals("goldfish"), "disposable emulator guard");
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
