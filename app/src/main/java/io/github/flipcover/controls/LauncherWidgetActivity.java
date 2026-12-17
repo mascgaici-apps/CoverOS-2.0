@@ -73,7 +73,9 @@ public final class LauncherWidgetActivity extends Activity {
         requestLaunch();
     }
     private void requestLaunch() {
-        if (!resumed || !hasWindowFocus() || requested || isFinishing() || isDestroyed()) return;
+        // The Samsung cover host may not grant window focus during its card transition.
+        // onResume is the reliable user-authorized Activity launch boundary.
+        if (!resumed || requested || isFinishing() || isDestroyed()) return;
         requested = true; main.post(pendingLaunch);
     }
     private boolean ownerReady() {
@@ -89,6 +91,9 @@ public final class LauncherWidgetActivity extends Activity {
     }
     private void launch() {
         if (isFinishing() || isDestroyed()) return;
+        // A transient OEM pause must not consume a click before the entry resumes.
+        if (!resumed) { requested = false; event("defer_launch_until_resumed"); return; }
+        if (launching) return;
         launching = true; Prefs prefs = new Prefs(this);
         if (!ownerReady()) { reject("widget_removed"); return; }
         if ("side".equals(operation)) {
@@ -136,7 +141,11 @@ public final class LauncherWidgetActivity extends Activity {
                 accepted -> { if (accepted && CoverService.instance != null) CoverService.instance.launcherAccepted(); finish(); });
     }
     @Override public void finish() { main.removeCallbacks(pendingLaunch); super.finish(); }
-    @Override protected void onPause() { resumed = false; event("pause"); if (requested && application) finish(); super.onPause(); }
+    @Override protected void onPause() {
+        // Do not finish a queued app-click entry here. A brief OEM host transition
+        // can pause this Activity before its posted launch runnable executes.
+        resumed = false; event("pause"); super.onPause();
+    }
     @Override protected void onStop() { super.onStop(); event("stop"); if (launching) finish(); }
     @Override protected void onDestroy() { main.removeCallbacks(pendingLaunch); if (observing) unregisterReceiver(screenOff); event("destroy"); super.onDestroy(); }
     private void toast(String text) { if (!isFinishing()) Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
