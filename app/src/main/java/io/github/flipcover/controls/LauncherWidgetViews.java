@@ -112,7 +112,7 @@ final class LauncherWidgetViews {
         state.closeFolder();
         AppWorkspaceLayout.Folder opened = null;
         float gridHeight = height;
-        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
+        List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), List.of(), aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
         AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(
                 selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()))
                 .project(columns, rows);
