@@ -43,9 +43,20 @@ public final class LauncherWidgetActivity extends Activity {
     }
     private static Uri itemRoute(Intent intent) {
         Uri data = intent == null ? null : intent.getData();
-        return data != null && "flipcover".equals(data.getScheme())
-                && "launcher-item".equals(data.getAuthority())
-                && data.getPathSegments().size() == 4 ? data : null;
+        if (data == null || !"flipcover".equals(data.getScheme())
+                || !"launcher-item".equals(data.getAuthority())
+                || data.getQuery() != null || data.getFragment() != null) return null;
+        List<String> path = data.getPathSegments();
+        if (path.size() != 4) return null;
+        int widgetId = pathInt(data, 0, -1);
+        int displayId = pathInt(data, 1, -1);
+        String operation = path.get(2), item = path.get(3);
+        // Collection routes are only for app tiles and folders. Reject malformed
+        // identities as a whole so old extras can be used as a safe fallback.
+        if (widgetId <= 0 || displayId <= 0
+                || !("launch".equals(operation) || "folder".equals(operation))
+                || item == null || item.isBlank()) return null;
+        return data;
     }
     private static int pathInt(Uri data, int index, int fallback) {
         try { return Integer.parseInt(data.getPathSegments().get(index)); }
