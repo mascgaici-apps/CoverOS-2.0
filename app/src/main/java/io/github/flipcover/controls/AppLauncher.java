@@ -185,6 +185,7 @@ final class AppLauncher {
                 completed.accept(false);
             }
             catch (RuntimeException error) {
+                finishHandoff(request);
                 busy = false;
                 diagnostics.event(request, "start_activity exception=" + error.getClass().getSimpleName());
                 message.accept(error instanceof android.content.ActivityNotFoundException ? "应用已卸载或暂不可用" : error instanceof SecurityException ? "系统未允许在外屏打开此应用" : "暂时无法打开此应用"); completed.accept(false);
