@@ -35,7 +35,7 @@ final class AppLauncher {
         return new Check(target, selected == null ? -1 : selected.getDisplayId(), selected == null ? Display.STATE_UNKNOWN : selected.getState(), context.getSystemService(KeyguardManager.class).isKeyguardLocked());
     }
     static boolean ready(Context context, Prefs prefs, int target) { return check(context, prefs, target).ready(); }
-    private static boolean validLaunchComponent(Context context, ComponentName component) {
+    static boolean validLaunchComponent(Context context, ComponentName component) {
         try {
             android.content.pm.ActivityInfo info = context.getPackageManager().getActivityInfo(component, 0);
             return info.exported && info.enabled && info.applicationInfo != null
