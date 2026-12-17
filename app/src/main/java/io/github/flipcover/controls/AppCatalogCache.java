@@ -41,6 +41,7 @@ final class AppCatalogCache {
     private record Snapshot(int generation, List<Entry> entries, Map<String, Entry> byId, Map<String, String> launchers) { }
     interface Listener { void catalogChanged(); void iconsChanged(Set<String> ids); }
     static final int ICON_BYTES = 4 * 1024 * 1024, ICON_SIZE = 96;
+    static final long ICON_RETRY_DELAY_MS = 30_000L;
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Object scanLock = new Object(), stateLock = new Object();
@@ -49,7 +50,7 @@ final class AppCatalogCache {
     private final Set<Listener> listeners = new HashSet<>();
     private final Set<String> pendingIcons = new HashSet<>(), changedIcons = new HashSet<>();
     private final LruCache<String, String> extraLabels = new LruCache<>(256);
-    private final LruCache<String, Boolean> failedIcons = new LruCache<>(96);
+    private final LruCache<String, Long> failedIcons = new LruCache<>(96);
     private final LruCache<String, Bitmap> icons = new LruCache<>(ICON_BYTES) {
         @Override protected int sizeOf(String key, Bitmap value) { return value.getAllocationByteCount(); }
     };
@@ -155,12 +156,18 @@ final class AppCatalogCache {
     }
     private final Runnable refreshCatalog = this::warm;
     Drawable cachedIcon(Context target, String id) { Bitmap bitmap = icons.get(id); return bitmap == null ? null : new BitmapDrawable(target.getResources(), bitmap); }
+    boolean hasCachedIcon(String id) { return icons.get(id) != null; }
     boolean requestIcon(String id) {
         int requested; String pendingKey;
         synchronized (stateLock) {
             requested = iconGeneration;
             pendingKey = requested + ":" + id;
-            if (icons.get(id) != null || failedIcons.get(id) != null || pendingIcons.contains(pendingKey)) return true;
+            Long retryAt = failedIcons.get(id);
+            if (icons.get(id) != null || pendingIcons.contains(pendingKey)) return true;
+            if (retryAt != null) {
+                if (retryAt > android.os.SystemClock.uptimeMillis()) return true;
+                failedIcons.remove(id);
+            }
             if (pendingIcons.size() >= 96) return false;
             pendingIcons.add(pendingKey);
         }
@@ -193,11 +200,30 @@ final class AppCatalogCache {
                 pendingIcons.remove(pendingKey);
                 if (requested == iconGeneration) {
                     if (bitmap != null) { icons.put(id, bitmap); if (name != null) extraLabels.put(id, name); }
-                    else failedIcons.put(id, true);
+                    else {
+                        long retryAt = android.os.SystemClock.uptimeMillis() + ICON_RETRY_DELAY_MS;
+                        failedIcons.put(id, retryAt);
+                        main.postDelayed(() -> retryFailedIcon(id, requested, retryAt), ICON_RETRY_DELAY_MS);
+                    }
                     changedIcons.add(id);
                     if (!main.hasCallbacks(deliverIcons)) main.postDelayed(deliverIcons, 16);
                 } else if (bitmap != null) bitmap.recycle();
             }
+        }
+    }
+    private void retryFailedIcon(String id, int requested, long retryAt) {
+        synchronized (stateLock) {
+            if (requested != iconGeneration) return;
+            Long current = failedIcons.get(id);
+            if (current == null || current.longValue() != retryAt) return;
+            long remaining = retryAt - android.os.SystemClock.uptimeMillis();
+            if (remaining > 0) {
+                main.postDelayed(() -> retryFailedIcon(id, requested, retryAt), remaining);
+                return;
+            }
+            failedIcons.remove(id);
+            changedIcons.add(id);
+            if (!main.hasCallbacks(deliverIcons)) main.post(deliverIcons);
         }
     }
     private void discardQueuedIconTasksLocked() {
