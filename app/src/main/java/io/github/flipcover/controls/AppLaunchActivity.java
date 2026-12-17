@@ -77,6 +77,10 @@ public final class AppLaunchActivity extends Activity {
             // A native card's usage history is updated only after this foreground
             // Activity's explicit target launch call has been accepted by Android.
             if (ownerWidget > 0) new Prefs(this).recordHubLaunch("app:" + component.flattenToString());
+            else {
+                CoverService service = CoverService.instance;
+                if (service != null) service.launcherAccepted();
+            }
             diagnostics.event(request, "handoff_start_activity returned visibility=unconfirmed");
         } catch (RuntimeException error) {
             diagnostics.event(request, "handoff_start_activity exception=" + error.getClass().getSimpleName());
