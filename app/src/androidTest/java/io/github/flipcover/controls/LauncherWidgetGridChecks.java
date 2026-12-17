@@ -46,6 +46,11 @@ final class LauncherWidgetGridChecks {
         Activity activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AppCatalogCache catalog = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> entries = catalog.entriesBlocking();
+        List<AppCatalogCache.Entry> defaultOrder = AppLauncherModel.select(
+                entries, List.of(), prefs.workspaceAliases(), "", "manual",
+                List.of(), new AppSearchIndex(), prefs.hubUsage());
+        require(defaultOrder == entries,
+                "the default unfiltered launcher reuses the immutable catalog snapshot without copying it");
         boolean verifiedCachedIconResource = false;
         for (AppCatalogCache.Entry entry : entries) {
             if (entry.iconResource() == 0) continue;
