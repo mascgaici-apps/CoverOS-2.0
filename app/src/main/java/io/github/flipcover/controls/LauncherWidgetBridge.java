@@ -55,7 +55,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private boolean observing, listening;
     private int displayId = -1;
     private android.widget.Toast editToast;
-    private final Runnable update = this::refresh;
+    private boolean iconRefreshPending;
+    private final Runnable update = () -> { iconRefreshPending = false; refresh(); };
     private final AppCatalogCache.Listener apps = new AppCatalogCache.Listener() {
         public void catalogChanged() { requestedIcons.clear(); visibleIcons.clear(); schedule(); }
         public void iconsChanged(Set<String> ids) {
@@ -74,11 +75,21 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private State state(int id) { return states.computeIfAbsent(id, ignored -> { State value = new State(); value.page = value.pendingPage = prefs.launcherPage(); return value; }); }
     int[] cards() { return manager.getAppWidgetIds(new ComponentName(context, LauncherWidgetProvider.class)); }
     boolean owns(int id) { for (int card : cards()) if (card == id) return true; return false; }
-    void schedule() { if (observing && !main.hasCallbacks(update)) main.postDelayed(update, 60); }
+    void schedule() {
+        if (!observing) return;
+        // A user action must not inherit the longer icon-batch debounce delay.
+        if (iconRefreshPending) { main.removeCallbacks(update); iconRefreshPending = false; }
+        if (!main.hasCallbacks(update)) main.postDelayed(update, 60);
+    }
     // Icon decodes complete in bursts. Debounce their RemoteViews rebuilds so a
     // large app catalog does not repeatedly serialize the full collection for
     // every small batch; ordinary user actions and catalog changes keep 60 ms.
-    private void scheduleIconRefresh() { if (observing && !main.hasCallbacks(update)) main.postDelayed(update, 180); }
+    private void scheduleIconRefresh() {
+        if (observing && !main.hasCallbacks(update)) {
+            iconRefreshPending = true;
+            main.postDelayed(update, 180);
+        }
+    }
     void recent(List<RecentTasks.Task> value, boolean open, boolean clear) { tasks = List.copyOf(value); recentKnown = true; canOpen = open; canClear = clear; recentError = ""; schedule(); }
     void recentFailure(String reason) { recentKnown = false; recentError = reason == null ? "最近任务不可用" : reason; schedule(); }
     void trim() { recentGeneration++; pendingWidget = -1; tasks = List.of(); recentKnown = false; recentBusy = false; recentError = ""; shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
@@ -112,9 +123,9 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED); else context.registerReceiver(screen, filter);
         } else { displays.unregisterDisplayListener(this); prefs.data.unregisterOnSharedPreferenceChangeListener(preferences); context.unregisterReceiver(screen); CoverApp.bridge(context).removeObserver(connection); }
     }
-    private void stop() { launchGeneration++; cancelToast(); main.removeCallbacks(update); if (listening) { listening = false; catalog.unobserve(apps); } shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); }
+    private void stop() { launchGeneration++; cancelToast(); main.removeCallbacks(update); iconRefreshPending = false; if (listening) { listening = false; catalog.unobserve(apps); } shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); }
     void refresh() {
-        main.removeCallbacks(update); int[] cards = cards(); observe(cards.length > 0);
+        main.removeCallbacks(update); iconRefreshPending = false; int[] cards = cards(); observe(cards.length > 0);
         Set<Integer> retained = new HashSet<>(); for (int id : cards) retained.add(id); states.keySet().retainAll(retained);
         if (visibleCards.retainAll(retained)) notifyVisibility();
         if (cards.length == 0) { stop(); reset(); return; }
