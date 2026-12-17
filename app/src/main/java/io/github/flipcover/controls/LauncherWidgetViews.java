@@ -309,6 +309,14 @@ final class LauncherWidgetViews {
             geometry(view, R.id.launcher_label, (text.left - surface.left) / density, (text.top - surface.top) / density, text.width() / density, text.height() / density); icon = folderIcon(folder, preview.width());
             view.setColorStateList(R.id.launcher_folder_surface, "setBackgroundTintList", ColorStateList.valueOf(AppLauncherStyle.FOLDER_COLORS[folder.color()]));
         } else if (!packageIcon) icon = icon(id);
+        // RemoteCollectionItems travels inside the AppWidget RemoteViews transaction.
+        // Cached app icons are 96x96; dozens of bitmap fallbacks can exceed Android's
+        // per-transaction collection budget and leave the host with a partial list.
+        // Package resource icons remain untouched; only collection bitmap fallbacks
+        // are reduced to a compact size for the cover-screen grid.
+        if (collection && icon != null && (icon.getWidth() > 40 || icon.getHeight() > 40)) {
+            icon = Bitmap.createScaledBitmap(icon, 40, 40, true);
+        }
         if (folder == null) {
             view.setViewPadding(R.id.launcher_cell, Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING), Ui.dp(context, AppLauncherStyle.APP_PADDING));
             view.setViewPadding(R.id.launcher_label, 0, Ui.dp(context, AppLauncherStyle.APP_LABEL_GAP), 0, 0);
