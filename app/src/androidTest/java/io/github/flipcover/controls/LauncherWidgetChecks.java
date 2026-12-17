@@ -181,12 +181,17 @@ final class LauncherWidgetChecks {
             String expected = reordered.get(0).id();
             String label = AppLauncherModel.label(expected, prefs.workspaceAliases(), CoverApp.catalog(activity));
             main(bridge::refresh);
-            until(() -> described(card.findViewById(R.id.launcher_grid), label) != null,
-                    "attached native host replaces the displayed collection after a sort update");
+            main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).setSelection(0));
+            until(() -> {
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                return grid != null && grid.getFirstVisiblePosition() == 0 && grid.getChildCount() > 0
+                        && described(grid.getChildAt(0), label) != null;
+            }, "attached native host replaces position zero after a sort update");
             main(() -> {
-                View tile = described(card.findViewById(R.id.launcher_grid), label);
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                View tile = grid.getChildCount() == 0 ? null : described(grid.getChildAt(0), label);
                 require(tile != null && tile.performClick(),
-                        "the first item in the refreshed collection remains clickable");
+                        "the refreshed first-position item remains clickable");
             });
             until(() -> monitor.getHits() > 0,
                     "a click after collection replacement reaches the dedicated route Activity");
