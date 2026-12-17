@@ -506,6 +506,19 @@ final class LauncherWidgetChecks {
             List<String> all = new ArrayList<>(); for (AppCatalogCache.Entry app : testCatalog) all.add(app.id());
             String fixture = "app:" + new ComponentName(test.getContext(), LauncherLaunchFixtureActivity.class).flattenToString(); require(all.remove(fixture), "launch target discovered through shared app catalog"); all.add(0, fixture);
             AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(all).create(List.of(all.get(0), all.get(1)), "共享文件夹", 0).move(all.get(4), 35, false);
+            List<String> stableOrder = new ArrayList<>(layout.ordered());
+            Map<String, Long> stableIdentity = new java.util.HashMap<>();
+            java.util.Set<Long> uniqueStableIds = new java.util.HashSet<>();
+            for (String identity : stableOrder) {
+                long stableId = AppLauncherModel.itemId(identity);
+                require(uniqueStableIds.add(stableId), "every app and folder in the long catalog has a unique stable row ID");
+                stableIdentity.put(identity, stableId);
+            }
+            java.util.Collections.reverse(stableOrder);
+            for (String identity : stableOrder) {
+                require(AppLauncherModel.itemId(identity) == stableIdentity.get(identity),
+                        "row identity remains unchanged when catalog order is reversed: " + identity);
+            }
             prefs.saveWorkspace(layout, false); prefs.saveHubPins(List.of(all.get(2))); prefs.workspaceAlias(all.get(0), "共享别名");
             prefs.saveActions("favorites", List.of("rotation", "screenshot", "notification_list", "media", "torch", "controls", "wifi", "bluetooth", all.get(0)));
             activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
