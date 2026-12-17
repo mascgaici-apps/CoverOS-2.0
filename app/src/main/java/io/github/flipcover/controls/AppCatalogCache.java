@@ -133,6 +133,7 @@ final class AppCatalogCache {
         synchronized (stateLock) {
             generation++; iconGeneration++; failed = false;
             icons.evictAll(); extraLabels.evictAll(); failedIcons.evictAll();
+            discardQueuedIconTasksLocked();
             pendingIcons.clear(); changedIcons.clear();
         }
         main.removeCallbacks(deliverIcons);
@@ -150,10 +151,16 @@ final class AppCatalogCache {
             if (pendingIcons.size() >= 96) return false;
             pendingIcons.add(pendingKey);
         }
-        worker.execute(() -> {
-            // Package changes or memory pressure can invalidate queued icon work.
-            // Drop obsolete jobs before touching PackageManager so a burst of stale
-            // requests cannot delay the current catalog's visible icons.
+        worker.execute(new IconLoadTask(id, requested, pendingKey));
+        return true;
+    }
+    private final class IconLoadTask implements Runnable {
+        private final String id, pendingKey;
+        private final int requested;
+        IconLoadTask(String id, int requested, String pendingKey) {
+            this.id = id; this.requested = requested; this.pendingKey = pendingKey;
+        }
+        @Override public void run() {
             synchronized (stateLock) {
                 if (requested != iconGeneration) { pendingIcons.remove(pendingKey); return; }
             }
@@ -166,7 +173,6 @@ final class AppCatalogCache {
                 int fittedWidth = Math.max(1, Math.round(width * scale)), fittedHeight = Math.max(1, Math.round(height * scale)); int left = (ICON_SIZE - fittedWidth) / 2, top = (ICON_SIZE - fittedHeight) / 2;
                 drawable.setBounds(left, top, left + fittedWidth, top + fittedHeight); drawable.draw(new Canvas(bitmap)); decodes++;
             } catch (RuntimeException ignored) {
-                // Never publish a partially rendered bitmap as a valid app icon.
                 if (bitmap != null) { bitmap.recycle(); bitmap = null; }
                 name = null;
             }
@@ -177,14 +183,21 @@ final class AppCatalogCache {
                     else failedIcons.put(id, true);
                     changedIcons.add(id);
                     if (!main.hasCallbacks(deliverIcons)) main.postDelayed(deliverIcons, 16);
-                }
+                } else if (bitmap != null) bitmap.recycle();
             }
-        });
-        return true;
+        }
+    }
+    private void discardQueuedIconTasksLocked() {
+        for (Runnable task : worker.getQueue().toArray(new Runnable[0])) {
+            if (task instanceof AppCatalogCache.IconLoadTask iconTask && worker.remove(task)) {
+                pendingIcons.remove(iconTask.pendingKey);
+            }
+        }
     }
     void trimMemory() {
         synchronized (stateLock) {
-            iconGeneration++; icons.evictAll(); pendingIcons.clear(); changedIcons.clear();
+            iconGeneration++; discardQueuedIconTasksLocked();
+            icons.evictAll(); pendingIcons.clear(); changedIcons.clear();
         }
         main.removeCallbacks(deliverIcons);
     }
