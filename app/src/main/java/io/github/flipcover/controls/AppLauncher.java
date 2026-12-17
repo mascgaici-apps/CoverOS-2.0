@@ -37,13 +37,24 @@ final class AppLauncher {
     static boolean ready(Context context, Prefs prefs, int target) { return check(context, prefs, target).ready(); }
     static boolean validLaunchComponent(Context context, ComponentName component) {
         try {
-            android.content.pm.ActivityInfo info = context.getPackageManager().getActivityInfo(component, 0);
-            return info.exported && info.enabled && info.applicationInfo != null
-                    && info.applicationInfo.enabled;
-        } catch (android.content.pm.PackageManager.NameNotFoundException
-                | RuntimeException error) {
-            return false;
+            // Resolve the exact launcher component through the same package-manager
+            // path used to build the visible app catalog. Unlike a raw ActivityInfo
+            // lookup, this honors runtime component-enabled overrides (notably aliases).
+            Intent query = new Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setComponent(component);
+            for (android.content.pm.ResolveInfo resolved :
+                    context.getPackageManager().queryIntentActivities(query, 0)) {
+                android.content.pm.ActivityInfo info = resolved.activityInfo;
+                if (info != null && component.equals(
+                        new ComponentName(info.packageName, info.name)) && info.exported) {
+                    return true;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Package state can change between the catalog scan and this launch check.
         }
+        return false;
     }
     static String failureMessage(String reason) {
         return switch (reason) {
