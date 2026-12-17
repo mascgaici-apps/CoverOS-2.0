@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -68,9 +67,6 @@ public final class AppLaunchActivity extends Activity {
             Intent app = AppLauncher.applicationIntent(component);
             startActivity(app, ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
             diagnostics.event(request, "handoff_start_activity returned visibility=unconfirmed");
-        } catch (PackageManager.NameNotFoundException error) {
-            diagnostics.event(request, "handoff_component_missing");
-            Toast.makeText(this, "应用入口已失效，请刷新应用列表", Toast.LENGTH_LONG).show();
         } catch (RuntimeException error) {
             diagnostics.event(request, "handoff_start_activity exception=" + error.getClass().getSimpleName());
             Toast.makeText(this, error instanceof SecurityException ? "系统未允许在外屏打开此应用"
