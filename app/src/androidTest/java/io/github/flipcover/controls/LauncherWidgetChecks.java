@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.graphics.SurfaceTexture;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
@@ -40,6 +41,24 @@ final class LauncherWidgetChecks {
     private boolean transparent(View view) {
         android.graphics.drawable.Drawable drawable = view == null ? null : view.getBackground();
         return drawable == null || drawable instanceof android.graphics.drawable.ColorDrawable color && color.getColor() == android.graphics.Color.TRANSPARENT;
+    }
+    private void collectionClickIdentity(int widget, int display) {
+        Intent template = LauncherWidgetViews.templateIntent(widget, display);
+        Intent fillIn = LauncherWidgetViews.itemIntent(widget, display, "app:fixture/.MainActivity", false);
+        require(template.getData() == null, "collection click template leaves Intent.data free for Samsung item identity");
+        Intent merged = new Intent(template);
+        merged.fillIn(fillIn, Intent.FILL_IN_DATA);
+        require(fillIn.getData().equals(merged.getData()), "Samsung collection fill-in URI survives template merging");
+        require(LauncherWidgetActivity.resolvedWidget(merged) == widget, "collection click resolves widget ownership");
+        require(LauncherWidgetActivity.resolvedDisplay(merged) == display, "collection click resolves target display");
+        require("launch".equals(LauncherWidgetActivity.resolvedOperation(merged)), "collection click resolves app launch operation");
+        require("app:fixture/.MainActivity".equals(LauncherWidgetActivity.resolvedItem(merged)), "collection click resolves exact app component");
+        Intent dataOnly = new Intent().setData(fillIn.getData());
+        require(LauncherWidgetActivity.resolvedWidget(dataOnly) == widget
+                && LauncherWidgetActivity.resolvedDisplay(dataOnly) == display
+                && "launch".equals(LauncherWidgetActivity.resolvedOperation(dataOnly))
+                && "app:fixture/.MainActivity".equals(LauncherWidgetActivity.resolvedItem(dataOnly)),
+                "collection click recovers all routing fields when Samsung drops fill-in extras");
     }
     private void filledBackground() {
         View background = card.findViewById(R.id.launcher_background), panel = card.findViewById(R.id.launcher_panel);
@@ -442,6 +461,7 @@ final class LauncherWidgetChecks {
                 FrameLayout root = new FrameLayout(activity); root.setBackgroundColor(Ui.BACKGROUND); root.addView(card, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280), android.view.Gravity.CENTER)); activity.setContentView(root); activity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars()); bridge.refresh();
             });
             until(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 0; }, "native app card receives its initial workspace items");
+            collectionClickIdentity(ids[0], target);
             main(() -> {
                 Bundle shown = new Bundle(), hidden = new Bundle(); shown.putBoolean("visible", true); hidden.putBoolean("visible", false);
                 bridge.optionsChanged(-1, shown); require(!bridge.visible(target), "unknown widget cannot hide launcher entry");
