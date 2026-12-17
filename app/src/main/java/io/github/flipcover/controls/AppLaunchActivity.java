@@ -45,7 +45,13 @@ public final class AppLaunchActivity extends Activity {
         int ownerWidget = entry.getIntExtra(EXTRA_OWNER_WIDGET, -1);
         long ownerGeneration = entry.getLongExtra(EXTRA_OWNER_GENERATION, -1L);
         long ownerCardGeneration = entry.getLongExtra(EXTRA_OWNER_CARD_GENERATION, -1L);
-        AppLaunchDiagnostics diagnostics = CoverApp.launcher(this).diagnostics;
+        AppLauncher launcher = CoverApp.launcher(this);
+        AppLaunchDiagnostics diagnostics = launcher.diagnostics;
+        if (!launcher.handoffActive(request)) {
+            diagnostics.event(request, "handoff_rejected reason=request_expired");
+            finish();
+            return;
+        }
         diagnostics.event(request, "handoff_activity resumed activityDisplay="
                 + (getDisplay() == null ? -1 : getDisplay().getDisplayId()) + " target=" + target);
         ComponentName component = ComponentName.unflattenFromString(flattened == null ? "" : flattened);
