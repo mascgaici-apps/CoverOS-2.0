@@ -110,6 +110,7 @@ final class LauncherWidgetViews {
         // folders or manual-position projection. This avoids folder tiles occupying
         // launch slots and makes every visible cell map directly to one app ID.
         state.closeFolder();
+        AppWorkspaceLayout.Folder opened = null;
         float gridHeight = height;
         List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
         AppWorkspaceLayout layout = AppWorkspaceLayout.sequential(
