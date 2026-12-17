@@ -428,6 +428,27 @@ final class LauncherWidgetChecks {
                         && "launch".equals(LauncherWidgetActivity.resolvedOperation(conflictingExtras))
                         && "app:com.example/com.example.MainActivity".equals(LauncherWidgetActivity.resolvedItem(conflictingExtras)),
                 "unique collection item URI wins over stale or conflicting template extras");
+        Intent folderTemplate = LauncherWidgetViews.templateIntent(74, 10);
+        Intent folderFill = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("74").appendPath("10")
+                .appendPath("folder").appendPath("folder:sample/id").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 74).putExtra("display", 10)
+                .putExtra("operation", "folder").putExtra("item", "folder:sample/id");
+        folderTemplate.fillIn(folderFill, 0);
+        require(LauncherWidgetActivity.resolvedWidget(folderTemplate) == 74
+                        && LauncherWidgetActivity.resolvedDisplay(folderTemplate) == 10
+                        && "folder".equals(LauncherWidgetActivity.resolvedOperation(folderTemplate))
+                        && "folder:sample/id".equals(LauncherWidgetActivity.resolvedItem(folderTemplate)),
+                "folder URI preserves its full identifier, including encoded slashes");
+        Intent legacyRoute = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("broken").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 75).putExtra("display", 11)
+                .putExtra("operation", "launch").putExtra("item", "app:legacy");
+        require(LauncherWidgetActivity.resolvedWidget(legacyRoute) == 75
+                        && LauncherWidgetActivity.resolvedDisplay(legacyRoute) == 11
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(legacyRoute))
+                        && "app:legacy".equals(LauncherWidgetActivity.resolvedItem(legacyRoute)),
+                "malformed or incomplete item URI safely falls back to the legacy extras route");
         require(android.os.Build.HARDWARE.equals("ranchu") || android.os.Build.HARDWARE.equals("goldfish"), "disposable emulator guard");
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
