@@ -459,6 +459,32 @@ final class LauncherWidgetChecks {
                         && "launch".equals(LauncherWidgetActivity.resolvedOperation(unrelatedRoute))
                         && "app:legacy".equals(LauncherWidgetActivity.resolvedItem(unrelatedRoute)),
                 "unrelated URI schemes cannot masquerade as a widget item route");
+        Intent invalidIdentity = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("not-a-widget").appendPath("13")
+                .appendPath("launch").appendPath("app:legacy").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 77).putExtra("display", 14)
+                .putExtra("operation", "launch").putExtra("item", "app:fallback");
+        require(LauncherWidgetActivity.resolvedWidget(invalidIdentity) == 77
+                        && LauncherWidgetActivity.resolvedDisplay(invalidIdentity) == 14
+                        && "app:fallback".equals(LauncherWidgetActivity.resolvedItem(invalidIdentity)),
+                "non-numeric widget identity rejects the entire URI and falls back to extras");
+        Intent unsupportedOperation = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("78").appendPath("15")
+                .appendPath("side").appendPath("app:legacy").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 79).putExtra("display", 16)
+                .putExtra("operation", "launch").putExtra("item", "app:fallback");
+        require(LauncherWidgetActivity.resolvedWidget(unsupportedOperation) == 79
+                        && "launch".equals(LauncherWidgetActivity.resolvedOperation(unsupportedOperation))
+                        && "app:fallback".equals(LauncherWidgetActivity.resolvedItem(unsupportedOperation)),
+                "unsupported collection operation cannot override a valid legacy route");
+        Intent decoratedRoute = new Intent().setData(new android.net.Uri.Builder().scheme("flipcover")
+                .authority("launcher-item").appendPath("80").appendPath("17")
+                .appendPath("launch").appendPath("app:legacy").appendQueryParameter("extra", "1").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 81).putExtra("display", 18)
+                .putExtra("operation", "launch").putExtra("item", "app:fallback");
+        require(LauncherWidgetActivity.resolvedWidget(decoratedRoute) == 81
+                        && LauncherWidgetActivity.resolvedDisplay(decoratedRoute) == 18,
+                "decorated collection URI is rejected instead of partially trusted");
         require(android.os.Build.HARDWARE.equals("ranchu") || android.os.Build.HARDWARE.equals("goldfish"), "disposable emulator guard");
         Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache = CoverApp.catalog(context);
         List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
