@@ -154,10 +154,28 @@ final class LauncherWidgetGridChecks {
                 require(lastVisible >= 30,
                         "the 31st app becomes visible after scrolling beyond the first 30 apps");
             }
-            // Block the launch Activity in the disposable emulator. The test must
-            // verify routing without actually opening an arbitrary installed app.
-            Instrumentation.ActivityMonitor routeMonitor =
-                    test.addMonitor(LauncherWidgetActivity.class.getName(), null, true);
+            // Capture the actual Activity Intent delivered by the widget host. Finishing
+            // in onActivityCreated prevents the launch Activity from reaching onResume,
+            // where it would otherwise dispatch the selected real app.
+            java.util.concurrent.atomic.AtomicReference<Intent> capturedRoute =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            android.app.Application application = (android.app.Application) context.getApplicationContext();
+            android.app.Application.ActivityLifecycleCallbacks routeCapture =
+                    new android.app.Application.ActivityLifecycleCallbacks() {
+                @Override public void onActivityCreated(Activity launched, Bundle state) {
+                    if (launched instanceof LauncherWidgetActivity) {
+                        capturedRoute.compareAndSet(null, new Intent(launched.getIntent()));
+                        launched.finish();
+                    }
+                }
+                @Override public void onActivityStarted(Activity launched) { }
+                @Override public void onActivityResumed(Activity launched) { }
+                @Override public void onActivityPaused(Activity launched) { }
+                @Override public void onActivityStopped(Activity launched) { }
+                @Override public void onActivitySaveInstanceState(Activity launched, Bundle state) { }
+                @Override public void onActivityDestroyed(Activity launched) { }
+            };
+            application.registerActivityLifecycleCallbacks(routeCapture);
             try {
                 List<AppCatalogCache.Entry> expectedOrder = AppLauncherModel.select(
                         catalog.snapshot(), List.of(), prefs.workspaceAliases(), "",
@@ -166,12 +184,6 @@ final class LauncherWidgetGridChecks {
                 String expectedItem = expectedOrder.get(clickPosition).id();
                 String expectedLabel = AppLauncherModel.label(
                         expectedItem, prefs.workspaceAliases(), catalog);
-                Intent expectedRoute = LauncherWidgetViews.itemIntent(widgetId, target, expectedItem, false);
-                require(expectedItem.equals(LauncherWidgetActivity.resolvedItem(expectedRoute))
-                                && widgetId == LauncherWidgetActivity.resolvedWidget(expectedRoute)
-                                && target == LauncherWidgetActivity.resolvedDisplay(expectedRoute)
-                                && "launch".equals(LauncherWidgetActivity.resolvedOperation(expectedRoute)),
-                        "the production route builder carries app ID, widget ID, display ID and launch operation together");
                 final int targetPosition = clickPosition;
                 main(() -> grid[0].setSelection(targetPosition));
                 long positionDeadline = android.os.SystemClock.uptimeMillis() + 3000;
@@ -196,14 +208,23 @@ final class LauncherWidgetGridChecks {
                     require(tile.performClick(), "tapping the selected app tile dispatches its fill-in route");
                 });
                 long routeDeadline = android.os.SystemClock.uptimeMillis() + 8000;
-                while (routeMonitor.getHits() == 0
+                while (capturedRoute.get() == null
                         && android.os.SystemClock.uptimeMillis() < routeDeadline) {
                     android.os.SystemClock.sleep(50);
                 }
-                require(routeMonitor.getHits() > 0,
-                        "a real GridView tile tap reaches the dedicated launch Activity without launching the selected app");
+                Intent actualRoute = capturedRoute.get();
+                require(actualRoute != null,
+                        "a real GridView tile tap launches the dedicated Activity without opening the selected app");
+                require(expectedItem.equals(LauncherWidgetActivity.resolvedItem(actualRoute)),
+                        "the actual delivered Intent preserves the tapped app identity");
+                require(widgetId == LauncherWidgetActivity.resolvedWidget(actualRoute),
+                        "the actual delivered Intent preserves the owning widget ID");
+                require(target == LauncherWidgetActivity.resolvedDisplay(actualRoute),
+                        "the actual delivered Intent preserves the target display ID");
+                require("launch".equals(LauncherWidgetActivity.resolvedOperation(actualRoute)),
+                        "the actual delivered Intent preserves the app-launch operation");
             } finally {
-                test.removeMonitor(routeMonitor);
+                application.unregisterActivityLifecycleCallbacks(routeCapture);
             }
             return "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback; " + assertions + " assertions";
         } finally {
