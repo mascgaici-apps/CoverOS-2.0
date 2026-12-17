@@ -90,8 +90,8 @@ final class LauncherWidgetViews {
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
         float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
-        // The Samsung card uses a native vertical ScrollView. The viewport belongs
-        // entirely to the app grid; no page strip is reserved.
+        // The Samsung card uses a native GridView collection with vertical
+        // scrolling. The viewport belongs entirely to the app grid; no page strip is reserved.
         float pageHeight = 0;
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
         float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
