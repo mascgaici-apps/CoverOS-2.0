@@ -463,10 +463,19 @@ final class LauncherWidgetChecks {
             frame("apps");
             // RemoteViews collection updates are delivered asynchronously by the widget host.
             // Wait for the injected 60-entry catalog before asserting its long-list behavior.
-            until(() -> {
+            try {
+                until(() -> {
+                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                    return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 30;
+                }, "native widget host receives the injected long app catalog");
+            } catch (AssertionError failure) {
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 30;
-            }, "native widget host receives the injected long app catalog");
+                int adapterCount = grid == null || grid.getAdapter() == null ? -1 : grid.getAdapter().getCount();
+                throw new AssertionError("native catalog diagnostics: cache=" + cache.snapshot().size()
+                        + " workspace=" + prefs.workspace().size()
+                        + " grid=" + (grid == null ? "null" : grid.getNumColumns() + " cols/" + adapterCount + " items")
+                        + " renderFailure=" + bridge.lastRenderFailure(), failure);
+            }
             main(() -> {
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
