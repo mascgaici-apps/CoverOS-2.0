@@ -8,7 +8,7 @@
     "maxApkBytes": 536870912,
     "maxRedirects": 3,
     "cacheRetentionHours": 24,
-    "githubReleasesApi": "https://api.github.com/repos/mascgaici-apps/CoverOS-2.0/releases?per_page=20"
+    "githubReleasesApi": "https://api.github.com/repos/mascgaici-apps/ZFlip5-CoverOS/releases?per_page=20"
   },
   "defaults": {
     "settings": {
