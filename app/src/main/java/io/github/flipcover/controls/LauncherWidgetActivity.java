@@ -9,7 +9,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.widget.Toast;
 
-/** User-click PendingIntent entry, with the same launch policy as the overlay. */
+/** User-click PendingIntent entry for standalone native-widget actions. */
 public final class LauncherWidgetActivity extends Activity {
     private boolean requested;
     private int target, widget;
