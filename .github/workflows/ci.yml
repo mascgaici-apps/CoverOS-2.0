@@ -10,9 +10,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Give each push its own group so a queued platform runner cannot block newer Android verification.
-  group: project-checks-v2-${{ github.ref }}
-  cancel-in-progress: true
+  # Isolate each commit: a stale runner on the same branch must not hold newer verification in pending.
+  group: project-checks-v3-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   repository:
