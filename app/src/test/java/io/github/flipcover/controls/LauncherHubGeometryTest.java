@@ -4,10 +4,10 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LauncherHubGeometryTest {
-    @Test public void hostsShareEveryRegionExceptTheButtonPagingStrip() {
+    @Test public void buttonPagingOnlyReservesPagerStrip() {
         for (float density : new float[]{1, 2, 2.125f, 2.75f}) for (boolean right : new boolean[]{false, true}) {
             var floating = AppLauncherStyle.hubGeometry(748, 620, density, right, false);
-            var nativeCard = AppLauncherStyle.hubGeometry(748, 620, density, right, true);
+            var buttonPaged = AppLauncherStyle.hubGeometry(748, 620, density, right, true);
             assertEquals(floating.bodyHeight(), nativeCard.bodyHeight()); assertEquals(floating.catalogLeft(), nativeCard.catalogLeft()); assertEquals(floating.catalogWidth(), nativeCard.catalogWidth());
             assertEquals(floating.railLeft(), nativeCard.railLeft()); assertEquals(floating.railListHeight(), nativeCard.railListHeight()); assertEquals(floating.gridWidth(), nativeCard.gridWidth()); assertEquals(floating.dockHeight(), nativeCard.dockHeight());
             assertEquals(nativeCard.pagerHeight() - floating.pagerHeight(), floating.gridHeight() - nativeCard.gridHeight());
