@@ -1,0 +1,17 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+    <ScrollView android:id="@+id/shortcut_scroll"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true" android:scrollbars="none"
+        android:overScrollMode="ifContentScrolls">
+        <LinearLayout android:id="@+id/shortcut_grid"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="@android:color/transparent" />
+    </ScrollView>
+    <TextView android:id="@+id/shortcut_empty"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center" android:padding="20dp"
+        android:text="暂无可启动的应用" android:textColor="#FFBFC4CC"
+        android:textSize="13sp" android:visibility="gone" />
+</FrameLayout>
