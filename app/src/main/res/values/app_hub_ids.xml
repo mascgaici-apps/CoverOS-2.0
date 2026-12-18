@@ -1,0 +1,8 @@
+<resources>
+    <item name="launcher_edit" type="id" />
+    <item name="launcher_grid" type="id" />
+    <item name="launcher_rail" type="id" />
+    <item name="launcher_dock_row" type="id" />
+    <item name="launcher_pager" type="id" />
+    <item name="launcher_header" type="id" />
+</resources>

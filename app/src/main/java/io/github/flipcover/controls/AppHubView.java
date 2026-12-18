@@ -640,6 +640,10 @@ final class AppHubView extends PanelSurface {
     }
     void recentFailure(String reason) { recentBusy = false; recentKnown = false; recentFailed = true; refreshDelay = 15000; taskMessage = reason; String status = tasks.isEmpty() ? "最近任务不可用 · 点击重试" : "同步失败 · 上次结果不可操作"; if (!status.contentEquals(recentStatus.getText())) recentStatus.setText(status); recentStatus.setContentDescription(reason); recentBusy(false); }
     private void syncTaskPage() { if (taskPage != null) taskPage.data(tasks, recentKnown, recentComplete, recentBusy, canOpen, canClear, canSnapshot, taskMessage); }
+    private List<RecentTasks.Task> coverTasks(List<RecentTasks.Task> source) {
+        android.view.Display selected = Displays.selected(getContext(), prefs);
+        return selected == null ? List.of() : source.stream().filter(task -> task.displayId() == selected.getDisplayId()).collect(java.util.stream.Collectors.toList());
+    }
     boolean showingTasks() { return taskPage != null; }
     RecentTasks.Task selectedTask() { return taskPage == null ? null : taskPage.selectedTask(); }
     void selectTask(RecentTasks.Task task) { pendingSelection = task; if (taskPage != null && recentKnown) { taskPage.select(task); pendingSelection = null; } }
