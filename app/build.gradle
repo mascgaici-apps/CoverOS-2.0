@@ -20,11 +20,11 @@ android {
     compileSdk 37
     buildToolsVersion '36.0.0'
     defaultConfig {
-        applicationId 'io.github.flipcover.controls'
+        applicationId 'io.github.zflip5.coveros'
         minSdk 30
         targetSdk 36
-        versionCode 123
-        versionName '0.18.64'
+        versionCode 1
+        versionName '1.0.0'
         testInstrumentationRunner 'io.github.flipcover.controls.UiSmokeInstrumentation'
     }
     buildFeatures { aidl true; buildConfig true; compose true }
