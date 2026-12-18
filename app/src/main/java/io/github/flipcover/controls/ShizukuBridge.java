@@ -184,7 +184,7 @@ public final class ShizukuBridge {
     private void execute(IShellService service, String operation, int display, int value, String component, java.util.function.BooleanSupplier active, AtomicBoolean pending, Callback callback) {
         executor.execute(() -> {
             Result result;
-            try { result = active.getAsBoolean() && remote == service ? Result.parse(service.execute(operation, display, value, component == null ? "" : component)) : new Result(false, "操作已取消，外屏状态已改变", ""); }
+            try { if (!active.getAsBoolean()) result = new Result(false, "操作已取消，外屏状态已改变", ""); else if (remote != service) result = new Result(false, "Shizuku 连接已变化，操作未执行，请重试", ""); else result = Result.parse(service.execute(operation, display, value, component == null ? "" : component)); }
             catch (Exception e) { remote = null; changed(); result = new Result(false, "Shizuku 调用失败：" + e.getClass().getSimpleName(), ""); }
             Result delivered = result;
             pending.set(false);
