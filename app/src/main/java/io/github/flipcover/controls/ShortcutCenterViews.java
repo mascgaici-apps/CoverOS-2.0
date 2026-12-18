@@ -40,7 +40,7 @@ final class ShortcutCenterViews {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         for (int id : ids) {
             RemoteViews card = new RemoteViews(context.getPackageName(), R.layout.shortcut_center);
-            RemoteViews grid = new RemoteViews(context.getPackageName(), R.layout.shortcut_center_grid);
+            card.removeAllViews(R.id.shortcut_grid);
             int index = 0;
             while (index < entries.size()) {
                 RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.shortcut_center_row);
@@ -58,9 +58,8 @@ final class ShortcutCenterViews {
                     tile.setOnClickPendingIntent(R.id.shortcut_tile, pending);
                     row.addView(R.id.shortcut_row, tile);
                 }
-                grid.addView(R.id.shortcut_grid, row);
+                card.addView(R.id.shortcut_grid, row);
             }
-            card.addView(R.id.shortcut_scroll, grid);
             card.setViewVisibility(R.id.shortcut_empty, entries.isEmpty() ? android.view.View.VISIBLE : android.view.View.GONE);
             manager.updateAppWidget(id, card);
         }
