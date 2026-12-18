@@ -139,6 +139,10 @@ public final class LauncherWidgetActivity extends Activity {
      * Keep this path deliberately independent from CoverService, AccessibilityService,
      * Shizuku and the floating launcher's asynchronous launch policy.
      */
+    static Intent widgetLaunchIntent(ComponentName component) {
+        return AppLauncher.applicationIntent(component);
+    }
+
     private void launchWidgetApplication(Prefs prefs) {
         ComponentName component = ActionCatalog.component(item);
         if (component == null) { toast("应用入口已失效，请刷新应用列表"); finish(); return; }
@@ -159,7 +163,7 @@ public final class LauncherWidgetActivity extends Activity {
                 finish();
                 return;
             }
-            Intent intent = AppLauncher.applicationIntent(component);
+            Intent intent = widgetLaunchIntent(component);
             diagnostics.event(request, "widget_launch dispatch=explicit_activity display=" + target
                     + " accessibility_independent=true shizuku_independent=true");
             startActivity(intent, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
