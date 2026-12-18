@@ -2202,10 +2202,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         CoverApp.launcher(this).launch(this, prefs, id, target, request, () -> instance == this && sourceReady.getAsBoolean(), this::message, accepted -> { if (accepted) launcherAccepted(); completed.accept(accepted); });
     }
     void launcherAccepted() { if (homeClosing) return; dismissHub(); closePanel(); }
-    boolean launcherAction(String id, int target) {
-        if (!currentTaskDisplay(target) || !prefs.actions("favorites").contains(id) || !ActionCatalog.valid(id)) return false;
-        act(id); return true;
-    }
     void launch(Intent intent) {
         launch(intent, false);
     }
