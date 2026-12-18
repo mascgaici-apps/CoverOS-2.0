@@ -212,12 +212,22 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         AppLauncher launcher = CoverApp.launcher(context); long request = launcher.diagnostics.begin("native_card_direct");
         State owner = state(widget); long generation = launchGeneration, cardGeneration = owner.launchGeneration;
         java.util.function.BooleanSupplier active = () -> generation == launchGeneration && cardGeneration == owner.launchGeneration && states.get(widget) == owner && owns(widget);
-        // Widget app icons are an independent launch surface. Never route them through
-        // CoverService: its singleton may be stale even while accessibility is unavailable.
-        // Android performs the explicit launch directly on the currently selected cover display.
-        launcher.diagnostics.event(request, "dispatch via=standalone transport=broadcast");
+        // Older widget hosts may still deliver a broadcast click. Re-enter through the
+        // same user-click Activity as current RemoteViews items; never run app launch policy
+        // in this service/broadcast context or depend on AccessibilityService/Shizuku.
         Display selected = Displays.selected(context, prefs); int target = selected == null ? -1 : selected.getDisplayId();
-        launcher.launch(context, prefs, item, target, request, active, message -> { if (selected != null && active.getAsBoolean()) notice(selected, message); }, accepted -> { if (accepted) prefs.recordHubLaunch(item); });
+        if (selected == null || target <= 0 || selected.getState() != Display.STATE_ON || !active.getAsBoolean()) {
+            launcher.diagnostics.event(request, "widget_handoff_rejected reason=display_or_owner_changed");
+            if (selected != null) notice(selected, "外屏当前不可用，请重新点击应用图标");
+            return;
+        }
+        try {
+            launcher.diagnostics.event(request, "dispatch via=widget_activity_pending_intent display=" + target);
+            LauncherWidgetActivity.launchFromWidgetBridge(context, widget, target, item, request);
+        } catch (android.app.PendingIntent.CanceledException | RuntimeException error) {
+            launcher.diagnostics.event(request, "widget_handoff_failed reason=" + error.getClass().getSimpleName());
+            notice(selected, "暂时无法打开应用，请重新点击");
+        }
     }
     private void notice(Display display, String message) { cancelToast(); editToast = android.widget.Toast.makeText(context.createDisplayContext(display), message, android.widget.Toast.LENGTH_SHORT); editToast.show(); }
     private void requestTasks(int widget, int target, List<RecentTasks.Task> clearing) {
