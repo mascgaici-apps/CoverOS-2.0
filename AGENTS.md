@@ -1,11 +1,11 @@
-# 外屏快捷栏 · 项目协作规则
+# Z Flip5 Cover OS · 项目协作规则
 
 ## 项目与文档入口
 
 - Android 源码、资源和测试位于 `app/`，Gradle 配置位于根目录；`docs/` 保存开发流程与模块契约，`dist/` 保存最终交付、发布说明和独立 HTML 原型，`tools/` 保存独立辅助工具。
 - `README.md` 只介绍软件定位、用途和功能，权限与兼容性边界按用户视角说明。`AGENTS.md` 只维护稳定结构、责任边界、硬约束及完成标准；实现参数、操作流程、验收记录和历史问题写入对应文档。
 - 当前构建、签名、旧版迁移与验证入口为 [开发说明](docs/development.md)，使用及授权入口为 [使用说明](docs/getting-started.md)。历史记录不能替代当前构建配置。
-- 单人维护直接提交 `main`，不要求 PR；main 禁止强推和删除，允许正常推送；工程检查、暂存审查、推送及独立发布边界见 [工程流程](docs/engineering-workflow.md)。`tools/project/` 统一仓库、静态网站与 APK 交付检查，CI 使用同一入口。
+- 单人维护直接提交 `zflip5-dedicated`，不要求 PR；zflip5-dedicated 禁止强推和删除，允许正常推送；工程检查、暂存审查、推送及独立发布边界见 [工程流程](docs/engineering-workflow.md)。`tools/project/` 统一仓库、静态网站与 APK 交付检查，CI 使用同一入口。
 - 修改模块前读取 [模块契约](docs/module-contracts.md) 的相关章节及其专题文档；具体功能约束已迁入该文档，整理 AGENTS 不表示解除原有约束。行为变更同步更新其对应契约，避免重复或冲突的规则。
 
 ## 配置与数据唯一来源
@@ -49,7 +49,7 @@
 
 ## 签名、交付与完成标准
 
-- debug 与 Release 共用包名 `io.github.flipcover.controls` 和 `keystore.properties` 指定的正式签名；无密钥允许编译、单元测试和 Lint，所有 APK/AAB 打包必须有正式签名；新版本递增 `versionCode`，不恢复 `.debug` 后缀或默认调试签名。密钥及密码不入库，必须独立安全备份。
+- debug 与 Release 共用包名 `io.github.zflip5.coveros` 和 `keystore.properties` 指定的正式签名；无密钥允许编译、单元测试和 Lint，所有 APK/AAB 打包必须有正式签名；新版本递增 `versionCode`，不恢复 `.debug` 后缀或默认调试签名。密钥及密码不入库，必须独立安全备份。
 - 云端 APK 仅由与 Gradle 版本一致、来自 main 的版本标签触发；正式签名使用 `android-release` 环境 Secrets，普通 CI 不使用私钥。发布只传递已核验的公开产物，不覆盖已发布资产；未完成设备验收的云端包标为预发布。入口见 [工程流程](docs/engineering-workflow.md)。
 - APK 交付到 `dist/update-release/<versionCode>/flipcover-<versionName>.apk` 或 `dist/update-debug/<versionCode>/flipcover-<versionName>-debug.apk`，同目录附实际元数据、大小及 SHA-256 对应的 `catalog.json`；`dist/update-debug/` 与 `dist/update-release/` 整目录仅保留本地并由 Git 忽略，包含 catalog、清单和发布说明；Release 使用 `:app:prepareUpdateRelease`。测试低版本仅临时覆盖构建版本，不降低正式版本、覆盖已发布目录或自动搬移历史产物。
 - `dist/` 最终 UI 效果图必须在最上层叠加一次 `dist/device-frames/zflip5-cover-overlay.svg` 或对应透明 PNG，按 [贴图说明](dist/device-frames/README.md) 对齐并保留外框、双摄与闪光灯；方向同步旋转，不重复、拉伸或镜像。未合成截图仅作原始验证素材。
