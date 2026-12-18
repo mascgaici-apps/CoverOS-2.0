@@ -45,7 +45,7 @@ public final class CoverApp extends Application {
         if ((changes & (android.content.pm.ActivityInfo.CONFIG_LOCALE | android.content.pm.ActivityInfo.CONFIG_DENSITY | android.content.pm.ActivityInfo.CONFIG_UI_MODE)) != 0) catalog.invalidate();
     }
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) { catalog.trimMemory(); if (widgets != null) widgets.trim(); } }
-    @Override public void onLowMemory() { super.onLowMemory(); catalog.trimMemory(); if (widgets != null) widgets.trim(); if (launcherWidgets != null) launcherWidgets.trim(); }
+    @Override public void onLowMemory() { super.onLowMemory(); catalog.trimMemory(); if (widgets != null) widgets.trim(); }
     public static ShizukuBridge bridge(android.content.Context context) {
         return ((CoverApp) context.getApplicationContext()).bridge;
     }
