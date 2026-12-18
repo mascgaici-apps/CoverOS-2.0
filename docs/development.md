@@ -32,7 +32,7 @@
 ./gradlew :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease
 ```
 
-生成 APK/AAB 前配置根目录 `keystore.properties`。debug 和 Release 统一使用包名 `io.github.flipcover.controls` 及同一签名；缺少签名配置时打包明确失败，不回退到默认 debug 签名。以下值须替换为自己的真实密钥配置：
+生成 APK/AAB 前配置根目录 `keystore.properties`。debug 和 Release 统一使用包名 `io.github.zflip5.coveros` 及同一签名；缺少签名配置时打包明确失败，不回退到默认 debug 签名。以下值须替换为自己的真实密钥配置：
 
 ```properties
 storeFile=signing/flip-assistant-release.keystore
@@ -109,7 +109,7 @@ gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 `app/src/androidTest/` 的 `UiSmokeInstrumentation` 提供分场景检查。只在专用、可重置配置的测试模拟器上运行；这些检查可能重置应用偏好，不在日常使用的手机上运行。安装应用及测试 APK 后，按相关专题文档选择场景，例如：
 
 ```sh
-adb -s <TEST_EMULATOR_SERIAL> shell am instrument -w -e scenario app-update io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation
+adb -s <TEST_EMULATOR_SERIAL> shell am instrument -w -e scenario app-update io.github.zflip5.coveros.test/io.github.zflip5.coveros.UiSmokeInstrumentation
 ```
 
 包名与签名规则见上文；不要沿用历史文档中的 `.debug.test` 包名。场景的操作范围、前置条件与断言以对应检查源码和专题文档为准。
