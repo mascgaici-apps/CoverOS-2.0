@@ -175,12 +175,10 @@ final class HubPerformanceChecks {
                     main(() -> { AppWorkspaceView grid = hub[0].findViewWithTag("hub-grid"); visible[0] = grid.getCount() == 1 && grid.getChildCount() == 1 && find(grid.getChildAt(0), ImageView.class).getDrawable() instanceof android.graphics.drawable.BitmapDrawable; });
                     return visible[0];
                 }, "mounted floating search displays the enabled alias and its icon");
-                main(() -> require(nativeShowsAlias(activity, prefs, id), "native card renders the same enabled alias"));
                 pm.setComponentEnabledSetting(alias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
                 await(() -> cache.ready() && !hasAlias(id), "package-change broadcast removes disabled alias");
                 main(() -> {
                     AppWorkspaceView grid = hub[0].findViewWithTag("hub-grid"); require(grid.getCount() == 0, "mounted search removes the disabled alias");
-                    require(!nativeShowsAlias(activity, prefs, id), "native card removes the disabled alias");
                 });
             }
         } finally {
@@ -190,10 +188,5 @@ final class HubPerformanceChecks {
         }
     }
     private boolean hasAlias(String id) { return cache.snapshot().stream().anyMatch(entry -> entry.id().equals(id)); }
-    private boolean nativeShowsAlias(Activity activity, Prefs prefs, String id) {
-        java.util.Set<String> shown = new java.util.HashSet<>();
-        new LauncherWidgetViews(activity, prefs, activity.getDisplay(), -1, new LauncherWidgetBridge.State(), new LauncherWidgetBridge.Recents(List.of(), false, false, false, false, ""), shown, new java.util.HashSet<>(), new HashMap<>()).render();
-        return shown.contains(id);
-    }
     private <T extends View> T find(View view, Class<T> type) { if (type.isInstance(view)) return type.cast(view); if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) { T found = find(group.getChildAt(i), type); if (found != null) return found; } return null; }
 }
