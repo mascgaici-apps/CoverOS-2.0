@@ -34,16 +34,15 @@ public final class ShortcutLaunchActivity extends Activity {
         String id = getIntent().getStringExtra(EXTRA_APP_ID);
         ComponentName component = id != null && id.startsWith("app:")
                 ? ActionCatalog.component(id) : null;
-        Display activityDisplay = getWindowManager().getDefaultDisplay();
-        int target = activityDisplay == null ? -1 : activityDisplay.getDisplayId();
 
-        // The trampoline is launched by the widget host on the chosen cover display.
-        // Trust that actual Activity display instead of re-selecting it asynchronously:
-        // Samsung can transiently change DisplayManager's enumeration during handoff.
-        if (target <= 0 || !activityDisplay.isValid()) {
+        // Resolve the selected cover display once, then use that stable ID for this
+        // foreground launch. Do not re-query it in an asynchronous Shizuku callback.
+        Display display = Displays.selected(this, new Prefs(this));
+        int target = display == null ? -1 : display.getDisplayId();
+        if (target <= 0) {
             CoverApp.launcher(this).diagnostics.event(request,
-                    "shortcut_rejected reason=activity_not_on_cover_display target=" + target);
-            Toast.makeText(this, "请从外屏快捷中心启动应用", Toast.LENGTH_SHORT).show();
+                    "shortcut_rejected reason=cover_display_unavailable");
+            Toast.makeText(this, "未找到可用外屏", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
