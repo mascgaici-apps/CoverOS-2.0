@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 
-# Feature branch is included to run the same Android compile and emulator checks for the widget launch change.
+# Feature branch is included to run the same Android compile and emulator checks for the widget launch change, including the legacy broadcast handoff.
 concurrency:
   # Give each push its own group so a queued platform runner cannot block newer Android verification.
   group: project-checks-v2-${{ github.ref }}
