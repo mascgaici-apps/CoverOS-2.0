@@ -82,6 +82,25 @@ final class DockInputChecks {
     private float inwardY() { return edge == DockGeometry.TOP ? 1 : edge == DockGeometry.BOTTOM ? -1 : 0; }
     private void require(boolean value, String message) { if (!value) throw new AssertionError(message + " [edge=" + edge + ", hand=" + prefs.handSide() + "]"); assertions++; }
     private void mount(boolean compact, int page) {
+        actions.clear(); begins = releases = toggles = configurations = 0; panel = ""; canceled = false;
+        int width = dp(vertical() ? 44 : 300), height = dp(vertical() ? 300 : 44);
+        DockGeometry.Box box = new DockGeometry.Box(0, 0, width, height);
+        DockGeometry.Placement place = new DockGeometry.Placement(box, box, box, edge, false);
+        if (compact) place = DockGeometry.handlesOnly(place, activity.getResources().getDisplayMetrics().density);
+        dock = new DockView(activity, prefs, place, page, new DockView.Listener() {
+            public void action(String id) { actions.add(id); }
+            public void configure() { configurations++; }
+            public void toggleMode() { toggles++; }
+            public void beginPull(String name, float distance, float originY) { begins++; panel = name; }
+            public void release(String name, float distance, float speed, boolean cancel) { releases++; canceled = cancel; }
+        }, compact);
+        FrameLayout root = new FrameLayout(activity);
+        root.addView(dock, new FrameLayout.LayoutParams(place.touch().width(), place.touch().height()));
+        activity.setContentView(root);
+        root.measure(View.MeasureSpec.makeMeasureSpec(place.touch().width(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(place.touch().height(), View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, place.touch().width(), place.touch().height());
+    }
     private float[] point(float alongFraction, float depth) {
         return switch (edge) {
             case DockGeometry.TOP -> new float[]{dock.getWidth() * alongFraction, depth};
