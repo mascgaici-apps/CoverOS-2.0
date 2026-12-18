@@ -228,7 +228,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if ("dock_auto_return_first_page".equals(key)) { main.post(() -> { if (dock != null) dock.scheduleAutoReturn(); }); return; }
         if (key == null || key.equals("enabled") || key.equals("display")) appLaunchGeneration++;
         if (key == null || key.equals("enabled") || key.equals("display")) locationGeneration++;
-        if ("system_controls_disabled".equals(key)) return;
+        if ("system_controls_disabled".equals(key) || "launcher_page".equals(key) || "launcher_page_boot".equals(key)) return;
         if ("status_hidden_apps".equals(key) || "dock_compact_apps".equals(key) || "dock_auto_hide".equals(key) || "dock_expandable".equals(key) || "dock_clock_follows_rules".equals(key) || "avoid_keyboard".equals(key)) { main.post(this::updateApplicationRules); return; }
         if ("enabled".equals(key) || "status_enabled".equals(key) || key == null) main.post(this::updateApplicationRules);
         if ("panel".equals(key) && panel != null && panelPage.equals("controls")) { if (controlEditor == null) { dismissDetails(); populatePanel("controls"); refreshStates(true); } return; }
