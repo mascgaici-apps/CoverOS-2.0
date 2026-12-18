@@ -136,11 +136,11 @@ final class AppLauncher {
                 org.json.JSONObject payload = SystemAppDisplay.request(name, display).put("component", component.flattenToString());
                 if (portrait) payload.put("session", session).put("ratio", portraitRatio);
                 String body = payload.toString(); busy = true;
-                bridge.run(portrait ? "app_portrait_open" : "app_portrait_close", target, 0, body, () -> ownerReady.getAsBoolean() && ready(context, prefs, target), result -> {
+                bridge.run(portrait ? "app_portrait_open" : "app_portrait_close", target, 0, body, () -> ownerReady.getAsBoolean() && check(context, prefs, target).launchable(), result -> {
                     busy = false;
                     // A successful remote start can pause the settings Activity before this callback.
                     // Revalidate the target and saved mode; losing the launching UI is expected then.
-                    boolean active = ready(context, prefs, target) && prefs.appPortrait(name) == portrait && (!portrait || prefs.appPortraitRatio(name).equals(portraitRatio)) && (portrait && result.ok || ownerReady.getAsBoolean());
+                    boolean active = check(context, prefs, target).launchable() && prefs.appPortrait(name) == portrait && (!portrait || prefs.appPortraitRatio(name).equals(portraitRatio)) && (portrait && result.ok || ownerReady.getAsBoolean());
                     diagnostics.event(request, "portrait=" + portrait + " accepted=" + result.ok + " active=" + active + " visibility=unconfirmed");
                     if (!active) {
                         if (portrait && result.ok) bridge.run("app_portrait_close", target, 0, body, ignored -> { });
