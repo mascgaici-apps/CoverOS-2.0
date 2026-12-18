@@ -149,16 +149,6 @@ public final class Prefs {
             data.edit().putString("hub_app_usage", usage.toString()).apply();
         } catch (JSONException ignored) { }
     }
-    int launcherPage() {
-        int boot = android.provider.Settings.Global.getInt(resolver, android.provider.Settings.Global.BOOT_COUNT, -1);
-        return boot >= 0 && data.getInt("launcher_page_boot", -1) == boot ? Math.max(0, data.getInt("launcher_page", 0)) : 0;
-    }
-    void launcherPage(int page) {
-        int boot = android.provider.Settings.Global.getInt(resolver, android.provider.Settings.Global.BOOT_COUNT, -1);
-        page = Math.max(0, page);
-        if (boot < 0 || data.getInt("launcher_page_boot", -1) == boot && data.getInt("launcher_page", 0) == page) return;
-        data.edit().putInt("launcher_page_boot", boot).putInt("launcher_page", page).apply();
-    }
     static boolean validHubSort(String value) { return java.util.Set.of("manual", "name", "reverse", "recent", "installed_newest", "installed_oldest", "used_most", "used_least", "last_used").contains(value); }
     int launcherGridColumns() { return AppLauncherStyle.clampGridDimension(data.getInt("launcher_grid_columns", 6)); }
     int launcherGridRows() { return AppLauncherStyle.clampGridDimension(data.getInt("launcher_grid_rows", 5)); }

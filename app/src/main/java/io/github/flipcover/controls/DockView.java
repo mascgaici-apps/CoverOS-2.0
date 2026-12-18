@@ -31,9 +31,7 @@ public final class DockView extends InputSurface {
     private final View background;
     private final FrameLayout viewport;
     private final List<LinearLayout> pages = new ArrayList<>();
-    private final List<ImageButton> launcherButtons = new ArrayList<>();
     private final java.util.Map<ImageButton, String> actionButtons = new java.util.LinkedHashMap<>();
-    private boolean launcherDisabled;
     private final SwipeGesture gesture;
     private final View dots;
     private final int extent;
@@ -134,32 +132,9 @@ public final class DockView extends InputSurface {
         else button.setPadding(along, icons.y() + across, along, touch.height() - icons.y() - across - size);
         button.setContentDescription(ActionCatalog.label(context, id));
         actionButtons.put(button, id);
-        boolean launcher = id.equals("app_hub") || id.equals("app_dock");
-        if (launcher) launcherButtons.add(button);
-        button.setOnClickListener(v -> { scheduleAutoReturn(); if (!launcher || !launcherDisabled) listener.action(id); });
+        button.setOnClickListener(v -> { scheduleAutoReturn(); listener.action(id); });
         return button;
     }
-    boolean launcherDisabled() { return launcherDisabled; }
-    void launcherDisabled(boolean disabled) {
-        if (launcherDisabled == disabled) return;
-        launcherDisabled = disabled;
-        if (pressedButton != null && launcherButtons.contains(pressedButton)) endTouch();
-        for (ImageButton button : launcherButtons) {
-            button.setEnabled(!disabled);
-            if (disabled) RuntimeVisuals.control(button).cancel();
-            button.setStateDescription(disabled ? "应用中心已显示，此入口暂不可用" : null);
-            android.graphics.drawable.Drawable icon = ActionCatalog.icon(getContext(), actionButtons.get(button));
-            if (disabled) {
-                icon = icon.mutate(); icon.setTint(Ui.TEXT); icon.setAlpha(Math.round(255 * .3f));
-                android.graphics.drawable.Drawable mark = Ui.icon(getContext(), R.drawable.ic_ms_block, Ui.TEXT);
-                mark.setAlpha(Math.round(255 * AppLauncherStyle.DOCK_DISABLED_ALPHA));
-                android.graphics.drawable.LayerDrawable marked = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{icon, mark});
-                marked.setLayerSize(1, Math.max(1, Math.round(icon.getIntrinsicWidth() * AppLauncherStyle.DOCK_DISABLED_SCALE)), Math.max(1, Math.round(icon.getIntrinsicHeight() * AppLauncherStyle.DOCK_DISABLED_SCALE)));
-                marked.setLayerGravity(1, android.view.Gravity.CENTER); button.setImageDrawable(marked);
-            } else button.setImageDrawable(Ui.chromeIcon(getContext(), icon, prefs, true));
-        }
-    }
-    String launcherEntryDiagnostics() { return "disabled=" + launcherDisabled; }
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         setSystemGestureExclusionRects(java.util.List.of(new android.graphics.Rect(0, 0, w, h)));
