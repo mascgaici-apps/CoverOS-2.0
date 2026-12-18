@@ -630,8 +630,6 @@ final class AppHubView extends PanelSurface {
     }
     void recentResult(List<RecentTasks.Task> result, String message, boolean complete) {
         recentComplete = complete;
-        List<RecentTasks.Task> dockTasks = coverTasks(result);
-        CoverApp.launcherWidgets(getContext()).recent(dockTasks, canOpen, canClear);
         recentBusy = false; recentFailed = false; refreshDelay = 3000; boolean changed = !tasks.equals(result) || !shownPins.equals(prefs.hubPins()); recentKnown = true; tasks = List.copyOf(result); String status = message == null ? AppLauncherModel.recentStatus(prefs.hubPins().size(), RecentTasks.apps(tasks, pinnedPackages()).size()) : message; if (!status.contentEquals(recentStatus.getText())) recentStatus.setText(status);
         taskMessage = message != null ? message : !canOpen ? "系统不支持返回原任务" : !canClear ? "可切换，系统未开放关闭权限" : canSnapshot ? "左右切换 · 点击返回原窗口" : "图标模式 · 点击返回原窗口";
         recentStatus.setContentDescription(recentStatus.getText());
@@ -640,12 +638,8 @@ final class AppHubView extends PanelSurface {
         syncTaskPage();
         if (pendingSelection != null && taskPage != null) { taskPage.select(pendingSelection); pendingSelection = null; }
     }
-    void recentFailure(String reason) { CoverApp.launcherWidgets(getContext()).recentFailure(reason); recentBusy = false; recentKnown = false; recentFailed = true; refreshDelay = 15000; taskMessage = reason; String status = tasks.isEmpty() ? "最近任务不可用 · 点击重试" : "同步失败 · 上次结果不可操作"; if (!status.contentEquals(recentStatus.getText())) recentStatus.setText(status); recentStatus.setContentDescription(reason); recentBusy(false); }
+    void recentFailure(String reason) { recentBusy = false; recentKnown = false; recentFailed = true; refreshDelay = 15000; taskMessage = reason; String status = tasks.isEmpty() ? "最近任务不可用 · 点击重试" : "同步失败 · 上次结果不可操作"; if (!status.contentEquals(recentStatus.getText())) recentStatus.setText(status); recentStatus.setContentDescription(reason); recentBusy(false); }
     private void syncTaskPage() { if (taskPage != null) taskPage.data(tasks, recentKnown, recentComplete, recentBusy, canOpen, canClear, canSnapshot, taskMessage); }
-    private List<RecentTasks.Task> coverTasks(List<RecentTasks.Task> source) {
-        android.view.Display selected = Displays.selected(getContext(), prefs);
-        return selected == null ? List.of() : source.stream().filter(task -> task.displayId() == selected.getDisplayId()).collect(java.util.stream.Collectors.toList());
-    }
     boolean showingTasks() { return taskPage != null; }
     RecentTasks.Task selectedTask() { return taskPage == null ? null : taskPage.selectedTask(); }
     void selectTask(RecentTasks.Task task) { pendingSelection = task; if (taskPage != null && recentKnown) { taskPage.select(task); pendingSelection = null; } }

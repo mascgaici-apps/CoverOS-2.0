@@ -41,5 +41,5 @@ public final class CoverNotifications extends NotificationListenerService {
             return count;
         } catch (RuntimeException failure) { return -1; }
     }
-    private void changed() { CoverService service = CoverService.instance; if (service != null) service.notificationsChanged(); CoverApp.launcherWidgets(this).schedule(); }
+    private void changed() { CoverService service = CoverService.instance; if (service != null) service.notificationsChanged(); }
 }
