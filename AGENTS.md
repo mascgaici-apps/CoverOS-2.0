@@ -12,7 +12,7 @@
 
 - `app-config.json` 集中常用调节项，按 `update`、`defaults`、`appearance`、`motion` 分组，校验与生成由 `gradle/app-config.gradle` 管理，`AppConfig` 读取；修改后重新构建生效。用户偏好优先于默认值。
 - 包名、版本、SDK 和依赖留在 Gradle；固定网格、安全约束、内部缓存上限及算法留在所属模块，密钥独立保存。共享样式类负责计算和双宿主适配，生成常量及资源不成为第二份配置源。详见 [配置说明](docs/app-configuration.md)。
-- `Prefs` 与 `AppWorkspaceLayout` 是启动器持久数据的唯一来源；`AppLauncherStyle` 是两个启动器公共尺寸与几何的唯一来源。公共功能、数据和样式在共享层修改，并检查浮窗及原生卡片两个宿主，不维护第二份偏好。
+- `Prefs` 与 `AppWorkspaceLayout` 是浮窗应用中心持久数据的唯一来源；`AppLauncherStyle` 是应用中心尺寸与几何的唯一来源。
 - 草稿只在有效操作后变更，完成后原子保存；返回、取消、断连与卸载按对应会话释放。配置导入先验证布局、容量、唯一归属及重叠，保留本机显示器选择、权限和系统显示设置；设备与组件绑定身份不进入备份。
 
 ## 模块责任与查阅范围
