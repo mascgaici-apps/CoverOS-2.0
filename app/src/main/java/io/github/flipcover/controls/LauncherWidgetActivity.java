@@ -140,6 +140,28 @@ public final class LauncherWidgetActivity extends Activity {
      * Keep this path deliberately independent from CoverService, AccessibilityService,
      * Shizuku and the floating launcher's asynchronous launch policy.
      */
+    static void launchFromWidgetBridge(android.content.Context context, int widget, int display, String item, long request)
+            throws android.app.PendingIntent.CanceledException {
+        android.net.Uri data = new android.net.Uri.Builder().scheme("flipcover").authority("launcher-item")
+                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display))
+                .appendPath("launch").appendPath(item).build();
+        Intent handoff = new Intent(context, LauncherWidgetActivity.class).setData(data)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+                .putExtra("display", display).putExtra("operation", "launch").putExtra("item", item)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        android.app.ActivityOptions creator = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display);
+        if (android.os.Build.VERSION.SDK_INT >= 34)
+            creator.setPendingIntentCreatorBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        android.app.PendingIntent pending = android.app.PendingIntent.getActivity(context,
+                (int) (request & 0x7fffffff), handoff,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE,
+                creator.toBundle());
+        android.app.ActivityOptions sender = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display);
+        if (android.os.Build.VERSION.SDK_INT >= 34)
+            sender.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        pending.send(context, 0, null, null, null, null, sender.toBundle());
+    }
+
     static Intent widgetLaunchIntent(ComponentName component) {
         return AppLauncher.applicationIntent(component);
     }
