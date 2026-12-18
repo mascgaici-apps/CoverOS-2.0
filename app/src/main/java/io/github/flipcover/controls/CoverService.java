@@ -954,7 +954,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void nativeHostArea(Display target, DockGeometry.Box bounds) {
         NativeHostArea next = null;
         if (target != null && target.getDisplayId() != Display.DEFAULT_DISPLAY && target.getState() == Display.STATE_ON) {
-            Point size = SafeAreaManager.rawDisplaySize(target); float density = createDisplayContext(target).getResources().getDisplayMetrics().density;
+            Point size = SafeAreaManager.rawDisplaySize(target); float density = CoverDisplayContext.forDisplay(this, target).getResources().getDisplayMetrics().density;
             // Foreground loss is not a geometry change. Keep this display session's
             // measured origin until a new measurement or a real lifecycle boundary.
             NativeHostArea old = nativeHostArea;
@@ -969,7 +969,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     DockGeometry.Box nativeHostBounds(Display target) {
         NativeHostArea area = nativeHostArea;
         if (area == null || target == null || target.getState() != Display.STATE_ON || area.displayId != target.getDisplayId() || area.rotation != SafeAreaManager.rotation(target)) return null;
-        Point size = SafeAreaManager.rawDisplaySize(target); float density = createDisplayContext(target).getResources().getDisplayMetrics().density;
+        Point size = SafeAreaManager.rawDisplaySize(target); float density = CoverDisplayContext.forDisplay(this, target).getResources().getDisplayMetrics().density;
         return area.width == size.x && area.height == size.y && area.density == density ? area.bounds : null;
     }
     boolean deferNativeCardUpdate(Display target) {
@@ -1215,7 +1215,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         PanelInsetsSample[] pending = {null};
         host.setOnApplyWindowInsetsListener((view, insets) -> {
             Display selected = prefs == null ? null : Displays.selected(this, prefs);
-            if (host == panelHost && selected != null && windows != null && mounted.equals(windowGeometry(selected, SafeAreaManager.rawDisplaySize(selected), createDisplayContext(selected).getResources().getDisplayMetrics().density))) {
+            if (host == panelHost && selected != null && windows != null && mounted.equals(windowGeometry(selected, SafeAreaManager.rawDisplaySize(selected), CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density))) {
                 // A fresh dispatch is evidence; getRootWindowInsets() on a layout-only
                 // callback may still be the old value from an invisible host.
                 long before = coverWindowInsets.sampleRevision();
@@ -1235,7 +1235,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (!host.isAttachedToWindow() || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
         Display selected = Displays.selected(this, prefs);
         if (selected == null || selected.getDisplayId() == Display.DEFAULT_DISPLAY || selected.getState() != Display.STATE_ON || getSystemService(KeyguardManager.class).isKeyguardLocked()) return true;
-        Point size = SafeAreaManager.rawDisplaySize(selected); float density = createDisplayContext(selected).getResources().getDisplayMetrics().density;
+        Point size = SafeAreaManager.rawDisplaySize(selected); float density = CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density;
         int[] origin = new int[2]; SafeAreaManager.screenLocation(host, origin);
         DockGeometry.Box frame = new DockGeometry.Box(origin[0], origin[1], host.getWidth(), host.getHeight());
         if (coverWindowInsets.observe(mounted, windowGeometry(selected, size, density), host.getDisplay() == null ? -1 : host.getDisplay().getDisplayId(), host.getResources().getDisplayMetrics().density, frame, sample.insets(), sample.revision())) scheduleDisplay();
