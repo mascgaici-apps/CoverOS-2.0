@@ -53,7 +53,12 @@ final class ShortcutCenterChecks {
         View card = LayoutInflater.from(context).inflate(R.layout.shortcut_center, parent, false);
         GridView grid = card.findViewById(R.id.shortcut_grid);
         require(grid != null, "shortcut grid exists in card layout");
-        require(grid.getNumColumns() == 6, "shortcut grid displays six columns");
+        int measureWidth = context.getResources().getDisplayMetrics().widthPixels;
+        int measureHeight = context.getResources().getDisplayMetrics().heightPixels;
+        grid.measure(View.MeasureSpec.makeMeasureSpec(measureWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(measureHeight, View.MeasureSpec.EXACTLY));
+        grid.layout(0, 0, measureWidth, measureHeight);
+        require(grid.getNumColumns() == 6, "shortcut grid displays six columns after layout measurement");
         require(card.findViewById(R.id.shortcut_empty) instanceof TextView,
                 "empty catalog state has a text view");
 
