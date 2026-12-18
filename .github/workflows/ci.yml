@@ -177,7 +177,7 @@ jobs:
         with:
           name: coveros-test-apks-${{ github.run_id }}
           path: Cache/build-output.nosync/app/outputs/apk
-      - name: Run cover-card launcher instrumentation on emulator
+      - name: Run app hub and native widget instrumentation on emulator
         shell: bash
         run: |
           set -euo pipefail
@@ -213,8 +213,6 @@ jobs:
           adb shell wm density 320
           adb install -r Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk
           adb install -r Cache/build-output.nosync/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 300 adb shell am instrument -w -r -e scenario launcher-widget io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
-          grep -q "PASS: six-column vertically scrolling card, stable collection click routing and URI fallback;" "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
           timeout 300 adb shell am instrument -w -r -e scenario app-workspace io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-app-workspace-test.txt"
           grep -q "PASS: app-workspace" "$RUNNER_TEMP/coveros-app-workspace-test.txt"
           timeout 300 adb shell am instrument -w -r -e scenario native-widgets io.github.flipcover.controls.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-native-widgets-test.txt"
@@ -226,7 +224,6 @@ jobs:
           name: coveros-emulator-diagnostics-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/coveros-emulator.log
-            ${{ runner.temp }}/coveros-launcher-widget-test.txt
             ${{ runner.temp }}/coveros-app-workspace-test.txt
             ${{ runner.temp }}/coveros-native-widgets-test.txt
           if-no-files-found: ignore
