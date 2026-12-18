@@ -23,9 +23,9 @@ final class CoverDisplayContext {
     static Context forDisplay(Context base, Display display) {
         Context displayContext = base.createDisplayContext(display);
         int densityDpi = displayContext.getResources().getDisplayMetrics().densityDpi;
+        android.graphics.Point physical = SafeAreaManager.physicalSize(display);
         int target = targetDensityDpi(android.os.Build.MANUFACTURER, android.os.Build.MODEL,
-                display.getDisplayId(), display.getMode().getPhysicalWidth(),
-                display.getMode().getPhysicalHeight(), densityDpi);
+                display.getDisplayId(), physical.x, physical.y, densityDpi);
         if (target == 0 || target == densityDpi) return displayContext;
         Configuration override = new Configuration(displayContext.getResources().getConfiguration());
         override.densityDpi = target;
