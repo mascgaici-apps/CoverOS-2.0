@@ -1,6 +1,7 @@
 package io.github.flipcover.controls;
 
 import android.app.PendingIntent;
+import android.app.ActivityOptions;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -38,6 +39,8 @@ final class ShortcutCenterViews {
             return;
         }
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        android.view.Display selected = Displays.selected(context, new Prefs(context));
+        android.os.Bundle launchOptions = selected == null ? null : ActivityOptions.makeBasic().setLaunchDisplayId(selected.getDisplayId()).toBundle();
         for (int id : ids) {
             RemoteViews card = new RemoteViews(context.getPackageName(), R.layout.shortcut_center);
             card.removeAllViews(R.id.shortcut_grid);
@@ -54,7 +57,7 @@ final class ShortcutCenterViews {
                             .putExtra(ShortcutLaunchActivity.EXTRA_WIDGET_ID, id)
                             .setAction(context.getPackageName() + ".SHORTCUT." + id + "." + index);
                     PendingIntent pending = PendingIntent.getActivity(context, id * 4096 + index, launch,
-                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE, launchOptions);
                     tile.setOnClickPendingIntent(R.id.shortcut_tile, pending);
                     row.addView(R.id.shortcut_row, tile);
                 }
