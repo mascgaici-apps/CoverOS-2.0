@@ -412,7 +412,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         Display target = Displays.selected(this, prefs);
         if (!foregroundAllowed(target)) {
             invalidateForegroundQuery(); nativeHostVisible = false; coverClockVisible = false; foregroundSceneResolved = false;
-            nativeHostArea(null, null); resetStatusApplication(); syncCardStatus(); return;
+            nativeHostArea(null, null); resetStatusApplication(); syncCardStatus(); nativeInputChanged(); return;
         }
         CoverWindowQuery.Target next = foregroundTarget(target);
         if (!next.equals(foregroundTarget)) { invalidateForegroundQuery(); foregroundTarget = next; }
@@ -453,7 +453,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         nativeHostVisible = false; coverClockVisible = false; foregroundSceneResolved = false;
         nativeHostArea(target, null);
         try {
-            if (items == null) { statusApplication(null); if (taskGlass != null && taskGlass.displayId == target.getDisplayId()) taskGlass.sourceMissing(); return; }
+            if (items == null) { statusApplication(null); if (taskGlass != null && taskGlass.displayId == target.getDisplayId()) taskGlass.sourceMissing(); nativeInputChanged(); return; }
             boolean packageNeeded = statusVisibility.enabled() || dockAppRulesEnabled || prefs.enabled();
             boolean stateChanged = false;
             for (java.util.Map.Entry<Integer, WindowEvent> entry : foregroundEvents.entrySet()) {
@@ -515,8 +515,9 @@ public final class CoverService extends AccessibilityService implements DisplayM
             keyboardVisible = inputMethod;
             if (keyboardEnded && coverWindowInsets.deferred()) scheduleDisplay();
             if (display != null && display.getDisplayId() == target.getDisplayId()) syncDockVisibility();
+            nativeInputChanged();
             resumeNativeCardUpdates();
-        } catch (RuntimeException ignored) { statusApplication(null); }
+        } catch (RuntimeException ignored) { statusApplication(null); nativeInputChanged(); }
         finally { foregroundEvents.clear(); }
     }
     @Override public boolean onUnbind(Intent intent) {
@@ -524,6 +525,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // Clear the service route as soon as Android unbinds accessibility. Existing
         // widget PendingIntents can then fall back to the standalone app launcher.
         if (automaticRotation != null) automaticRotation.stop();
+        nativeInputChanged();
         if (instance == this) { instance = null; setStatus("无障碍服务已断开"); }
         return super.onUnbind(intent);
     }
@@ -742,6 +744,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         dockPlacement = placement;
         dock = new DockView(screenContext, prefs, dockPlacement, savedPage, chromeListener(), compact);
         dock.passive(); configureInput(dock, dock::release);
+        nativeInputChanged();
         if (compact) dock.setVisibility(View.GONE);
         windows.addView(dock, dockParameters());
     }
@@ -766,7 +769,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         return layout;
     }
     private void syncHubEntry() {
-        syncDockHandle();
+        nativeInputChanged(); syncDockHandle();
         if (panelEntry == null || windows == null) return;
         try { windows.updateViewLayout(panelEntry, panelEntryParameters()); } catch (RuntimeException ignored) { }
     }
@@ -779,7 +782,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             if (dockHandleEligible()) { syncDockHandle(); if (dockHandle != null) return; }
             removeDockHandle();
             if (dock.compact() != dockCompact()) {
-                dock.compact(dockCompact()); windows.updateViewLayout(dock, dockParameters());
+                dock.compact(dockCompact()); windows.updateViewLayout(dock, dockParameters()); nativeInputChanged();
             }
         }
         catch (RuntimeException e) { removeWindows(); signature = ""; scheduleDisplay(); }
@@ -842,7 +845,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         DockGeometry.Box from = dockHandleBox, to = expanded ? dockHandlePositions.expanded() : dockHandlePositions.collapsed();
         float fromProgress = dockProgress, targetProgress = expanded ? 1 : 0;
         int edge = placement.edge(), distance = placement.vertical() ? dockPlacement.touch().width() : dockPlacement.touch().height();
-        movingDock.compact(false);
+        movingDock.compact(false); nativeInputChanged();
         java.util.function.Consumer<Float> place = progress -> {
             if (dockHandle != owner || dock != movingDock || !owner.isAttachedToWindow()) return;
             dockHandleBox = DockGeometry.interpolate(from, to, progress);
@@ -855,7 +858,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         };
         Runnable finish = () -> {
             if (dockHandle != owner || dock != movingDock) return;
-            movingDock.compact(!expanded);
+            movingDock.compact(!expanded); nativeInputChanged();
             try { windows.updateViewLayout(movingDock, dockParameters()); } catch (RuntimeException error) { removeDockHandle(); }
         };
         if (!ValueAnimator.areAnimatorsEnabled() || from.equals(to) && fromProgress == targetProgress) { place.accept(1f); finish.run(); return; }
