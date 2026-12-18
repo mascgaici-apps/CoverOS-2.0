@@ -591,13 +591,12 @@ public final class CoverService extends AccessibilityService implements DisplayM
             android.os.Bundle editorState = !homeClosing && controlEditor != null && display != null && display.getDisplayId() == selected.getDisplayId() ? controlEditor.snapshot() : null;
             RecentTasks.Task selectedTask = reopenHub ? hub.selectedTask() : null;
             AppHubView.WorkspaceState workspaceState = reopenHub ? hub.workspaceState() : null;
-            boolean firstDockPresentation = dock == null || dock.compact();
             removeWindows(true);
             display = selected;
             screenContext = context.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null);
             windows = screenContext.getSystemService(WindowManager.class);
             DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets);
-            ensurePanelHost(); ensureHubHosts(); addDock(firstDockPresentation); syncEdgeGestureOverlays(selected, size);
+            ensurePanelHost(); ensureHubHosts(); addDock(); syncEdgeGestureOverlays(selected, size);
             if (prefs.statusEnabled()) { statusBar = new StatusBarView(screenContext, prefs); syncCardStatus(); windows.addView(statusBar, statusParameters()); }
             panelEntry = new PanelEntryView(screenContext, prefs, panelEntryPlacement, chromeListener());
             windows.addView(panelEntry, panelEntryParameters());
@@ -738,16 +737,14 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (!hubInsetsDeferred) return;
         hubInsetsDeferred = false; scheduleDisplay();
     }
-    private void addDock(boolean firstPresentation) {
+    private void addDock() {
         boolean compact = dockCompact();
         dockPlacement = placement;
         dock = new DockView(screenContext, prefs, dockPlacement, savedPage, chromeListener(), compact);
         dock.passive(); configureInput(dock, dock::release);
-        prepareDockPresentation(firstPresentation, compact);
         if (compact) dock.setVisibility(View.GONE);
         windows.addView(dock, dockParameters());
     }
-    private void prepareDockPresentation(boolean firstPresentation, boolean compact) { }
     private DockView.Listener chromeListener() {
         return new DockView.Listener() {
                 @Override public void action(String id) { act(id); }
@@ -782,7 +779,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
             if (dockHandleEligible()) { syncDockHandle(); if (dockHandle != null) return; }
             removeDockHandle();
             if (dock.compact() != dockCompact()) {
-                prepareDockPresentation(dock.compact(), dockCompact());
                 dock.compact(dockCompact()); windows.updateViewLayout(dock, dockParameters());
             }
         }
@@ -846,7 +842,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         DockGeometry.Box from = dockHandleBox, to = expanded ? dockHandlePositions.expanded() : dockHandlePositions.collapsed();
         float fromProgress = dockProgress, targetProgress = expanded ? 1 : 0;
         int edge = placement.edge(), distance = placement.vertical() ? dockPlacement.touch().width() : dockPlacement.touch().height();
-        if (expanded && movingDock.compact()) prepareDockPresentation(true, false);
         movingDock.compact(false);
         java.util.function.Consumer<Float> place = progress -> {
             if (dockHandle != owner || dock != movingDock || !owner.isAttachedToWindow()) return;
