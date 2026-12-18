@@ -255,7 +255,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     }
     private SizeF canvasSize(int outer, boolean launcher) {
         Bundle options = manager.getAppWidgetOptions(outer); Display display = Displays.selected(context, prefs); float displayWidth = 352, displayHeight = 339;
-        if (display != null) { Point pixels = SafeAreaManager.rawDisplaySize(display); float density = context.createDisplayContext(display).getResources().getDisplayMetrics().density; displayWidth = pixels.x / density; displayHeight = pixels.y / density; }
+        if (display != null) { Point pixels = SafeAreaManager.rawDisplaySize(display); float density = CoverDisplayContext.forDisplay(context, display).getResources().getDisplayMetrics().density; displayWidth = pixels.x / density; displayHeight = pixels.y / density; }
         int maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, (int) displayWidth);
         int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, (int) displayHeight);
         int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, maxHeight);
@@ -280,7 +280,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
     private WidgetSafeArea.Frame frame(int outer, DockGeometry.Box launcherBounds, boolean launcher) {
         SizeF canvas = canvasSize(outer, launcher); Display display = Displays.selected(context, prefs);
         if (display == null || Build.VERSION.SDK_INT < 31) return new WidgetSafeArea.Frame(0, 0, canvas.getWidth(), canvas.getHeight());
-        Point pixels = SafeAreaManager.rawDisplaySize(display); float density = context.createDisplayContext(display).getResources().getDisplayMetrics().density;
+        Point pixels = SafeAreaManager.rawDisplaySize(display); float density = CoverDisplayContext.forDisplay(context, display).getResources().getDisplayMetrics().density;
         DockGeometry.Box safe = null;
         if (chromeArea != null && chromeArea.displayId == display.getDisplayId() && chromeArea.rotation == SafeAreaManager.rotation(display) && chromeArea.width == pixels.x && chromeArea.height == pixels.y) safe = chromeArea.safe;
         safe = SafeAreaManager.nativeContent(context.createDisplayContext(display), prefs, display, pixels, safe);
