@@ -2,7 +2,7 @@ name: Project checks, Pages and APK release
 
 on:
   push:
-    branches: [main, fix/native-card-click-rotation-layout]
+    branches: [main, fix/native-card-click-rotation-layout, zflip5-dedicated]
     tags: ['v*']
   workflow_dispatch:
 
@@ -36,7 +36,7 @@ jobs:
         if: runner.os == 'Linux'
         run: node tools/project/site.mjs assemble Cache/build-output.nosync/project/pages
       - name: Upload checked website
-        if: runner.os == 'Linux' && github.ref == 'refs/heads/main'
+        if: runner.os == 'Linux' && ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/zflip5-dedicated') || github.ref == 'refs/heads/zflip5-dedicated')
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: Cache/build-output.nosync/project/pages
@@ -122,7 +122,7 @@ jobs:
           ACTUAL_CERT="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})$/\1/p' <<< "$SIGNATURE_OUTPUT")"
           test -n "$EXPECTED_CERT" && test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "::error::Update-compatible APK does not use the official organization signing certificate"; exit 1; }
       - name: Upload update-compatible debug APK for device testing
-        if: github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true'
+        if: ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/zflip5-dedicated') || github.ref == 'refs/heads/zflip5-dedicated') && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CoverOS-debug-${{ github.run_id }}
@@ -133,7 +133,7 @@ jobs:
         if: success()
         run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:compileDebugAndroidTestJavaWithJavac :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease
       - name: Upload APKs for emulator regression
-        if: always() && steps.signing.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        if: always() && steps.signing.outputs.ready == 'true' && ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/zflip5-dedicated') || github.ref == 'refs/heads/zflip5-dedicated')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coveros-test-apks-${{ github.run_id }}
@@ -157,7 +157,7 @@ jobs:
   android-emulator:
     name: Android emulator regression
     needs: [android]
-    if: github.ref == 'refs/heads/main'
+    if: ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/zflip5-dedicated') || github.ref == 'refs/heads/zflip5-dedicated')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -236,7 +236,7 @@ jobs:
   android-device-release:
     name: Build official-signature device-test APK
     needs: [android, android-emulator]
-    if: github.ref == 'refs/heads/main'
+    if: ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/zflip5-dedicated') || github.ref == 'refs/heads/zflip5-dedicated')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -311,7 +311,7 @@ jobs:
   pages:
     name: Deploy checked website (optional hosting)
     needs: [repository, android]
-    if: github.ref == 'refs/heads/main' && vars.ENABLE_PAGES_DEPLOYMENT == 'true'
+    if: ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/zflip5-dedicated') || github.ref == 'refs/heads/zflip5-dedicated') && vars.ENABLE_PAGES_DEPLOYMENT == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
