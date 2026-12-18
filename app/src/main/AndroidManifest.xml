@@ -74,7 +74,7 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/native_widget" />
             <meta-data android:name="com.samsung.android.appwidget.provider" android:resource="@xml/samsung_native_widget" />
         </receiver>
-        <service android:name=".ShortcutCenterService" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service android:name=".ShortcutCenterService" android:exported="true" android:permission="android.permission.BIND_REMOTEVIEWS" />
         <receiver android:name=".ShortcutCenterProvider" android:exported="false" android:label="@string/shortcut_center_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="com.samsung.android.sdk.subscreen.widget.support_visibility_callback" android:value="true" />
