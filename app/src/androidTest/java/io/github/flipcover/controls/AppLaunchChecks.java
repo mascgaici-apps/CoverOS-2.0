@@ -38,6 +38,8 @@ final class AppLaunchChecks {
             require(display != null && display.getDisplay().getDisplayId() > 0, "secondary display exists");
             int target = display.getDisplay().getDisplayId(); prefs.data.edit().remove("display").commit();
             require(Displays.selected(context, prefs) != null && Displays.selected(context, prefs).getDisplayId() == target, "automatic physical-mode detection selects the cover without a saved display id");
+            AppLauncher.Check transientCoverState = new AppLauncher.Check(target, target, android.view.Display.STATE_OFF, true);
+            require(transientCoverState.launchable() && !transientCoverState.ready(), "transient display power or keyguard changes do not invalidate the selected cover identity");
             ComponentName component = new ComponentName(test.getContext(), AppLaunchFixtureActivity.class);
             Intent intent = AppLauncher.applicationIntent(component);
             require(intent.getComponent().equals(component) && intent.hasCategory(Intent.CATEGORY_LAUNCHER), "standard explicit launcher entry");
