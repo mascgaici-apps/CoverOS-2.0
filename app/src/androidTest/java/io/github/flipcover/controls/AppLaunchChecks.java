@@ -39,6 +39,10 @@ final class AppLaunchChecks {
             int target = display.getDisplay().getDisplayId(); prefs.data.edit().remove("display").commit();
             require(Displays.selected(context, prefs) != null && Displays.selected(context, prefs).getDisplayId() == target, "automatic physical-mode detection selects the cover without a saved display id");
             ComponentName component = new ComponentName(test.getContext(), AppLaunchFixtureActivity.class);
+            Intent widgetIntent = LauncherWidgetActivity.widgetLaunchIntent(component);
+            require(widgetIntent.getComponent().equals(component) && widgetIntent.hasCategory(Intent.CATEGORY_LAUNCHER), "native widget uses an explicit launcher Activity intent");
+            require((widgetIntent.getFlags() & (Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) == (Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), "widget launch preserves Android task reuse semantics");
+            require((widgetIntent.getFlags() & (Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) == 0, "widget launch does not clear or duplicate application tasks");
             Intent intent = AppLauncher.applicationIntent(component);
             require(intent.getComponent().equals(component) && intent.hasCategory(Intent.CATEGORY_LAUNCHER), "standard explicit launcher entry");
             require((intent.getFlags() & (Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) == (Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), "launcher requests task reuse from Activity and non-Activity contexts");
