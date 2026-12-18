@@ -204,7 +204,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         if (java.util.Objects.equals(chromeArea, next)) return;
         chromeArea = next; geometryChanged();
     }
-    void geometryChanged() { schedule(); CoverApp.launcherWidgets(context).schedule(); }
+    void geometryChanged() { schedule(); }
     private void observeSystem(boolean enabled) {
         if (observing == enabled) return; observing = enabled; DisplayManager displays = context.getSystemService(DisplayManager.class);
         if (enabled) {
@@ -251,46 +251,26 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         if (Build.VERSION.SDK_INT >= 31) options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, new ArrayList<>(List.of(size))); return options;
     }
     private SizeF canvasSize(int outer) {
-        return canvasSize(outer, false);
-    }
-    private SizeF canvasSize(int outer, boolean launcher) {
         Bundle options = manager.getAppWidgetOptions(outer); Display display = Displays.selected(context, prefs); float displayWidth = 352, displayHeight = 339;
         if (display != null) { Point pixels = SafeAreaManager.rawDisplaySize(display); float density = context.createDisplayContext(display).getResources().getDisplayMetrics().density; displayWidth = pixels.x / density; displayHeight = pixels.y / density; }
         int maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, (int) displayWidth);
         int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, (int) displayHeight);
         int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, maxHeight);
-        // Flex Window is portrait in its normal posture. Use the host's maximum
-        // measured width and height instead of mixing MIN_WIDTH with MAX_HEIGHT;
-        // Samsung may report different min/max bounds while restoring/resizing a card.
-        // In landscape, the widget host's usable height is represented by MIN_HEIGHT.
         int width = maxWidth;
         int height = displayWidth > displayHeight ? minHeight : maxHeight;
-        boolean quarterTurn = launcher && display != null && (SafeAreaManager.rotation(display) == android.view.Surface.ROTATION_90 || SafeAreaManager.rotation(display) == android.view.Surface.ROTATION_270);
-        WidgetSafeArea.Frame canvas = WidgetSafeArea.canvas(width, height, displayWidth, displayHeight, quarterTurn);
+        WidgetSafeArea.Frame canvas = WidgetSafeArea.canvas(width, height, displayWidth, displayHeight, false);
         return new SizeF(canvas.width(), canvas.height());
     }
-    WidgetSafeArea.Frame frame(int outer) { return frame(outer, null, false); }
-    WidgetSafeArea.Frame launcherFrame(int outer) {
-        return launcherFrame(outer, false);
-    }
-    WidgetSafeArea.Frame launcherFrame(int outer, boolean available) {
-        Display selected = Displays.selected(context, prefs); CoverService service = CoverService.instance;
-        return frame(outer, selected == null || service == null ? null : service.launcherContentBounds(selected.getDisplayId(), available), true);
-    }
-    private WidgetSafeArea.Frame frame(int outer, DockGeometry.Box launcherBounds, boolean launcher) {
-        SizeF canvas = canvasSize(outer, launcher); Display display = Displays.selected(context, prefs);
+    WidgetSafeArea.Frame frame(int outer) {
+        SizeF canvas = canvasSize(outer); Display display = Displays.selected(context, prefs);
         if (display == null || Build.VERSION.SDK_INT < 31) return new WidgetSafeArea.Frame(0, 0, canvas.getWidth(), canvas.getHeight());
         Point pixels = SafeAreaManager.rawDisplaySize(display); float density = context.createDisplayContext(display).getResources().getDisplayMetrics().density;
         DockGeometry.Box safe = null;
         if (chromeArea != null && chromeArea.displayId == display.getDisplayId() && chromeArea.rotation == SafeAreaManager.rotation(display) && chromeArea.width == pixels.x && chromeArea.height == pixels.y) safe = chromeArea.safe;
         safe = SafeAreaManager.nativeContent(context.createDisplayContext(display), prefs, display, pixels, safe);
         CoverService service = CoverService.instance;
-        DockGeometry.Box host = service == null ? null : service.nativeHostBounds(display);
-        WidgetSafeArea.Frame safeFrame = SafeAreaManager.nativeFrame(canvas.getWidth(), canvas.getHeight(), pixels, density, safe, host);
-        WidgetSafeArea.Frame selectedFrame = SafeAreaManager.nativeFrame(canvas.getWidth(), canvas.getHeight(), pixels, density, launcherBounds == null ? safe : launcherBounds, host);
-        // The launcher overlay may briefly report stale/empty bounds while Samsung is
-        // restoring a cover card. Do not replace a usable card with an "unavailable" view.
-        return launcherBounds == null ? selectedFrame : WidgetSafeArea.preferUsable(selectedFrame, safeFrame, 80, 60);
+        DockGeometry.Box hostBounds = service == null ? null : service.nativeHostBounds(display);
+        return SafeAreaManager.nativeFrame(canvas.getWidth(), canvas.getHeight(), pixels, density, safe, hostBounds);
     }
     SizeF size(int outer) { WidgetSafeArea.Frame frame = frame(outer); return new SizeF(Math.max(1, frame.width()), Math.max(1, frame.height())); }
     SizeF size(int outer, int width, int height) { SizeF full = size(outer); return new SizeF(full.getWidth() * width / 4, full.getHeight() * height / 4); }
