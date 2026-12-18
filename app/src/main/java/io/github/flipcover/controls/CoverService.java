@@ -595,7 +595,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             int rotation = SafeAreaManager.rotation(selected);
             if (display == null || display.getDisplayId() != selected.getDisplayId()) { resetStatusApplication(); dockVisibility.reset(); windowPackages.clear(); launcherHostFocused = false; keyboardVisible = null; }
             observeForeground(null);
-            Context context = createDisplayContext(selected);
+            Context context = CoverDisplayContext.forDisplay(this, selected);
             float density = context.getResources().getDisplayMetrics().density;
             WindowManager metrics = windows != null && display != null && display.getDisplayId() == selected.getDisplayId() ? windows : context.getSystemService(WindowManager.class);
             android.view.WindowInsets displayInsets = readMaximumInsets(metrics);
