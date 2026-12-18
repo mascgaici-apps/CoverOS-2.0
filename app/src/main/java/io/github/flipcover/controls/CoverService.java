@@ -91,12 +91,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private record WindowEvent(int type, String packageName) { }
     private final java.util.LinkedHashMap<Integer, WindowEvent> foregroundEvents = new java.util.LinkedHashMap<>();
     private final Runnable settleStatusApplication = () -> { statusVisibility.settle(android.os.SystemClock.uptimeMillis()); syncCardStatus(); };
-    private boolean launcherHostFocused;
     private boolean foregroundSceneResolved;
-    private boolean launcherEntryPending, launcherExitPending, launcherForegroundPending;
-    private final java.util.ArrayDeque<String> launcherVisibilityTransitions = new java.util.ArrayDeque<>();
-    private String launcherVisibilityState = "";
-    private final Runnable settleLauncherEntry = () -> { launcherEntryPending = false; launcherExitPending = false; launcherForegroundPending = false; updateLauncherVisibility(false); };
     private Boolean keyboardVisible;
     private final Map<Integer, String> windowPackages = new java.util.LinkedHashMap<>(32, .75f, true);
     private LinearLayout panel;
@@ -121,7 +116,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private InterfaceCard hubCard;
     private DockGeometry.Box hubFrame;
     private DockGeometry.Box hubAvailableFrame, taskFrame;
-    private int launcherFrameRotation = android.view.Surface.ROTATION_0;
     private record HubPush(AppHubView view, FrameLayout host, InterfaceCard card, PanelGlassSession glass, RecentTasksView tasks, Consumer<Boolean> blurListener, WindowManager blurWindows, float startY, float exitDistance, float progress, int entryEdge, boolean sceneMotion) { }
     private HubPush hubPush;
     private record PanelPush(LinearLayout view, InterfaceCard card, Panels contents, TextView feedback, String page, PanelGlassSession glass, boolean fallback, Consumer<Boolean> blurListener, android.graphics.Rect padding, float startPosition, float exitDistance, int edge, float progress, ControlEditorView editor) { }
@@ -191,16 +185,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private final Runnable updateDisplay = () -> reconcile(false);
     private final Runnable settledDisplay = () -> { returningToClock = false; reconcile(false); };
     private String lastScreenEvent = "尚未收到";
-    private String lastLauncherRecovery = "尚未收到";
-    private int pendingLauncherDisplay = -1;
-    private final Runnable restoreFromLauncherCard = () -> {
-        int target = pendingLauncherDisplay; pendingLauncherDisplay = -1;
-        if (instance != this || prefs == null || !prefs.enabled() || target <= 0) return;
-        Display selected = Displays.selected(this, prefs);
-        if (selected == null || selected.getDisplayId() != target || selected.getState() != Display.STATE_ON || getSystemService(KeyguardManager.class).isKeyguardLocked() || !CoverApp.launcherWidgets(this).visible(target)) return;
-        lastLauncherRecovery = android.os.SystemClock.elapsedRealtime() / 1000 + "s · 应用中心卡片可见 · 屏幕 " + target;
-        reconcile(false);
-    };
     private final Runnable updateNotifications = () -> {
         boolean ready = CoverNotifications.ready();
         if (mediaAccessReady == null || mediaAccessReady != ready) { mediaAccessReady = ready; if (mediaSessions != null) mediaSessions.refresh(); }
@@ -244,7 +228,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if ("dock_auto_return_first_page".equals(key)) { main.post(() -> { if (dock != null) dock.scheduleAutoReturn(); }); return; }
         if (key == null || key.equals("enabled") || key.equals("display")) appLaunchGeneration++;
         if (key == null || key.equals("enabled") || key.equals("display")) locationGeneration++;
-        if ("system_controls_disabled".equals(key) || "launcher_page".equals(key) || "launcher_page_boot".equals(key)) return;
+        if ("system_controls_disabled".equals(key)) return;
         if ("status_hidden_apps".equals(key) || "dock_compact_apps".equals(key) || "dock_auto_hide".equals(key) || "dock_expandable".equals(key) || "dock_clock_follows_rules".equals(key) || "avoid_keyboard".equals(key)) { main.post(this::updateApplicationRules); return; }
         if ("enabled".equals(key) || "status_enabled".equals(key) || key == null) main.post(this::updateApplicationRules);
         if ("panel".equals(key) && panel != null && panelPage.equals("controls")) { if (controlEditor == null) { dismissDetails(); populatePanel("controls"); refreshStates(true); } return; }
@@ -269,7 +253,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 // The cover display may remain awake and must keep receiving orientation samples.
                 // checkActive() suspends only when the selected cover display itself is not ON.
                 if (automaticRotation != null) automaticRotation.checkActive();
-                main.removeCallbacks(restoreFromLauncherCard); pendingLauncherDisplay = -1;
                 main.removeCallbacks(updateDisplay); main.removeCallbacks(settledDisplay);
                 removeWindows(); signature = ""; setStatus("息屏期间已隐藏");
             } else if (android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(intent.getAction())) { refreshBlurState(); if (panels != null) panels.updateStates(); }
@@ -287,11 +270,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         registerReceiver(systemDialogsReceiver, new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), systemDialogsPermission(Build.VERSION.SDK_INT), main, Context.RECEIVER_EXPORTED);
     }
     static String systemDialogsPermission(int sdk) { return sdk >= 31 ? "android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS" : "android.permission.STATUS_BAR"; }
-    void launcherCardVisible(int target) {
-        if (instance != this || target <= 0) return;
-        pendingLauncherDisplay = target;
-        if (!main.hasCallbacks(restoreFromLauncherCard)) main.post(restoreFromLauncherCard);
-    }
     @Override protected void onServiceConnected() {
         instance = this; prefs = new Prefs(this); automaticRotation = new CoverRotation(this); safeAreaCalibration = new SafeAreaCalibration(this); prefs.data.registerOnSharedPreferenceChangeListener(preferenceListener);
         closeForegroundQuery();
@@ -316,7 +294,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             }
             cameras.registerTorchCallback(torchCallback, main);
         } catch (Exception ignored) { }
-        CoverApp.inputs(this).observe(updateNativeInput); CoverApp.bridge(this).addObserver(bridgeChanged); CoverApp.bridge(this).connect(); reconcile(true); scheduleDisplay(); CoverApp.launcherWidgets(this).refresh();
+        CoverApp.inputs(this).observe(updateNativeInput); CoverApp.bridge(this).addObserver(bridgeChanged); CoverApp.bridge(this).connect(); reconcile(true); scheduleDisplay();
     }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         // Read window IDs/types and event package only; never request a node tree or its text.
@@ -433,8 +411,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (instance != this || prefs == null || foregroundQuery == null) return;
         Display target = Displays.selected(this, prefs);
         if (!foregroundAllowed(target)) {
-            invalidateForegroundQuery(); launcherHostFocused = false; nativeHostVisible = false; coverClockVisible = false; foregroundSceneResolved = false;
-            nativeHostArea(null, null); resetStatusApplication(); syncCardStatus(); launcherVisibilityChanged(); return;
+            invalidateForegroundQuery(); nativeHostVisible = false; coverClockVisible = false; foregroundSceneResolved = false;
+            nativeHostArea(null, null); resetStatusApplication(); syncCardStatus(); return;
         }
         CoverWindowQuery.Target next = foregroundTarget(target);
         if (!next.equals(foregroundTarget)) { invalidateForegroundQuery(); foregroundTarget = next; }
@@ -461,7 +439,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void invalidateForegroundQuery() {
         if (foregroundQuery != null) foregroundQuery.invalidate();
         foregroundTarget = null; foregroundEvents.clear(); windowPackages.clear();
-        launcherForegroundPending = false; launcherHostFocused = false; nativeHostVisible = false; coverClockVisible = false; foregroundSceneResolved = false; keyboardVisible = null; clockWindowId = -1;
+        nativeHostVisible = false; coverClockVisible = false; foregroundSceneResolved = false; keyboardVisible = null; clockWindowId = -1;
     }
     private void closeForegroundQuery() {
         invalidateForegroundQuery();
@@ -472,10 +450,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (instance != this || prefs == null || foregroundQuery == null) return;
         Display target = Displays.selected(this, prefs);
         if (!foregroundAllowed(target) || !requested.equals(foregroundTarget(target))) { invalidateForegroundQuery(); return; }
-        launcherHostFocused = false; nativeHostVisible = false; coverClockVisible = false; foregroundSceneResolved = false;
+        nativeHostVisible = false; coverClockVisible = false; foregroundSceneResolved = false;
         nativeHostArea(target, null);
         try {
-            if (items == null) { launcherForegroundPending = false; statusApplication(null); if (taskGlass != null && taskGlass.displayId == target.getDisplayId()) taskGlass.sourceMissing(); launcherVisibilityChanged(); return; }
+            if (items == null) { statusApplication(null); if (taskGlass != null && taskGlass.displayId == target.getDisplayId()) taskGlass.sourceMissing(); return; }
             boolean packageNeeded = statusVisibility.enabled() || dockAppRulesEnabled || prefs.enabled();
             boolean stateChanged = false;
             for (java.util.Map.Entry<Integer, WindowEvent> entry : foregroundEvents.entrySet()) {
@@ -499,7 +477,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 // Samsung's host window survives card and orientation changes without
                 // necessarily emitting another package-bearing WINDOW_STATE_CHANGED.
                 if (window.type() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && "SubLauncherWindow".equals(window.title())) {
-                    if (window.focused()) launcherHostFocused = true;
                     if (window.layer() > hostLayer) {
                         hostLayer = window.layer();
                         hostBounds = new DockGeometry.Box(window.left(), window.top(), window.right() - window.left(), window.bottom() - window.top());
@@ -537,13 +514,9 @@ public final class CoverService extends AccessibilityService implements DisplayM
             boolean keyboardEnded = !inputMethod && !Boolean.FALSE.equals(keyboardVisible);
             keyboardVisible = inputMethod;
             if (keyboardEnded && coverWindowInsets.deferred()) scheduleDisplay();
-            if (launcherForegroundPending) {
-                launcherForegroundPending = false;
-                launcherEntryPending = launcherHostFocused && dock != null && !dock.compact();
-            }
-            if (display != null && display.getDisplayId() == target.getDisplayId()) { syncDockVisibility(); launcherVisibilityChanged(); }
+            if (display != null && display.getDisplayId() == target.getDisplayId()) syncDockVisibility();
             resumeNativeCardUpdates();
-        } catch (RuntimeException ignored) { statusApplication(null); launcherHostFocused = false; launcherVisibilityChanged(); }
+        } catch (RuntimeException ignored) { statusApplication(null); }
         finally { foregroundEvents.clear(); }
     }
     @Override public boolean onUnbind(Intent intent) {
@@ -552,7 +525,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // widget PendingIntents can then fall back to the standalone app launcher.
         if (automaticRotation != null) automaticRotation.stop();
         if (instance == this) { instance = null; setStatus("无障碍服务已断开"); }
-        try { CoverApp.launcherWidgets(this).refresh(); } catch (RuntimeException error) { android.util.Log.w("LauncherWidget", "Unable to refresh after accessibility unbind", error); }
         return super.onUnbind(intent);
     }
     @Override public void onInterrupt() {
@@ -593,7 +565,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             }
             Point size = SafeAreaManager.rawDisplaySize(selected);
             int rotation = SafeAreaManager.rotation(selected);
-            if (display == null || display.getDisplayId() != selected.getDisplayId()) { resetStatusApplication(); dockVisibility.reset(); windowPackages.clear(); launcherHostFocused = false; keyboardVisible = null; }
+            if (display == null || display.getDisplayId() != selected.getDisplayId()) { resetStatusApplication(); dockVisibility.reset(); windowPackages.clear(); keyboardVisible = null; }
             observeForeground(null);
             Context context = createDisplayContext(selected);
             float density = context.getResources().getDisplayMetrics().density;
@@ -712,7 +684,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         SafeAreaManager.Layout layout = SafeAreaManager.contents(screenContext, prefs, area, placement, entryAnchor, homeInset);
         placement = layout.dock(); panelEntryPlacement = layout.entry(); cardSafeFrame = layout.card(); statusBox = layout.status(); controlStatusBox = layout.controlStatus();
         hubFrame = layout.hub(); hubAvailableFrame = layout.hubAvailable(); taskFrame = layout.tasks(); panelFrame = new DockGeometry.Box(0, 0, size.x, size.y);
-        launcherFrameRotation = rotation;
         return layout.widget();
     }
     private void syncSafeAreaGuide() {
@@ -776,17 +747,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (compact) dock.setVisibility(View.GONE);
         windows.addView(dock, dockParameters());
     }
-    private void prepareDockPresentation(boolean firstPresentation, boolean compact) {
-        if (!launcherExitPending) main.removeCallbacks(settleLauncherEntry); launcherEntryPending = false;
-        // The host window can appear before its per-card visible callback. Keep
-        // these two entries out of the first frame, without delaying other keys.
-        launcherEntryPending = firstPresentation && !compact && launcherHostFocused && CoverApp.launcherWidgets(this).cards().length > 0;
-        // Unknown foreground keeps entries available, but reserve the same bounded
-        // first-presentation wait for the asynchronous host result (no new timer).
-        launcherForegroundPending = firstPresentation && !compact && !foregroundSceneResolved && CoverApp.launcherWidgets(this).cards().length > 0;
-        launcherVisibilityChanged();
-        if ((launcherEntryPending || launcherForegroundPending) && !launcherExitPending) main.postDelayed(settleLauncherEntry, 600);
-    }
+    private void prepareDockPresentation(boolean firstPresentation, boolean compact) { }
     private DockView.Listener chromeListener() {
         return new DockView.Listener() {
                 @Override public void action(String id) { act(id); }
@@ -808,38 +769,9 @@ public final class CoverService extends AccessibilityService implements DisplayM
         return layout;
     }
     private void syncHubEntry() {
-        launcherVisibilityChanged();
         syncDockHandle();
         if (panelEntry == null || windows == null) return;
         try { windows.updateViewLayout(panelEntry, panelEntryParameters()); } catch (RuntimeException ignored) { }
-    }
-    void launcherVisibilityChanged() {
-        updateLauncherVisibility(true);
-    }
-    private void updateLauncherVisibility(boolean deferExit) {
-        nativeInputChanged();
-        if (dock == null || display == null) return;
-        boolean available = display.getState() == Display.STATE_ON && !getSystemService(KeyguardManager.class).isKeyguardLocked();
-        boolean eligible = hub == null && launcherHostFocused && available;
-        boolean visible = CoverApp.launcherWidgets(this).visible(display.getDisplayId());
-        boolean destinationKnown = dock.compact() || (coverClockVisible ? !dockCompact() : foregroundSceneResolved && !nativeHostVisible);
-        if (!available || hub != null || visible || dock.compact()) launcherForegroundPending = false;
-        if (!eligible || visible) launcherEntryPending = false;
-        if (!available || hub != null || eligible && visible || destinationKnown || !dockVisibility.clockNeedsCollapse()) launcherExitPending = false;
-        boolean disabledByCard = eligible && (visible || launcherEntryPending);
-        // The card's invisible callback can precede every window/paging event.
-        // Keep its icons disabled until the destination is known or the dock is hidden.
-        if (deferExit && available && hub == null && !disabledByCard && dock.launcherDisabled() && dockVisibility.clockNeedsCollapse() && !destinationKnown && !launcherExitPending) {
-            launcherExitPending = true; main.removeCallbacks(settleLauncherEntry); main.postDelayed(settleLauncherEntry, 600); scheduleDisplay();
-        }
-        if (!launcherEntryPending && !launcherExitPending && !launcherForegroundPending) main.removeCallbacks(settleLauncherEntry);
-        dock.launcherDisabled(disabledByCard || launcherExitPending);
-        String state = "clock=" + coverClockVisible + ", native=" + nativeHostVisible + ", resolved=" + foregroundSceneResolved + ", card=" + visible + ", compact=" + dock.compact() + ", disabled=" + dock.launcherDisabled() + ", exitPending=" + launcherExitPending + ", timeout=" + !deferExit;
-        if (!state.equals(launcherVisibilityState)) {
-            launcherVisibilityState = state;
-            if (launcherVisibilityTransitions.size() == 16) launcherVisibilityTransitions.removeFirst();
-            launcherVisibilityTransitions.addLast(android.os.SystemClock.uptimeMillis() + "ms · " + state);
-        }
     }
     private void syncDockVisibility() {
         if (dock == null || windows == null || panelDragging) return;
@@ -984,10 +916,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     private final Runnable updateNativeInput = () -> {
         if (nativeInput == null) nativeInput = new NativeCardInput(this);
-        LauncherWidgetBridge launcher = CoverApp.launcherWidgets(this); NativeWidgetBridge widgets = CoverApp.widgets(this);
-        boolean ownLauncher = launcher.inputCard() >= 0;
-        if (ownLauncher && widgets.inputCard() >= 0) { nativeInput.close(); return; }
-        nativeInput.update(ownLauncher ? launcher.inputCard() : widgets.inputCard(), ownLauncher, ownLauncher ? launcher.inputViews() : widgets.inputViews());
+        NativeWidgetBridge widgets = CoverApp.widgets(this);
+        nativeInput.update(widgets.inputCard(), widgets.inputViews());
     };
     void nativeInputChanged() { if (!main.hasCallbacks(updateNativeInput)) main.post(updateNativeInput); }
     boolean nativeInputEligible() { return windows != null && screenContext != null && display != null && display.getDisplayId() != 0 && display.getState() == Display.STATE_ON && nativeHostVisible && hub == null && panel == null && !Boolean.TRUE.equals(keyboardVisible) && !getSystemService(KeyguardManager.class).isKeyguardLocked(); }
@@ -1918,7 +1848,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (!keepNativeGeometry) { nativeHostArea(null, null); nativeGeometryDeferred = false; }
         main.removeCallbacks(updateNativeInput); if (nativeInput != null) nativeInput.close(); nativeHostVisible = false;
         homeClosing = false;
-        main.removeCallbacks(settleLauncherEntry); launcherEntryPending = false; launcherExitPending = false; launcherForegroundPending = false;
         CoverApp.widgets(this).safeArea(null, 0, 0, null);
         if (systemControlsToast != null) { systemControlsToast.cancel(); systemControlsToast = null; }
         removeHubImmediately(); closePanel();
@@ -1936,7 +1865,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     String windowDiagnostics() {
         String entry = panelEntry != null && panelEntry.isAttachedToWindow() && panelEntryPlacement != null
             ? (panelEntryPlacement.vertical() ? "上条通知／下条控制中心" : "左条通知／右条控制中心") + " · " + (panelEntryPlacement.measured() ? "系统缺口" : "校准估计，需本机确认") + " · " + panelEntryPlacement.touch() : "未挂载";
-        return "系统导航边缘：" + navigationInsetPixels + "px\n导航避让：" + prefs.avoidNavigation() + "，额外内移 " + prefs.navigationGap() + "dp\n" + "快捷栏窗口：" + (dock == null ? "未创建" : dock.isAttachedToWindow() ? "已挂载" : "已脱离，等待恢复") + "\n双白条入口：" + entry + "\n显示模式：" + (dock != null && dock.compact() ? "快捷按钮已隐藏" : "快捷按钮") + "\n外屏键盘：" + (keyboardVisible == null ? "未知" : keyboardVisible ? "已检测到" : "未检测到") + "\n最近亮屏／解锁事件：" + lastScreenEvent + "\n最近应用中心恢复检查：" + lastLauncherRecovery + "\n";
+        return "系统导航边缘：" + navigationInsetPixels + "px\n导航避让：" + prefs.avoidNavigation() + "，额外内移 " + prefs.navigationGap() + "dp\n" + "快捷栏窗口：" + (dock == null ? "未创建" : dock.isAttachedToWindow() ? "已挂载" : "已脱离，等待恢复") + "\n双白条入口：" + entry + "\n显示模式：" + (dock != null && dock.compact() ? "快捷按钮已隐藏" : "快捷按钮") + "\n外屏键盘：" + (keyboardVisible == null ? "未知" : keyboardVisible ? "已检测到" : "未检测到") + "\n最近亮屏／解锁事件：" + lastScreenEvent + "\n";
     }
     /** One sample after the requested window layout, never a frame loop or background poll. */
     private void scheduleEntryGeometryCapture() {
@@ -2446,13 +2375,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
         writer.println("Status overlay: mounted=" + (statusBar != null) + ", visible=" + (statusBar != null && statusBar.getVisibility() == View.VISIBLE) + ", appRule=" + statusVisibility.hidden() + ", enabled=" + statusVisibility.enabled() + ", settling=" + main.hasCallbacks(settleStatusApplication));
         writer.println("Dock arrow geometry: expandableMode=" + dockVisibility.expandable() + ", positions=" + dockHandlePositions);
         writer.println("Clock dock: scene=" + coverClockVisible + ", automaticHidden=" + dockVisibility.automaticallyCompact(dockAppRulesEnabled, compactApplications) + ", mounted=" + (dockHandle != null && dockHandle.isAttachedToWindow()) + ", expanded=" + (dockHandle != null && dockHandle.expanded()) + ", alpha=" + (dockHandle == null ? 0 : dockHandle.getAlpha()) + ", touch=" + dockHandleBox + ", motion=" + (dockHandleMotion != null) + ", dockProgress=" + dockProgress + ", paging=" + returningToClock + ", pagingEvents=" + coverPagingEvents);
-        writer.println("Launcher entry: hostFocused=" + launcherHostFocused + ", cardVisible=" + (display != null && CoverApp.launcherWidgets(this).visible(display.getDisplayId())) + ", pending=" + launcherEntryPending + ", exitPending=" + launcherExitPending + ", sceneResolved=" + foregroundSceneResolved + ", hub=" + (hub != null) + ", " + (dock == null ? "dock=absent" : dock.launcherEntryDiagnostics()));
-        writer.println("Launcher visibility transitions (memory only, no application identity):");
-        for (String transition : launcherVisibilityTransitions) writer.println("  " + transition);
-        writer.println("Launcher geometry: rotation=" + (display == null ? -1 : SafeAreaManager.rotation(display)) + ", frame=" + hubFrame);
+        writer.println("App hub geometry: rotation=" + (display == null ? -1 : SafeAreaManager.rotation(display)) + ", frame=" + hubFrame);
         writer.println("Native host geometry: " + nativeHostArea);
         writer.println("Native geometry update deferred: " + nativeGeometryDeferred);
-        writer.println("External input: " + CoverApp.inputs(this).status + ", keyboard=" + CoverApp.inputs(this).keyboardAvailable() + ", devices=" + CoverApp.inputs(this).connected().size() + ", nativeHost=" + nativeHostVisible + ", nativeCard=" + CoverApp.launcherWidgets(this).inputCard());
+        writer.println("External input: " + CoverApp.inputs(this).status + ", keyboard=" + CoverApp.inputs(this).keyboardAvailable() + ", devices=" + CoverApp.inputs(this).connected().size() + ", nativeHost=" + nativeHostVisible + ", nativeCard=" + CoverApp.widgets(this).inputCard());
         if (nativeInput != null) writer.println("Native input: " + nativeInput.diagnostics());
         writer.println(CoverApp.launcher(this).diagnostics.report());
     }
@@ -2462,7 +2388,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         closeForegroundQuery();
         CoverApp.inputs(this).unobserve(updateNativeInput);
         stopAutomaticRotation();
-        main.removeCallbacks(restoreFromLauncherCard); pendingLauncherDisplay = -1;
         if (systemControlGuard != null) systemControlGuard.close();
         if (instance == this) { instance = null; setStatus("无障碍服务已断开"); } main.removeCallbacksAndMessages(null); removeWindows();
         resetStatusApplication(); windowPackages.clear(); dockVisibility.reset();
@@ -2472,6 +2397,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         try { unregisterReceiver(screenReceiver); } catch (RuntimeException ignored) { }
         try { unregisterReceiver(systemDialogsReceiver); } catch (RuntimeException ignored) { }
         if (cameras != null) cameras.unregisterTorchCallback(torchCallback);
-        files.shutdown(); CoverApp.launcherWidgets(this).refresh(); super.onDestroy();
+        files.shutdown(); super.onDestroy();
     }
 }
