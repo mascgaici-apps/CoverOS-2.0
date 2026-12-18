@@ -8,11 +8,11 @@ public class LauncherHubGeometryTest {
         for (float density : new float[]{1, 2, 2.125f, 2.75f}) for (boolean right : new boolean[]{false, true}) {
             var floating = AppLauncherStyle.hubGeometry(748, 620, density, right, false);
             var buttonPaged = AppLauncherStyle.hubGeometry(748, 620, density, right, true);
-            assertEquals(floating.bodyHeight(), nativeCard.bodyHeight()); assertEquals(floating.catalogLeft(), nativeCard.catalogLeft()); assertEquals(floating.catalogWidth(), nativeCard.catalogWidth());
-            assertEquals(floating.railLeft(), nativeCard.railLeft()); assertEquals(floating.railListHeight(), nativeCard.railListHeight()); assertEquals(floating.gridWidth(), nativeCard.gridWidth()); assertEquals(floating.dockHeight(), nativeCard.dockHeight());
-            assertEquals(nativeCard.pagerHeight() - floating.pagerHeight(), floating.gridHeight() - nativeCard.gridHeight());
-            assertEquals(620, nativeCard.bodyHeight() + nativeCard.dockHeight() + 2 * Math.round(AppLauncherStyle.SURFACE_INSET * density));
-            assertEquals(748 - Math.round(AppLauncherStyle.SURFACE_INSET * density), nativeCard.catalogLeft() + nativeCard.catalogWidth() + (right ? Math.round((AppLauncherStyle.RAIL_WIDTH + AppLauncherStyle.RAIL_GAP) * density) : 0));
+            assertEquals(floating.bodyHeight(), buttonPaged.bodyHeight()); assertEquals(floating.catalogLeft(), buttonPaged.catalogLeft()); assertEquals(floating.catalogWidth(), buttonPaged.catalogWidth());
+            assertEquals(floating.railLeft(), buttonPaged.railLeft()); assertEquals(floating.railListHeight(), buttonPaged.railListHeight()); assertEquals(floating.gridWidth(), buttonPaged.gridWidth()); assertEquals(floating.dockHeight(), buttonPaged.dockHeight());
+            assertEquals(buttonPaged.pagerHeight() - floating.pagerHeight(), floating.gridHeight() - buttonPaged.gridHeight());
+            assertEquals(620, buttonPaged.bodyHeight() + buttonPaged.dockHeight() + 2 * Math.round(AppLauncherStyle.SURFACE_INSET * density));
+            assertEquals(748 - Math.round(AppLauncherStyle.SURFACE_INSET * density), buttonPaged.catalogLeft() + buttonPaged.catalogWidth() + (right ? Math.round((AppLauncherStyle.RAIL_WIDTH + AppLauncherStyle.RAIL_GAP) * density) : 0));
         }
     }
 
