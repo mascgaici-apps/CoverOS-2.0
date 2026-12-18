@@ -23,7 +23,7 @@
 | 统一安全区 | `SafeAreaManager` 统一显示尺寸、屏幕坐标转换与自动／手动布局策略，`SafeAreaGeometry` 处理区域约束，`SafeAreaCalibration` 管理旋转与校准草稿，`Prefs` 保存四方向本机配置；见 [安全区契约](docs/safe-area.md) |
 | 设置 | `MainActivity` 管理路由与草稿，`SettingsUi` 管理设置主题，`SettingsNavigator` 管理来源栈，`SettingsOrderList` 管理列表编辑；见 [设置契约](docs/module-contracts.md#设置与外接输入) |
 | 控制中心 | `Panels` 构建正文，`ControlEditorView` 管理面板内编辑，`ControlEditGrid` 与 `ControlCandidatesView` 共用编辑网格规格；见 [控制契约](docs/module-contracts.md#控制中心) |
-| 启动器 | `AppHubView` 管理浮窗，`AppWorkspaceView` 与 `AppDragController` 管理分页与拖拽，`LauncherWidgetBridge` 与 `LauncherWidgetViews` 适配原生卡片；见 [双宿主边界](docs/launcher-hosts.md) 与 [桌面布局](docs/app-workspace-folder-plan.md) |
+| 应用中心 | `AppHubView` 管理浮窗应用中心，`AppWorkspaceView` 与 `AppDragController` 管理分页与拖拽；见 [桌面布局](docs/app-workspace-folder-plan.md) |
 | 原生组合卡片 | `NativeWidgetProvider` 提供入口，`NativeWidgetBridge` 管理授权实例与 RemoteViews 生命周期，`NativeWidgetActivity` 管理会话草稿；见 [原生卡片契约](docs/module-contracts.md#原生卡片与双宿主启动器) |
 | 输入 | `InputDevices` 发现设备，`InputSurface` 与 `InputNavigation` 管理本窗口导航，`NativeCardInput` 复用唯一可见授权卡片；见 [外接输入](docs/external-input.md) 与 [六键导航](docs/six-key-navigation.md) |
 | 最近任务 | `RecentTasks` 校验身份，`SystemRecentTasks` 适配受限系统接口，`RecentTasksView` 与 `TaskPreviewView` 管理任务页及预览；见 [任务契约](docs/module-contracts.md#最近任务) 与 [任务受力](docs/task-force.md) |
