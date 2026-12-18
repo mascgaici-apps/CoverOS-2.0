@@ -5,11 +5,12 @@ import android.appwidget.AppWidgetManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
 import android.widget.Toast;
 
-/** User-click PendingIntent entry, with the same launch policy as the overlay. */
+/** User-click PendingIntent entry for standalone native-widget actions. */
 public final class LauncherWidgetActivity extends Activity {
     private boolean requested;
     private int target, widget;
@@ -107,9 +108,7 @@ public final class LauncherWidgetActivity extends Activity {
             // as a missing service for this path.
             diagnostics.event(request, "dispatch via=standalone transport=activity");
             android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
-            requestAppLaunchConsent(prefs, () ->
-                    CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast,
-                            accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); }));
+            requestAppLaunchConsent(prefs, () -> launchWidgetApplication(prefs));
             return;
         }
         AppLauncher.Check check = AppLauncher.check(this, prefs, target);
@@ -135,6 +134,76 @@ public final class LauncherWidgetActivity extends Activity {
         diagnostics.event(request, "dispatch via=standalone");
         CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast,
                 accepted -> { if (accepted && CoverService.instance != null) CoverService.instance.launcherAccepted(); finish(); });
+    }
+    /**
+     * Native widget app icons use the system-owned, user-click Activity route.
+     * Keep this path deliberately independent from CoverService, AccessibilityService,
+     * Shizuku and the floating launcher's asynchronous launch policy.
+     */
+    static void launchFromWidgetBridge(android.content.Context context, int widget, int display, String item, long request)
+            throws android.app.PendingIntent.CanceledException {
+        android.net.Uri data = new android.net.Uri.Builder().scheme("flipcover").authority("launcher-item")
+                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display))
+                .appendPath("launch").appendPath(item).build();
+        Intent handoff = new Intent(context, LauncherWidgetActivity.class).setData(data)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+                .putExtra("display", display).putExtra("operation", "launch").putExtra("item", item)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        android.app.ActivityOptions creator = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display);
+        if (android.os.Build.VERSION.SDK_INT >= 34)
+            creator.setPendingIntentCreatorBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        android.app.PendingIntent pending = android.app.PendingIntent.getActivity(context,
+                (int) (request & 0x7fffffff), handoff,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE,
+                creator.toBundle());
+        android.app.ActivityOptions sender = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display);
+        if (android.os.Build.VERSION.SDK_INT >= 34)
+            sender.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        pending.send(context, 0, null, null, null, null, sender.toBundle());
+    }
+
+    static Intent widgetLaunchIntent(ComponentName component) {
+        return AppLauncher.applicationIntent(component);
+    }
+
+    private void launchWidgetApplication(Prefs prefs) {
+        ComponentName component = ActionCatalog.component(item);
+        if (component == null) { toast("应用入口已失效，请刷新应用列表"); finish(); return; }
+        if (!ownerReady()) { reject("widget_removed"); return; }
+        android.view.Display selected = Displays.selected(getApplicationContext(), prefs);
+        int current = selected == null ? -1 : selected.getDisplayId();
+        if (target <= 0 || selected == null || current != target || selected.getState() != android.view.Display.STATE_ON) {
+            diagnostics.event(request, "widget_launch_cancelled reason=display_changed target=" + target + " selected=" + current);
+            toast("外屏当前不可用，请重新点击应用图标");
+            finish();
+            return;
+        }
+        try {
+            android.content.pm.ActivityInfo info = getPackageManager().getActivityInfo(component, 0);
+            if (!info.enabled || !info.exported) {
+                diagnostics.event(request, "widget_launch_rejected reason=activity_unavailable");
+                toast("应用入口不可用，请刷新应用列表");
+                finish();
+                return;
+            }
+            Intent intent = widgetLaunchIntent(component);
+            diagnostics.event(request, "widget_launch dispatch=explicit_activity display=" + target
+                    + " accessibility_independent=true shizuku_independent=true");
+            startActivity(intent, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
+            diagnostics.event(request, "widget_launch startActivity_returned visibility=unconfirmed");
+            prefs.recordHubLaunch(item);
+        } catch (android.content.pm.PackageManager.NameNotFoundException | android.content.ActivityNotFoundException error) {
+            diagnostics.event(request, "widget_launch_failed reason=activity_not_found");
+            toast("应用已卸载或启动入口已失效");
+        } catch (SecurityException error) {
+            diagnostics.event(request, "widget_launch_failed reason=system_policy");
+            toast("系统未允许在外屏启动此应用");
+        } catch (RuntimeException error) {
+            diagnostics.event(request, "widget_launch_failed reason=" + error.getClass().getSimpleName());
+            toast("暂时无法在外屏启动此应用");
+        } finally {
+            finish();
+        }
     }
     private void requestAppLaunchConsent(Prefs prefs, Runnable approved) {
         android.content.ComponentName component = ActionCatalog.component(item);
