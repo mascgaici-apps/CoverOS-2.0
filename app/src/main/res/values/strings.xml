@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Flip外屏助手</string>
+    <string name="shortcut_center_label">快捷应用启动中心</string>
+    <string name="shortcut_center_description">在三星外屏显示已安装应用，支持纵向滚动和点击启动。</string>
     <string name="settings_support">免费软件,为爱发电,有问题和建议请联系QQ:769954413</string>
     <string name="settings_compatibility">兼容性说明</string>
     <string name="settings_accessibility_shortcut">开启无障碍服务</string>
