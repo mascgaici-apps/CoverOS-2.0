@@ -591,7 +591,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             android.os.Bundle editorState = !homeClosing && controlEditor != null && display != null && display.getDisplayId() == selected.getDisplayId() ? controlEditor.snapshot() : null;
             RecentTasks.Task selectedTask = reopenHub ? hub.selectedTask() : null;
             AppHubView.WorkspaceState workspaceState = reopenHub ? hub.workspaceState() : null;
-            boolean firstDockPresentation = dock == null || dock.compact() || launcherEntryPending || launcherForegroundPending;
+            boolean firstDockPresentation = dock == null || dock.compact();
             removeWindows(true);
             display = selected;
             screenContext = context.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null);
@@ -2210,22 +2210,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
     boolean launcherAction(String id, int target) {
         if (!currentTaskDisplay(target) || !prefs.actions("favorites").contains(id) || !ActionCatalog.valid(id)) return false;
         act(id); return true;
-    }
-    DockGeometry.Box launcherContentBounds(int target) {
-        return launcherContentBounds(target, false);
-    }
-    DockGeometry.Box launcherContentBounds(int target, boolean available) {
-        if (display == null || display.getDisplayId() != target || launcherFrameRotation != SafeAreaManager.rotation(display) || panelFrame == null) return null;
-        Point size = SafeAreaManager.rawDisplaySize(display);
-        return panelFrame.width() == size.x && panelFrame.height() == size.y ? available && hubAvailableFrame != null ? hubAvailableFrame : hubFrame : null;
-    }
-    boolean launcherSurface(String operation, int target) {
-        if (operation == null || !currentTaskDisplay(target) || !java.util.Set.of("search", "sort", "tasks").contains(operation)) return false;
-        showHub(true, operation.equals("tasks"));
-        if (hub == null) return false;
-        AppHubView opened = hub;
-        if (!operation.equals("tasks")) opened.post(() -> { if (hub == opened && opened.isAttachedToWindow()) opened.widgetEntry(operation); });
-        return true;
     }
     void launch(Intent intent) {
         launch(intent, false);
