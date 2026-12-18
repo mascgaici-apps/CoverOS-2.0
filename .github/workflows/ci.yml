@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, fix/native-card-click-rotation-layout, feature/widget-direct-app-launch-0.18.63]
     tags: ['v*']
+  pull_request:
+    branches: [rollback/coveros-0.18.62-stable]
   workflow_dispatch:
 
 permissions:
