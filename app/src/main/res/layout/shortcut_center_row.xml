@@ -1,4 +1,0 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/shortcut_row" android:layout_width="match_parent"
-    android:layout_height="56dp" android:orientation="horizontal"
-    android:gravity="center_vertical" android:background="@android:color/transparent" />
