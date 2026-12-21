@@ -37,4 +37,4 @@ This app has its own Gradle settings and is not included in the root project's `
 
 ## Current status
 
-Phase 0 scaffold: independent app shell and runtime display inventory. Not yet a DeX replacement; no APK has been device-tested.
+Phase 1 prototype: independent app shell, runtime display inventory, explicit secondary-display launch request, and a five-column launcher grid. Not yet a DeX replacement; build and physical-device validation are still pending.
