@@ -160,7 +160,7 @@ class MainActivity : Activity(), DisplayManager.DisplayListener {
         }
         try {
             val options = ActivityOptions.makeBasic().apply {
-                launchDisplayId = displayId
+                setLaunchDisplayId(displayId)
             }
             val intent = Intent(this, DesktopSurfaceActivity::class.java).apply {
                 putExtra(DesktopSurfaceActivity.EXTRA_DISPLAY_ID, displayId)
