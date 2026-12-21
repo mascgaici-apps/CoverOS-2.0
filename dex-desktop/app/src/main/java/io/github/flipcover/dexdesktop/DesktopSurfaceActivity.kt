@@ -133,7 +133,7 @@ class DesktopSurfaceActivity : Activity() {
             .setClassName(resolveInfo.activityInfo.packageName, resolveInfo.activityInfo.name)
         try {
             val options = ActivityOptions.makeBasic().apply {
-                launchDisplayId = targetDisplayId
+                setLaunchDisplayId(targetDisplayId)
             }
             startActivity(launchIntent, options.toBundle())
         } catch (_: SecurityException) {
