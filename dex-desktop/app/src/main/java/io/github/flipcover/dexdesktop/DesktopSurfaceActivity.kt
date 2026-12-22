@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.os.Build
 import android.view.Display
 import android.view.Gravity
 import android.view.View
@@ -55,8 +56,8 @@ class DesktopSurfaceActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        targetDisplayId = intent.getIntExtra(EXTRA_DISPLAY_ID, display?.displayId ?: -1)
-        if (display?.displayId != targetDisplayId || targetDisplayId == Display.DEFAULT_DISPLAY) {
+        targetDisplayId = intent.getIntExtra(EXTRA_DISPLAY_ID, currentDisplayId())
+        if (currentDisplayId() != targetDisplayId || targetDisplayId == Display.DEFAULT_DISPLAY) {
             Toast.makeText(this, "显示器路由不匹配，已退出桌面。", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -313,11 +314,18 @@ class DesktopSurfaceActivity : Activity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun currentDisplayId(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        display?.displayId ?: -1
+    } else {
+        windowManager.defaultDisplay.displayId
+    }
+
     private fun launchApp(app: ResolveInfo) {
         val manager = getSystemService(DISPLAY_SERVICE) as DisplayManager
         val target = manager.getDisplay(targetDisplayId)
         if (target == null || target.state != Display.STATE_ON ||
-            display?.displayId != targetDisplayId) {
+            currentDisplayId() != targetDisplayId) {
             Toast.makeText(this, "目标显示器不可用，未回退到主屏。", Toast.LENGTH_LONG).show()
             return
         }
