@@ -1,6 +1,9 @@
 package io.github.flipcover.dexdesktop
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.os.Handler
+import android.os.Looper
 import android.app.ActivityOptions
 import android.content.Intent
 import android.content.pm.ResolveInfo
@@ -38,6 +41,13 @@ class DesktopSurfaceActivity : Activity() {
     private var apps: List<ResolveInfo> = emptyList()
     private var columns = 5
     private var menuOpen = true
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            if (::clock.isInitialized) updateClock()
+            handler.postDelayed(this, 15000L)
+        }
+    }
     private val prefs by lazy { getSharedPreferences("desktop_shell", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,10 +74,7 @@ class DesktopSurfaceActivity : Activity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(12), dp(12), dp(8))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF162B46.toInt(), 0xFF284B67.toInt(), 0xFF101722.toInt())
-            )
+            background = wallpaper(prefs.getInt("wallpaper", 0))
         }
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -116,6 +123,11 @@ class DesktopSurfaceActivity : Activity() {
         taskbar.addView(label("桌面 · Display $targetDisplayId", 12f),
             LinearLayout.LayoutParams(0, dp(44), 1f))
         taskbar.addView(Button(this).apply {
+            text = "壁纸"
+            isAllCaps = false
+            setOnClickListener { chooseWallpaper() }
+        })
+        taskbar.addView(Button(this).apply {
             text = "退出"
             isAllCaps = false
             setOnClickListener { finish() }
@@ -134,7 +146,35 @@ class DesktopSurfaceActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::clock.isInitialized) updateClock()
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(tick)
+        super.onPause()
+    }
+
+    private fun chooseWallpaper() {
+        val names = arrayOf("深海蓝", "紫色星夜", "墨绿")
+        AlertDialog.Builder(this)
+            .setTitle("桌面壁纸")
+            .setSingleChoiceItems(names, prefs.getInt("wallpaper", 0)) { dialog, which ->
+                prefs.edit().putInt("wallpaper", which).apply()
+                root.background = wallpaper(which)
+                dialog.dismiss()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun wallpaper(index: Int): GradientDrawable {
+        val colors = when (index) {
+            1 -> intArrayOf(0xFF33234F.toInt(), 0xFF62436F.toInt(), 0xFF171529.toInt())
+            2 -> intArrayOf(0xFF163A38.toInt(), 0xFF306357.toInt(), 0xFF101F20.toInt())
+            else -> intArrayOf(0xFF162B46.toInt(), 0xFF284B67.toInt(), 0xFF101722.toInt())
+        }
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, colors)
     }
 
     private fun updateClock() {
