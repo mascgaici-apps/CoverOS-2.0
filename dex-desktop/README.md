@@ -63,3 +63,9 @@ Recent history now has a confirmed clear action. It removes only the desktop's p
 A persistent favorites strip is now shown above the app grid when at least one favorite is configured. Long-press an app tile to add or remove it; long-press a favorite tile to remove it. Favorites are stored as launcher component identifiers in the desktop app's private preferences. The app list is refreshed when the desktop resumes so removed/uninstalled entries disappear from the rendered list. This does not modify app installation state, permissions, launch routing, or the original Cover OS project.
 
 Validation pending: compile the isolated module, verify favorite add/remove and persistence across process restart, verify package removal handling, and test launching favorites on each selected secondary display. No APK build or physical-device test has been completed.
+
+## Phase 3: app-grid sorting
+
+The taskbar now toggles between alphabetical order and recent desktop-launch order. The selection is saved in the desktop app's private preferences. In recent mode, the locally recorded recent-launch entries appear first and remaining matching apps follow alphabetically. Search and favorites continue to work with either ordering. This does not query or manipulate Android's system task list.
+
+Build and physical-device validation are still pending; verify sorting persistence, search results, favorites, and relaunch behavior on the cover/external display independently.
