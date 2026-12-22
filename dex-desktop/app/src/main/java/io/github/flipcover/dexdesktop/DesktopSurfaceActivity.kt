@@ -36,6 +36,8 @@ class DesktopSurfaceActivity : Activity() {
     private var targetDisplayId = -1
     private lateinit var root: LinearLayout
     private lateinit var grid: LinearLayout
+    private lateinit var favorites: LinearLayout
+    private lateinit var favoritesSection: LinearLayout
     private lateinit var search: EditText
     private lateinit var clock: TextView
     private var apps: List<ResolveInfo> = emptyList()
@@ -99,6 +101,15 @@ class DesktopSurfaceActivity : Activity() {
             background = panel(0xDD1C2938.toInt())
         }
         body.addView(search)
+        favoritesSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        favoritesSection.addView(label("收藏应用（长按应用图标可添加/移除）", 13f))
+        favorites = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val favoritesScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(favorites)
+        }
+        favoritesSection.addView(favoritesScroll)
+        body.addView(favoritesSection)
         grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { addView(grid) }
         body.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -153,6 +164,7 @@ class DesktopSurfaceActivity : Activity() {
         super.onResume()
         handler.removeCallbacks(tick)
         handler.post(tick)
+        if (::search.isInitialized) loadApps()
     }
 
     override fun onPause() {
@@ -196,6 +208,7 @@ class DesktopSurfaceActivity : Activity() {
     }
 
     private fun renderApps(query: String) {
+        renderFavorites()
         grid.removeAllViews()
         val filtered = apps.filter {
             it.loadLabel(packageManager).toString().contains(query.trim(), ignoreCase = true)
@@ -219,6 +232,10 @@ class DesktopSurfaceActivity : Activity() {
                     setCompoundDrawables(null, icon, null, null)
                     compoundDrawablePadding = dp(4)
                     setOnClickListener { launchApp(app) }
+                    setOnLongClickListener {
+                        toggleFavorite(app)
+                        true
+                    }
                 }
                 row.addView(button, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
                     setMargins(dp(3), dp(4), dp(3), dp(4))
@@ -228,6 +245,51 @@ class DesktopSurfaceActivity : Activity() {
                 row.addView(View(this), LinearLayout.LayoutParams(0, dp(88), 1f))
             }
             grid.addView(row)
+        }
+    }
+
+    private fun favoriteComponents(): List<String> =
+        prefs.getString("favorite_components", "").orEmpty()
+            .split("\n").filter { it.isNotBlank() }
+
+    private fun componentOf(app: ResolveInfo): String =
+        android.content.ComponentName(app.activityInfo.packageName, app.activityInfo.name)
+            .flattenToString()
+
+    private fun toggleFavorite(app: ResolveInfo) {
+        val component = componentOf(app)
+        val current = favoriteComponents()
+        val updated = if (component in current) current - component else current + component
+        prefs.edit().putString("favorite_components", updated.joinToString("\n")).apply()
+        renderApps(search.text.toString())
+        Toast.makeText(
+            this,
+            if (component in current) "已从收藏移除" else "已添加到收藏",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun renderFavorites() {
+        favorites.removeAllViews()
+        val favoriteApps = favoriteComponents().mapNotNull { component ->
+            apps.firstOrNull { componentOf(it) == component }
+        }
+        favoritesSection.visibility = if (favoriteApps.isEmpty()) View.GONE else View.VISIBLE
+        favoriteApps.forEach { app ->
+            val button = Button(this).apply {
+                text = app.loadLabel(packageManager).toString()
+                isAllCaps = false
+                textSize = 11f
+                maxLines = 1
+                setOnClickListener { launchApp(app) }
+                setOnLongClickListener {
+                    toggleFavorite(app)
+                    true
+                }
+            }
+            favorites.addView(button, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
+            ).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) })
         }
     }
 
