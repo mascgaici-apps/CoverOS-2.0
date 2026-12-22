@@ -4,145 +4,219 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.content.Intent
 import android.content.pm.ResolveInfo
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.view.Display
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.text.DateFormat
+import java.util.Date
 
 /**
- * First usable desktop surface: installed-app grid in the selected display.
- * Freeform and cross-app windowing remain controlled by Android/One UI.
+ * Phase 2: desktop shell only. Cross-app window management remains a firmware
+ * capability. No Cover OS components or settings are changed.
  */
 class DesktopSurfaceActivity : Activity() {
     companion object {
         const val EXTRA_DISPLAY_ID = "io.github.flipcover.dexdesktop.extra.DISPLAY_ID"
     }
 
-    private var targetDisplayId: Int = -1
-    private lateinit var appGrid: LinearLayout
+    private var targetDisplayId = -1
+    private lateinit var root: LinearLayout
+    private lateinit var grid: LinearLayout
+    private lateinit var search: EditText
+    private lateinit var clock: TextView
+    private var apps: List<ResolveInfo> = emptyList()
+    private var columns = 5
+    private var menuOpen = true
+    private val prefs by lazy { getSharedPreferences("desktop_shell", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         targetDisplayId = intent.getIntExtra(EXTRA_DISPLAY_ID, display?.displayId ?: -1)
+        if (display?.displayId != targetDisplayId || targetDisplayId == Display.DEFAULT_DISPLAY) {
+            Toast.makeText(this, "显示器路由不匹配，已退出桌面。", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        menuOpen = savedInstanceState?.getBoolean("menu", true) ?: true
         buildDesktop()
         loadApps()
     }
 
-    private fun buildDesktop() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(18), dp(22), dp(18))
-            setBackgroundColor(0xFF101722.toInt())
-        }
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(0xFF1C2938.toInt())
-        }
-        val title = TextView(this).apply {
-            text = "Z Flip5 DeX"
-            textSize = 20f
-            setTextColor(0xFFFFFFFF.toInt())
-        }
-        val displayInfo = TextView(this).apply {
-            text = "Display $targetDisplayId"
-            textSize = 13f
-            setTextColor(0xFFB8C7D9.toInt())
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        }
-        topBar.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
-        topBar.addView(displayInfo)
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("menu", menuOpen)
+        super.onSaveInstanceState(outState)
+    }
 
-        val section = TextView(this).apply {
+    private fun buildDesktop() {
+        val width = resources.configuration.screenWidthDp
+        columns = (width / 96).coerceIn(3, 8)
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(8))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF162B46.toInt(), 0xFF284B67.toInt(), 0xFF101722.toInt())
+            )
+        }
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = panel(0xDD1C2938.toInt())
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        header.addView(label("Z Flip5 Desktop", 20f), LinearLayout.LayoutParams(0, dp(44), 1f))
+        clock = label("", 14f).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        header.addView(clock)
+        root.addView(header)
+
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(8))
+        }
+        search = EditText(this).apply {
+            hint = "搜索应用"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFFB8C7D9.toInt())
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = panel(0xDD1C2938.toInt())
+        }
+        body.addView(search)
+        grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { addView(grid) }
+        body.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        body.tag = "app_menu"
+        body.visibility = if (menuOpen) View.VISIBLE else View.GONE
+        root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val taskbar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = panel(0xEE1C2938.toInt())
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        val start = Button(this).apply {
             text = "应用"
-            textSize = 17f
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding(dp(2), dp(18), 0, dp(10))
+            isAllCaps = false
+            setOnClickListener {
+                menuOpen = !menuOpen
+                body.visibility = if (menuOpen) View.VISIBLE else View.GONE
+            }
         }
-        appGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(appGrid)
-        }
-        root.addView(topBar)
-        root.addView(section)
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
+        taskbar.addView(start)
+        taskbar.addView(label("桌面 · Display $targetDisplayId", 12f),
+            LinearLayout.LayoutParams(0, dp(44), 1f))
+        taskbar.addView(Button(this).apply {
+            text = "退出"
+            isAllCaps = false
+            setOnClickListener { finish() }
+        })
+        root.addView(taskbar)
         setContentView(root)
+        updateClock()
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderApps(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::clock.isInitialized) updateClock()
+    }
+
+    private fun updateClock() {
+        clock.text = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
     }
 
     @Suppress("DEPRECATION")
     private fun loadApps() {
-        appGrid.removeAllViews()
-        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps: List<ResolveInfo> = packageManager
-            .queryIntentActivities(launcherIntent, 0)
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        apps = packageManager.queryIntentActivities(intent, 0)
             .filter { it.activityInfo.packageName != packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+        renderApps(search.text.toString())
+    }
 
-        if (apps.isEmpty()) {
-            appGrid.addView(TextView(this).apply {
-                text = "没有找到可启动的应用。"
-                setTextColor(0xFFB8C7D9.toInt())
-                textSize = 14f
-            })
+    private fun renderApps(query: String) {
+        grid.removeAllViews()
+        val filtered = apps.filter {
+            it.loadLabel(packageManager).toString().contains(query.trim(), ignoreCase = true)
+        }
+        if (filtered.isEmpty()) {
+            grid.addView(label("没有找到应用", 14f))
             return
         }
-
-        apps.chunked(5).forEach { rowApps ->
+        filtered.chunked(columns).forEach { rowApps ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rowApps.forEach { resolveInfo ->
+            rowApps.forEach { app ->
                 val button = Button(this).apply {
-                    text = resolveInfo.loadLabel(packageManager).toString()
-                    textSize = 11f
+                    text = app.loadLabel(packageManager).toString()
+                    textSize = 12f
                     isAllCaps = false
-                    minHeight = dp(76)
-                    setCompoundDrawablesWithIntrinsicBounds(
-                        null, resolveInfo.loadIcon(packageManager), null, null
-                    )
-                    compoundDrawablePadding = dp(5)
-                    setOnClickListener { launchApp(resolveInfo) }
+                    maxLines = 2
+                    background = panel(0xCC24374B.toInt())
+                    setTextColor(Color.WHITE)
+                    val icon = app.loadIcon(packageManager).mutate()
+                    icon.setBounds(0, 0, dp(32), dp(32))
+                    setCompoundDrawables(null, icon, null, null)
+                    compoundDrawablePadding = dp(4)
+                    setOnClickListener { launchApp(app) }
                 }
-                row.addView(button, LinearLayout.LayoutParams(0, dp(92), 1f).apply {
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                row.addView(button, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
+                    setMargins(dp(3), dp(4), dp(3), dp(4))
                 })
             }
-            repeat(5 - rowApps.size) {
-                row.addView(TextView(this), LinearLayout.LayoutParams(0, dp(92), 1f))
+            repeat(columns - rowApps.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(88), 1f))
             }
-            appGrid.addView(row)
+            grid.addView(row)
         }
     }
 
-    private fun launchApp(resolveInfo: ResolveInfo) {
+    private fun launchApp(app: ResolveInfo) {
         val manager = getSystemService(DISPLAY_SERVICE) as DisplayManager
         val target = manager.getDisplay(targetDisplayId)
-        if (target == null || target.state != android.view.Display.STATE_ON) {
-            Toast.makeText(this, "目标显示器已不可用，请重新选择；未回退到主屏。", Toast.LENGTH_LONG).show()
+        if (target == null || target.state != Display.STATE_ON ||
+            display?.displayId != targetDisplayId) {
+            Toast.makeText(this, "目标显示器不可用，未回退到主屏。", Toast.LENGTH_LONG).show()
             return
         }
-        val launchIntent = Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .setClassName(resolveInfo.activityInfo.packageName, resolveInfo.activityInfo.name)
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .setClassName(app.activityInfo.packageName, app.activityInfo.name)
         try {
-            val options = ActivityOptions.makeBasic().apply {
-                setLaunchDisplayId(targetDisplayId)
-            }
-            startActivity(launchIntent, options.toBundle())
+            val options = ActivityOptions.makeBasic().apply { setLaunchDisplayId(targetDisplayId) }
+            startActivity(intent, options.toBundle())
         } catch (_: SecurityException) {
-            Toast.makeText(this, "系统不允许该应用在此显示器启动。", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "系统不允许在此显示器启动应用。", Toast.LENGTH_LONG).show()
         } catch (_: RuntimeException) {
-            Toast.makeText(this, "应用启动失败，未回退到手机主屏。", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "应用启动失败，未回退到主屏。", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun panel(color: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(14).toFloat()
+    }
+
+    private fun label(value: String, size: Float) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
