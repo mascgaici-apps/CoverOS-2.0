@@ -47,3 +47,11 @@ Phase 2 prototype: isolated desktop shell with adaptive app grid, app search, ta
 - Test display disconnect and app launch denial; do not silently redirect to the default display.
 - Verify cover and external display separately; system policy may prevent either route.
 - Build the isolated APK with the repository Gradle wrapper and Android SDK 36; no device-tested APK is supplied yet.
+
+## Phase 3: local recent launches (prototype)
+
+The taskbar now offers a recent-launch list, limited to eight distinct launcher components started through this desktop. Entries are saved in the desktop app's private preferences and can be relaunched on the selected display. Missing components are omitted. A successful start request is not proof that the target app is running or visible.
+
+This is not a system task switcher: it does not enumerate running apps, restore existing windows, or manage other apps' windows. Existing display routing, app search, wallpaper and clock remain in place. No changes to the original Cover OS project are required.
+
+Validation pending: build the standalone APK, verify recent entries and persistence after restart, test relaunch on each secondary display, and verify denied/disconnected displays do not redirect to the main screen. No physical-device test or APK build has been performed for this change.
