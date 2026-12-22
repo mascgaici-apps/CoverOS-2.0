@@ -37,4 +37,13 @@ This app has its own Gradle settings and is not included in the root project's `
 
 ## Current status
 
-Phase 1 prototype: independent app shell, runtime display inventory, explicit secondary-display launch request, and a five-column launcher grid. Not yet a DeX replacement; build and physical-device validation are still pending.
+Phase 2 prototype: isolated desktop shell with adaptive app grid, app search, taskbar, application menu toggle, three persistent gradient wallpapers, and a lifecycle-aware clock. Phase 1 display inventory and explicit launch routing remain in place. No system window manager, cross-app windowing, or native Samsung DeX integration yet. Build and physical-device validation are still pending.
+
+## Phase 2 validation checklist
+
+- Verify the original Cover OS build and behavior are unchanged.
+- Open the desktop on each system-exposed secondary display; verify actual display ID matches the selected ID.
+- Test app search, menu toggle, wallpaper persistence, and clock after pause/resume.
+- Test display disconnect and app launch denial; do not silently redirect to the default display.
+- Verify cover and external display separately; system policy may prevent either route.
+- Build the isolated APK with the repository Gradle wrapper and Android SDK 36; no device-tested APK is supplied yet.
