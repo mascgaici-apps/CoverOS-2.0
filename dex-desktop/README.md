@@ -69,3 +69,9 @@ Validation pending: compile the isolated module, verify favorite add/remove and 
 The taskbar now toggles between alphabetical order and recent desktop-launch order. The selection is saved in the desktop app's private preferences. In recent mode, the locally recorded recent-launch entries appear first and remaining matching apps follow alphabetically. Search and favorites continue to work with either ordering. This does not query or manipulate Android's system task list.
 
 Build and physical-device validation are still pending; verify sorting persistence, search results, favorites, and relaunch behavior on the cover/external display independently.
+
+## Isolated continuous integration
+
+The dedicated `.github/workflows/dex-desktop-ci.yml` workflow builds this standalone module with Java 17 and Android SDK 36, runs its Android lint task, and retains the debug APK as a short-lived artifact for manual testing. It is triggered by changes under `dex-desktop/` (or the shared Gradle wrapper) and can also be started manually.
+
+This workflow does not build, sign, publish, or replace the original Cover OS APK. The debug artifact is for prototype validation only; it is not an update-compatible release and CI/emulator success does not replace testing on the SM-F731N running One UI 7.0 and 8.5.
