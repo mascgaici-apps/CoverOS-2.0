@@ -1,0 +1,53 @@
+name: DeX Desktop isolated Android validation
+
+on:
+  push:
+    paths:
+      - 'dex-desktop/**'
+      - 'gradle/wrapper/**'
+      - 'gradlew'
+      - '.github/workflows/dex-desktop-ci.yml'
+  pull_request:
+    paths:
+      - 'dex-desktop/**'
+      - 'gradle/wrapper/**'
+      - 'gradlew'
+      - '.github/workflows/dex-desktop-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dex-desktop-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build isolated DeX Desktop APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          cmdline-tools-version: '15859902'
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Compile isolated desktop module
+        run: ./gradlew --no-daemon -p dex-desktop :app:assembleDebug
+      - name: Run module lint
+        run: ./gradlew --no-daemon -p dex-desktop :app:lintDebug
+      - name: Upload debug APK for manual device testing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: zflip5-dex-desktop-debug-${{ github.run_id }}
+          path: dex-desktop/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
