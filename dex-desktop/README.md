@@ -57,3 +57,9 @@ This is not a system task switcher: it does not enumerate running apps, restore 
 Validation pending: build the standalone APK, verify recent entries and persistence after restart, test relaunch on each secondary display, and verify denied/disconnected displays do not redirect to the main screen. No physical-device test or APK build has been performed for this change.
 
 Recent history now has a confirmed clear action. It removes only the desktop's private launch history, not running apps or system tasks. Build and device validation remain pending.
+
+## Phase 3: favorites strip
+
+A persistent favorites strip is now shown above the app grid when at least one favorite is configured. Long-press an app tile to add or remove it; long-press a favorite tile to remove it. Favorites are stored as launcher component identifiers in the desktop app's private preferences. The app list is refreshed when the desktop resumes so removed/uninstalled entries disappear from the rendered list. This does not modify app installation state, permissions, launch routing, or the original Cover OS project.
+
+Validation pending: compile the isolated module, verify favorite add/remove and persistence across process restart, verify package removal handling, and test launching favorites on each selected secondary display. No APK build or physical-device test has been completed.
