@@ -55,3 +55,5 @@ The taskbar now offers a recent-launch list, limited to eight distinct launcher 
 This is not a system task switcher: it does not enumerate running apps, restore existing windows, or manage other apps' windows. Existing display routing, app search, wallpaper and clock remain in place. No changes to the original Cover OS project are required.
 
 Validation pending: build the standalone APK, verify recent entries and persistence after restart, test relaunch on each secondary display, and verify denied/disconnected displays do not redirect to the main screen. No physical-device test or APK build has been performed for this change.
+
+Recent history now has a confirmed clear action. It removes only the desktop's private launch history, not running apps or system tasks. Build and device validation remain pending.
