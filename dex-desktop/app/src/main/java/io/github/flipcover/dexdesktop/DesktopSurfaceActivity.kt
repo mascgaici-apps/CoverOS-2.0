@@ -280,6 +280,19 @@ class DesktopSurfaceActivity : Activity() {
             .setTitle("最近从桌面打开")
             .setItems(names) { _, which -> launchApp(recent[which]) }
             .setNegativeButton("关闭", null)
+            .setNeutralButton("清空记录") { _, _ -> confirmClearRecent() }
+            .show()
+    }
+
+    private fun confirmClearRecent() {
+        AlertDialog.Builder(this)
+            .setTitle("清空桌面启动记录？")
+            .setMessage("仅清除本桌面的最近打开记录，不会关闭应用或影响系统任务列表。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("清空") { _, _ ->
+                prefs.edit().remove("recent_components").apply()
+                Toast.makeText(this, "桌面启动记录已清空", Toast.LENGTH_SHORT).show()
+            }
             .show()
     }
 
