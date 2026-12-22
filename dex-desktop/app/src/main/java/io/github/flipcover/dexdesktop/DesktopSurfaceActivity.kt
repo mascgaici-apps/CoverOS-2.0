@@ -137,6 +137,16 @@ class DesktopSurfaceActivity : Activity() {
             isAllCaps = false
             setOnClickListener { showRecentApps() }
         })
+        taskbar.addView(Button(this).apply {
+            text = if (prefs.getBoolean("sort_recent", false)) "按名称" else "按最近"
+            isAllCaps = false
+            setOnClickListener {
+                val recentFirst = !prefs.getBoolean("sort_recent", false)
+                prefs.edit().putBoolean("sort_recent", recentFirst).apply()
+                text = if (recentFirst) "按名称" else "按最近"
+                renderApps(search.text.toString())
+            }
+        })
         taskbar.addView(label("桌面 · Display $targetDisplayId", 12f),
             LinearLayout.LayoutParams(0, dp(44), 1f))
         taskbar.addView(Button(this).apply {
@@ -211,8 +221,17 @@ class DesktopSurfaceActivity : Activity() {
     private fun renderApps(query: String) {
         renderFavorites()
         grid.removeAllViews()
-        val filtered = apps.filter {
+        val matching = apps.filter {
             it.loadLabel(packageManager).toString().contains(query.trim(), ignoreCase = true)
+        }
+        val filtered = if (prefs.getBoolean("sort_recent", false)) {
+            val recentOrder = recentComponents().withIndex().associate { it.value to it.index }
+            matching.sortedWith(
+                compareBy<ResolveInfo> { recentOrder[componentOf(it)] ?: Int.MAX_VALUE }
+                    .thenBy { it.loadLabel(packageManager).toString().lowercase() }
+            )
+        } else {
+            matching.sortedBy { it.loadLabel(packageManager).toString().lowercase() }
         }
         if (filtered.isEmpty()) {
             grid.addView(label("没有找到应用", 14f))
