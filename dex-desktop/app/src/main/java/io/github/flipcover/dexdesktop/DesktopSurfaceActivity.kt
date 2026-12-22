@@ -120,6 +120,11 @@ class DesktopSurfaceActivity : Activity() {
             }
         }
         taskbar.addView(start)
+        taskbar.addView(Button(this).apply {
+            text = "最近打开"
+            isAllCaps = false
+            setOnClickListener { showRecentApps() }
+        })
         taskbar.addView(label("桌面 · Display $targetDisplayId", 12f),
             LinearLayout.LayoutParams(0, dp(44), 1f))
         taskbar.addView(Button(this).apply {
@@ -239,11 +244,43 @@ class DesktopSurfaceActivity : Activity() {
         try {
             val options = ActivityOptions.makeBasic().apply { setLaunchDisplayId(targetDisplayId) }
             startActivity(intent, options.toBundle())
+            rememberLaunch(app)
         } catch (_: SecurityException) {
             Toast.makeText(this, "系统不允许在此显示器启动应用。", Toast.LENGTH_LONG).show()
         } catch (_: RuntimeException) {
             Toast.makeText(this, "应用启动失败，未回退到主屏。", Toast.LENGTH_LONG).show()
         }
+    }
+
+    // Local launch history only; this is not a system running-task list.
+    private fun rememberLaunch(app: ResolveInfo) {
+        val component = android.content.ComponentName(
+            app.activityInfo.packageName, app.activityInfo.name
+        ).flattenToString()
+        val recent = (listOf(component) + recentComponents().filter { it != component }).take(8)
+        prefs.edit().putString("recent_components", recent.joinToString("\n")).apply()
+    }
+
+    private fun recentComponents(): List<String> =
+        prefs.getString("recent_components", "").orEmpty().split("\n").filter { it.isNotBlank() }
+
+    private fun showRecentApps() {
+        val recent = recentComponents().mapNotNull { component ->
+            apps.firstOrNull {
+                android.content.ComponentName(it.activityInfo.packageName, it.activityInfo.name)
+                    .flattenToString() == component
+            }
+        }
+        if (recent.isEmpty()) {
+            Toast.makeText(this, "暂无桌面启动记录", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val names = recent.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("最近从桌面打开")
+            .setItems(names) { _, which -> launchApp(recent[which]) }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     private fun panel(color: Int) = GradientDrawable().apply {
