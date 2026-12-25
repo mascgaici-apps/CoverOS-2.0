@@ -1507,12 +1507,14 @@ public final class CoverService extends AccessibilityService implements DisplayM
         try { windows.updateViewLayout(hubHost, hubParameters(hub.expanded())); } catch (RuntimeException failure) { removeHubImmediately(); return; }
         if (page == null) return;
         Display selected = Displays.selected(this, prefs);
-        if (selected != null && display != null && selected.getDisplayId() == display.getDisplayId() && display.getDisplayId() != Display.DEFAULT_DISPLAY && display.getState() == Display.STATE_ON && PanelGlassSession.allowed(screenContext, prefs)) {
+        if (selected != null && display != null && selected.getDisplayId() == display.getDisplayId() && display.getDisplayId() != Display.DEFAULT_DISPLAY && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext)) {
             PanelGlassSession opening = new PanelGlassSession(screenContext, display); opening.captureArea(new android.graphics.Rect(area.x(), area.y(), area.right(), area.bottom())); taskGlass = opening;
             AppHubView owner = hub; FrameLayout host = hubHost;
-            host.setVisibility(View.INVISIBLE); refreshBlurState();
+            // Never blank the task page while a screenshot is being prepared. Show its fallback immediately.
+            host.setVisibility(View.VISIBLE); refreshBlurState();
             opening.attach(page, true);
-            opening.capture(this, () -> taskGlass == opening && taskSurface == page && hub == owner && hubHost == host && owner.isAttachedToWindow() && !owner.closing() && display != null && opening.matches(display) && glassTargetSelected(opening) && display.getState() == Display.STATE_ON && PanelGlassSession.allowed(screenContext, prefs), () -> {
+            owner.revealTasks(page);
+            opening.capture(this, () -> taskGlass == opening && taskSurface == page && hub == owner && hubHost == host && owner.isAttachedToWindow() && !owner.closing() && display != null && opening.matches(display) && glassTargetSelected(opening) && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext), () -> {
                 host.setVisibility(View.VISIBLE); owner.revealTasks(page); lastTaskGlassDiagnostics = opening.diagnostics();
             });
         } else { refreshBlurState(); hub.revealTasks(page); }
