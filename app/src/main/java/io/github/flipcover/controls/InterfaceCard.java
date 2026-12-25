@@ -178,7 +178,7 @@ final class InterfaceCard extends FrameLayout {
     void prepareGlass(AccessibilityService service, Display display, Prefs prefs, BooleanSupplier current, Runnable ready, boolean windowOnly) {
         if (closed || prepared) return;
         prepared = true;
-        String blocked = display == null ? "no-display" : display.getDisplayId() == Display.DEFAULT_DISPLAY ? "primary-display-rejected" : PanelGlassSession.blockedReason(getContext(), prefs);
+        String blocked = display == null ? "no-display" : display.getDisplayId() == Display.DEFAULT_DISPLAY ? "primary-display-rejected" : definition.id().equals("tasks") ? PanelGlassSession.taskBlockedReason(getContext()) : PanelGlassSession.blockedReason(getContext(), prefs);
         if (blocked != null) { glassState = "blocked:" + blocked; ready.run(); return; }
         glassState = "preparing";
         glass = new PanelGlassSession(getContext(), display);
@@ -187,7 +187,10 @@ final class InterfaceCard extends FrameLayout {
             if (status != null && statusArea != null) required.union(statusArea.x(), statusArea.y(), statusArea.right(), statusArea.bottom());
             glass.captureArea(required);
         }
-        glass.attach(this, false); setVisibility(INVISIBLE);
+        glass.attach(this, false);
+        // Keep the task page interactive while its optional backdrop is prepared.
+        // The page already has a safe fallback plate; capture completion only upgrades its material.
+        if (!definition.id().equals("tasks")) setVisibility(INVISIBLE);
         glass.capture(service, () -> !closed && current.getAsBoolean(), () -> { if (!closed) { setVisibility(VISIBLE); ready.run(); } }, windowOnly);
     }
     void windowMaterial(WindowManager.LayoutParams layout, boolean effects, boolean supported) {
